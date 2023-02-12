@@ -21,7 +21,7 @@ use crate::{
         egl::display::EGLBufferReader,
         renderer::{
             multigpu::{Error as MultigpuError, MultiRenderer, MultiTexture},
-            ExportDma, ExportMem, ImportDma, ImportEgl, ImportMem, Offscreen,
+            Bind, ExportMem, ImportDma, ImportEgl, ImportMem,
         },
     },
     utils::{Buffer as BufferCoords, Rectangle},
@@ -53,11 +53,6 @@ impl From<Error> for SwapBuffersError {
 }
 
 /// A [`GraphicsApi`] utilizing EGL for device enumeration and OpenGL ES for rendering.
-///
-/// If not necessary for other operations, it is recommended to not use a
-/// [`Gles2Texture`](crate::backend::renderer::gles2::Gles2Texture), but a
-/// [`Gles2Renderbuffer`](crate::backend::renderer::gles2::Gles2Renderbuffer)
-/// as a `Target`, when creating [`MultiRenderer`](super::MultiRenderer)s
 #[derive(Debug)]
 pub struct EglGlesBackend<R>(std::marker::PhantomData<R>);
 
@@ -147,19 +142,18 @@ impl<R: Renderer> ApiDevice for EglGlesDevice<R> {
 }
 
 #[cfg(all(feature = "wayland_frontend", feature = "use_system_lib"))]
-impl<'a, 'b, Target, R> ImportEgl for MultiRenderer<'a, 'b, EglGlesBackend<R>, EglGlesBackend<R>, Target>
+impl<'render, 'target, 'alloc, R> ImportEgl
+    for MultiRenderer<'render, 'target, 'alloc, EglGlesBackend<R>, EglGlesBackend<R>>
 where
     R: From<Gles2Renderer>
         + BorrowMut<Gles2Renderer>
         + Renderer<Error = Gles2Error>
-        + Offscreen<Target>
+        + Bind<Dmabuf>
         + ImportDma
         + ImportMem
         + ImportEgl
-        + ExportDma
         + ExportMem
         + 'static,
-    Target: Clone,
 {
     fn bind_wl_display(&mut self, display: &wayland_server::DisplayHandle) -> Result<(), EGLError> {
         self.render.renderer_mut().bind_wl_display(display)
@@ -210,16 +204,15 @@ where
 }
 
 #[cfg(all(feature = "wayland_frontend", feature = "use_system_lib"))]
-impl<'a, 'b, Target, R> MultiRenderer<'a, 'b, EglGlesBackend<R>, EglGlesBackend<R>, Target>
+impl<'render, 'target, 'alloc, R>
+    MultiRenderer<'render, 'target, 'alloc, EglGlesBackend<R>, EglGlesBackend<R>>
 where
     R: From<Gles2Renderer>
         + BorrowMut<Gles2Renderer>
         + Renderer<Error = Gles2Error>
-        + Offscreen<Target>
         + ImportDma
         + ImportMem
         + ImportEgl
-        + ExportDma
         + ExportMem
         + 'static,
 {
