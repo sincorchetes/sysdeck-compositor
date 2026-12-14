@@ -50,7 +50,7 @@ where
 {
     fn request(
         &self,
-        _state: &mut D,
+        state: &mut D,
         _client: &wayland_server::Client,
         shm: &WlShm,
         request: wl_shm::Request,
@@ -81,12 +81,13 @@ where
             }
         };
 
-        data_init.init(
+        let pool = data_init.init(
             pool,
             ShmPoolUserData {
                 inner: Arc::new(mmap_pool),
             },
         );
+        state.pool_created(&pool);
     }
 }
 
@@ -170,7 +171,8 @@ where
                             destruction_hooks: Default::default(),
                         };
 
-                        data_init.init(buffer, data);
+                        let buffer = data_init.init(buffer, data);
+                        state.shm_buffer_created(&buffer);
                     }
 
                     WEnum::Unknown(unknown) => {
@@ -205,6 +207,10 @@ where
 
             _ => unreachable!(),
         }
+    }
+
+    fn destroyed(&self, state: &mut D, _client: ClientId, pool: &WlShmPool) {
+        state.pool_destroyed(pool);
     }
 }
 

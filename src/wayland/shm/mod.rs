@@ -185,6 +185,21 @@ impl ShmState {
 pub trait ShmHandler {
     /// Return the Shm global state
     fn shm_state(&self) -> &ShmState;
+
+    /// A client made a pool.
+    ///
+    /// A compositor that bounds what a client may hold counts it here. Nothing is done by
+    /// default.
+    fn pool_created(&mut self, _pool: &WlShmPool) {}
+
+    /// The client destroyed the pool, or went away.
+    ///
+    /// The memory stays mapped while a buffer made from the pool lives.
+    fn pool_destroyed(&mut self, _pool: &WlShmPool) {}
+
+    /// A client made a buffer from a pool. It ends with
+    /// [`BufferHandler::buffer_destroyed`](crate::wayland::buffer::BufferHandler::buffer_destroyed).
+    fn shm_buffer_created(&mut self, _buffer: &wl_buffer::WlBuffer) {}
 }
 
 /// Error that can occur when accessing an SHM buffer

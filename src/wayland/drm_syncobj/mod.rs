@@ -81,6 +81,15 @@ pub fn supports_syncobj_eventfd(device: &DrmDeviceFd) -> bool {
 pub trait DrmSyncobjHandler {
     /// Returns a mutable reference to the [`DrmSyncobjState`] delegate type
     fn drm_syncobj_state(&mut self) -> Option<&mut DrmSyncobjState>;
+
+    /// A client imported a timeline.
+    ///
+    /// A compositor that bounds what a client may hold counts it here. Nothing is done by
+    /// default.
+    fn timeline_imported(&mut self, _timeline: &WpLinuxDrmSyncobjTimelineV1) {}
+
+    /// The client destroyed the timeline, or went away.
+    fn timeline_destroyed(&mut self, _timeline: &WpLinuxDrmSyncobjTimelineV1) {}
 }
 
 /// Data associated with a drm syncobj global
@@ -345,30 +354,36 @@ where
                 });
             }
             wp_linux_drm_syncobj_manager_v1::Request::ImportTimeline { id, fd } => {
-                if let Some(state) = state.drm_syncobj_state() {
-                    match state.import_device.as_ref().map(|dev| DrmTimeline::new(dev, fd)) {
+                let imported = if let Some(sync) = state.drm_syncobj_state() {
+                    match sync.import_device.as_ref().map(|dev| DrmTimeline::new(dev, fd)) {
                         Some(Ok(timeline)) => {
-                            state.known_timelines.push(Arc::downgrade(&timeline.0));
-                            data_init.init::<_, _>(id, DrmSyncobjTimelineData { timeline });
+                            sync.known_timelines.push(Arc::downgrade(&timeline.0));
+                            Some(data_init.init::<_, _>(id, DrmSyncobjTimelineData { timeline }))
                         }
                         Some(Err(err)) => {
                             resource.post_error(
                                 wp_linux_drm_syncobj_manager_v1::Error::InvalidTimeline,
                                 format!("failed to import syncobj timeline: {err}"),
                             );
+                            None
                         }
                         None => {
                             resource.post_error(
                                 wp_linux_drm_syncobj_manager_v1::Error::InvalidTimeline,
                                 "failed to import syncobj timeline: No device",
                             );
+                            None
                         }
                     }
                 } else {
                     resource.post_error(
                         wp_linux_drm_syncobj_manager_v1::Error::InvalidTimeline,
                         "global orphaned",
-                    )
+                    );
+                    None
+                };
+                if let Some(timeline) = imported {
+                    state.timeline_imported(&timeline);
                 }
             }
             wp_linux_drm_syncobj_manager_v1::Request::Destroy => {}
@@ -506,12 +521,12 @@ impl<D: DrmSyncobjHandler> Dispatch2<WpLinuxDrmSyncobjTimelineV1, D> for DrmSync
         &self,
         state: &mut D,
         _client: wayland_server::backend::ClientId,
-        _resource: &WpLinuxDrmSyncobjTimelineV1,
+        resource: &WpLinuxDrmSyncobjTimelineV1,
     ) {
-        if let Some(state) = state.drm_syncobj_state() {
-            state
-                .known_timelines
+        if let Some(sync) = state.drm_syncobj_state() {
+            sync.known_timelines
                 .retain(|t| t.upgrade().is_some_and(|t| !Arc::ptr_eq(&t, &self.timeline.0)))
         }
+        state.timeline_destroyed(resource);
     }
 }
