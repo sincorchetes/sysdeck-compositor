@@ -351,6 +351,30 @@ impl DrmSurface {
         }
     }
 
+    /// Asks for the following page flips to be asynchronous (`DRM_MODE_PAGE_FLIP_ASYNC`), which
+    /// lets the picture tear but gives the least latency, or not any more.
+    ///
+    /// Only the atomic api does this; `false` is returned if the surface cannot. The kernel may
+    /// still refuse a flip (the driver, or a plane that is not the primary one): the flip then
+    /// fails and the caller should turn this off.
+    pub fn set_async_page_flips(&self, on: bool) -> bool {
+        match &*self.internal {
+            DrmSurfaceInternal::Atomic(surf) => {
+                surf.set_async_page_flips(on);
+                true
+            }
+            DrmSurfaceInternal::Legacy(_) => false,
+        }
+    }
+
+    /// Whether the following page flips are asked to be asynchronous.
+    pub fn async_page_flips(&self) -> bool {
+        match &*self.internal {
+            DrmSurfaceInternal::Atomic(surf) => surf.async_page_flips(),
+            DrmSurfaceInternal::Legacy(_) => false,
+        }
+    }
+
     /// Disables the given plane.
     ///
     /// Errors if the plane is not supported by this crtc or if the underlying
