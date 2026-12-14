@@ -227,11 +227,11 @@ impl SurfaceMark {
 
 impl<D> Dispatch2<WpImageDescriptionV1, D> for ImageDescriptionData
 where
-    D: Dispatch<WpImageDescriptionInfoV1, GlobalData> + 'static,
+    D: ColorManagementHandler + Dispatch<WpImageDescriptionInfoV1, GlobalData> + 'static,
 {
     fn request(
         &self,
-        _state: &mut D,
+        state: &mut D,
         _: &Client,
         object: &WpImageDescriptionV1,
         request: wp_image_description_v1::Request,
@@ -256,7 +256,13 @@ where
                     return;
                 }
                 let info = data_init.init(information, GlobalData);
-                description.describe(&info, object.version());
+                // Its last event destroys it, which cannot be done before it has its user data.
+                if !state.color_management_state().queue_information(info, **description, object.version()) {
+                    object.post_error(
+                        wp_image_description_v1::Error::NoInformation,
+                        "too many answers are waiting for this client",
+                    );
+                }
             }
             _ => unreachable!(),
         }

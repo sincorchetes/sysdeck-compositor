@@ -9,6 +9,9 @@
 //! and what to do with the one a client sets, is the policy of the compositor**,
 //! given through [`ColorManagementHandler`].
 //!
+//! A compositor must call [`ColorManagementState::flush_information`] after each dispatch of its
+//! clients: the answers to `get_information` are sent there.
+//!
 //! The module does not transform any color. A compositor that does not transform
 //! should advertise, through [`Supported`], only what it shows right already, so that
 //! no client sends content that would then be shown wrong. The features of the
@@ -52,6 +55,7 @@ use wayland_protocols::wp::color_management::v1::server::{
     wp_color_management_output_v1::WpColorManagementOutputV1,
     wp_color_management_surface_feedback_v1::WpColorManagementSurfaceFeedbackV1,
     wp_color_manager_v1::{Primaries, TransferFunction, WpColorManagerV1},
+    wp_image_description_info_v1::WpImageDescriptionInfoV1,
 };
 use wayland_server::{
     DisplayHandle, GlobalDispatch, Resource, Weak, backend::GlobalId, protocol::wl_surface::WlSurface,
@@ -72,6 +76,9 @@ pub use creator::CreatorData;
 pub use manager::ImageDescriptionData;
 pub use output::OutputData;
 pub use surface::{ColorSurfaceCachedState, FeedbackData, SurfaceData};
+
+/// The most answers of `get_information` that wait for [`ColorManagementState::flush_information`]
+const MOST_WAITING: usize = 1024;
 
 /// The highest version of the protocol this module speaks
 pub const VERSION: u32 = 2;
@@ -105,6 +112,7 @@ pub struct ColorManagementState {
     supported: Supported,
     outputs: Vec<Weak<WpColorManagementOutputV1>>,
     feedbacks: Vec<Weak<WpColorManagementSurfaceFeedbackV1>>,
+    informations: Vec<(WpImageDescriptionInfoV1, ImageDescription, u32)>,
 }
 
 impl ColorManagementState {
@@ -118,6 +126,7 @@ impl ColorManagementState {
             supported,
             outputs: Vec::new(),
             feedbacks: Vec::new(),
+            informations: Vec::new(),
         }
     }
 
@@ -129,6 +138,31 @@ impl ColorManagementState {
     /// What this state announces to the clients
     pub fn supported(&self) -> &Supported {
         &self.supported
+    }
+
+    /// Sends the information that clients asked for with `get_information`
+    ///
+    /// The last event of that object destroys it, which the backend cannot do while the request
+    /// that created it is still being handled; so the answers wait here. **Call it right after
+    /// dispatching the clients**, before flushing them, or the clients never get `done`.
+    pub fn flush_information(&mut self) {
+        for (info, description, version) in std::mem::take(&mut self.informations) {
+            description.describe(&info, version);
+        }
+    }
+
+    /// Queues an answer for [`Self::flush_information`]; false if too many are waiting
+    pub(crate) fn queue_information(
+        &mut self,
+        info: WpImageDescriptionInfoV1,
+        description: ImageDescription,
+        version: u32,
+    ) -> bool {
+        if self.informations.len() >= MOST_WAITING {
+            return false;
+        }
+        self.informations.push((info, description, version));
+        true
     }
 
     /// Tells the clients that watch `output` that its description changed
