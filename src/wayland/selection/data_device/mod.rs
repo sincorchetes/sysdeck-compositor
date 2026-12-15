@@ -362,9 +362,10 @@ fn handle_dnd<D, S>(
                     if offer.version() >= wl_data_offer::EVT_ACTION_SINCE {
                         offer.action(chosen_action);
                     }
+                    // A handler that chose several actions is a bug of its own; the source then hears None.
                     source.choose_action(
                         DndAction::unwrap_single(&DndAction::vec_from_wl(chosen_action))
-                            .expect("We have selected a single value at this point."),
+                            .unwrap_or(DndAction::None),
                     );
                 }
             } else if data.finished {

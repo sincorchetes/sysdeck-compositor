@@ -125,7 +125,7 @@ where
 /// User data of ZwpInputKeyboardGrabV2 object
 pub struct InputMethodKeyboardUserData<D: SeatHandler> {
     pub(super) handle: InputMethodKeyboardGrab,
-    pub(crate) keyboard_handle: KeyboardHandle<D>,
+    pub(crate) keyboard_handle: Option<KeyboardHandle<D>>,
 }
 
 impl<D: SeatHandler> fmt::Debug for InputMethodKeyboardUserData<D> {
@@ -143,7 +143,9 @@ impl<D: SeatHandler + 'static> Dispatch2<ZwpInputMethodKeyboardGrabV2, D> for In
         inner.grab = None;
         inner.keymap_id = None;
         drop(inner);
-        self.keyboard_handle.unset_grab(state);
+        if let Some(keyboard_handle) = &self.keyboard_handle {
+            keyboard_handle.unset_grab(state);
+        }
     }
 
     fn request(

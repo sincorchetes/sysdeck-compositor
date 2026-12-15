@@ -82,7 +82,7 @@
 use crate::{
     input::{
         Seat, SeatHandler,
-        tablet::{TabletSeat, TabletSeatHandler},
+        tablet::{TabletSeat, TabletSeatHandler, WeakTabletSeat},
     },
     wayland::{Dispatch2, GlobalData, GlobalDispatch2, compositor::CompositorHandler, seat::WaylandFocus},
 };
@@ -170,7 +170,16 @@ where
     ) {
         match request {
             zwp_tablet_manager_v2::Request::GetTabletSeat { tablet_seat, seat } => {
-                let seat = Seat::<D>::from_resource(&seat).unwrap();
+                let Some(seat) = Seat::<D>::from_resource(&seat) else {
+                    // The seat is gone: the tablet seat is inert.
+                    data_init.init(
+                        tablet_seat,
+                        TabletSeatUserData {
+                            handle: WeakTabletSeat::dangling(),
+                        },
+                    );
+                    return;
+                };
 
                 let user_data = seat.user_data();
                 let handle = user_data.get_or_insert_threadsafe(TabletSeat::<D>::default);

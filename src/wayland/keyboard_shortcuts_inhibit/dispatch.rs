@@ -81,7 +81,18 @@ where
                     return;
                 }
 
-                let seat = Seat::<D>::from_resource(&seat).unwrap();
+                let Some(seat) = Seat::<D>::from_resource(&seat) else {
+                    // The seat is gone: the inhibitor is inert.
+                    data_init.init(
+                        id,
+                        KeyboardShortcutsInhibitorUserData {
+                            seat: seat_id,
+                            surface,
+                            is_active: AtomicBool::new(false),
+                        },
+                    );
+                    return;
+                };
                 let seat_data = super::SeatData::get(&seat);
 
                 let inhibitor = data_init.init(
