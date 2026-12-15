@@ -1,7 +1,6 @@
 //! Various utilities functions and types
 
 mod geometry;
-pub mod signaling;
 
 pub(crate) mod ids;
 pub mod user_data;

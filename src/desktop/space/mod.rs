@@ -45,8 +45,7 @@ struct InnerElement<E> {
 ///
 /// Space is generic over the types of elements mapped onto it.
 /// The simplest usecase is a `Space<Window>`, but other types can be used
-/// by implementing [`SpaceElement`]. Multiple types might be quickly aggregated into
-/// an enum by using the [`space_elements!`]-macro.
+/// by implementing [`SpaceElement`].
 #[derive(Debug)]
 pub struct Space<E: SpaceElement> {
     pub(super) id: usize,

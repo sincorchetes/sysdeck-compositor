@@ -152,14 +152,6 @@ bitflags::bitflags! {
 
 impl Window {
     /// Construct a new [`Window`] from a xdg toplevel surface
-    ///
-    /// This function is deprecated. Use [`Window::new_wayland_window`] instead.
-    #[deprecated]
-    pub fn new(toplevel: ToplevelSurface) -> Window {
-        Self::new_wayland_window(toplevel)
-    }
-
-    /// Construct a new [`Window`] from a xdg toplevel surface
     pub fn new_wayland_window(toplevel: ToplevelSurface) -> Window {
         let id = window_id::next();
 

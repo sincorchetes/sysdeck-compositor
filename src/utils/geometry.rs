@@ -1964,27 +1964,6 @@ impl Transform {
     }
 }
 
-impl std::ops::Add for Transform {
-    type Output = Self;
-
-    #[inline]
-    fn add(self, other: Self) -> Self {
-        let flipped = matches!((self.flipped(), other.flipped()), (true, false) | (false, true));
-        let degrees = (self.degrees() + other.degrees()) % 360;
-        match (flipped, degrees) {
-            (false, 0) => Transform::Normal,
-            (false, 90) => Transform::_90,
-            (false, 180) => Transform::_180,
-            (false, 270) => Transform::_270,
-            (true, 0) => Transform::Flipped,
-            (true, 90) => Transform::Flipped90,
-            (true, 180) => Transform::Flipped180,
-            (true, 270) => Transform::Flipped270,
-            _ => unreachable!(),
-        }
-    }
-}
-
 #[cfg(feature = "wayland_frontend")]
 impl From<Transform> for WlTransform {
     #[inline]

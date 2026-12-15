@@ -613,7 +613,6 @@ pub trait CompositorHandler {
 pub struct CompositorState {
     compositor: GlobalId,
     subcompositor: GlobalId,
-    surfaces: Vec<WlSurface>,
 }
 
 /// Per-client state of a compositor
@@ -722,7 +721,6 @@ impl CompositorState {
         CompositorState {
             compositor,
             subcompositor,
-            surfaces: Vec::new(),
         }
     }
 

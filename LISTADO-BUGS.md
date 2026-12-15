@@ -294,6 +294,9 @@ that inspects it; the missing errors let a bad client carry on.
 Method: section 6 of `AUDITORIA.md` (symbols in the rlib missing from the linked binary). Confirm each item with
 that list before the pull request that removes it. "Touches" is what else the removal changes.
 
+**Removal series (done in order, each checked with the tests of the fork and the 310 tests of sysdeck-wm built against it):**
+step 1 removed R-015, R-016, R-019, R-020, R-023 and R-024. Later steps mark their items here too.
+
 | ID | What | Size | Touches |
 | --- | --- | --- | --- |
 | R-001 | Framebuffer effects: `is_framebuffer_effect`, `capture_framebuffer`, `needs_capture`, `effects_cache`, `Id::namespaced` | about 150 lines | `element/mod.rs`, `element/utils/elements.rs`, `damage/mod.rs` (backdrop pass), `drm/compositor/mod.rs`; **sysdeck-wm `screen/timings.rs:180` builds a `RenderElementState` with `needs_capture: false`** (one line to change in the same step). Removes B-084. |

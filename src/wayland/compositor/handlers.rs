@@ -77,8 +77,6 @@ where
 
                 let surface = data_init.init(id, SurfaceUserData::new::<D>());
 
-                state.compositor_state().surfaces.push(surface.clone());
-
                 PrivateSurfaceData::init(&surface);
                 state.new_surface(&surface);
             }
@@ -365,11 +363,6 @@ where
         self.alive_tracker.destroy_notify();
         state.destroyed(surface);
 
-        // Remove the surface after the callback is invoked.
-        state
-            .compositor_state()
-            .surfaces
-            .retain(|s| s.id() != surface.id());
         PrivateSurfaceData::cleanup(state, self, surface);
     }
 }
