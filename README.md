@@ -1,18 +1,24 @@
-<p align="center">
-  <img width="240" src="https://github.com/Smithay/smithay/assets/20758186/7a84ab10-e229-4823-bad8-9c647546407b" alt="Smithay"/>
-</p>
+# sysdeck-compositor
 
-<p align="center">
-  <a href="https://crates.io/crates/smithay"><img src="https://img.shields.io/crates/v/smithay.svg" alt="Crates.io"></a>
-  <a href="https://docs.rs/smithay"><img src="https://docs.rs/smithay/badge.svg" alt="docs.rs"></a>
-  <a href="https://github.com/Smithay/smithay/actions"><img src="https://github.com/Smithay/smithay/workflows/Continuous%20Integration/badge.svg" alt="CI"></a>
-  <a href="https://matrix.to/#/#smithay:matrix.org"><img src="https://img.shields.io/badge/Matrix-%23smithay%3Amatrix.org-blue.svg" alt="Matrix"></a>
-  <a href="https://libera.chat/"><img src="https://img.shields.io/badge/IRC-%23Smithay-blue.svg" alt="IRC"></a>
-</p>
+Building blocks for Wayland compositors in Rust, developed for sysdeck.
 
-<p align="center">
-  <strong>A smithy for rusty Wayland compositors</strong>
-</p>
+## Origin and license
+
+sysdeck-compositor is **derived from [Smithay](https://github.com/Smithay/smithay)**
+(MIT). It began as a copy of Smithay's `master` at commit `66ded2f1`
+(2026-12-04) and keeps the full history, so every original author stays
+credited. It is an independent project, not affiliated with or endorsed by
+Smithay.
+
+- Code that comes from Smithay stays under the MIT license ([`LICENSE-MIT`](LICENSE-MIT)).
+- Changes made here are licensed under the **GPL-3.0-or-later** ([`LICENSE`](LICENSE)).
+- The combined work is distributed under the GPL-3.0-or-later.
+- [`NOTICE`](NOTICE) has the details and the exact point where the GPL starts.
+
+Because of the GPL, programs that link against this crate must be GPL-compatible too.
+
+> The rest of this README is Smithay's, kept until it is rewritten for this project.
+> Links below that point to `Smithay/smithay` refer to the upstream project.
 
 ## Goals
 
