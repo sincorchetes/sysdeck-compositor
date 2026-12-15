@@ -190,14 +190,7 @@ impl Event<WinitInput> for WinitMouseInputEvent {
 
 impl PointerButtonEvent<WinitInput> for WinitMouseInputEvent {
     fn button_code(&self) -> u32 {
-        match self.button {
-            WinitMouseButton::Left => 0x110,
-            WinitMouseButton::Right => 0x111,
-            WinitMouseButton::Middle => 0x112,
-            WinitMouseButton::Forward => 0x115,
-            WinitMouseButton::Back => 0x116,
-            _ => self.button as u32 + 1,
-        }
+        evdev_button_code(self.button)
     }
 
     fn state(&self) -> ButtonState {
@@ -552,4 +545,45 @@ impl InputBackend for WinitInput {
     type SwitchToggleEvent = UnusedEvent;
 
     type SpecialEvent = UnusedEvent;
+}
+
+/// The last evdev button code before the joystick range (`BTN_JOYSTICK`, 0x120)
+const LAST_MOUSE_BUTTON: u32 = 0x11f;
+
+/// The evdev code of a mouse button of winit
+///
+/// The buttons winit numbers from the sixth on have no name in evdev; they take the codes after
+/// `BTN_TASK` (0x117) and stop at the end of the mouse range, so a code is never made up from a
+/// winit index.
+fn evdev_button_code(button: WinitMouseButton) -> u32 {
+    const BTN_TASK: u32 = 0x117;
+    match button {
+        WinitMouseButton::Left => 0x110,
+        WinitMouseButton::Right => 0x111,
+        WinitMouseButton::Middle => 0x112,
+        WinitMouseButton::Forward => 0x115,
+        WinitMouseButton::Back => 0x116,
+        other => BTN_TASK
+            .saturating_add((other as u32).saturating_sub(WinitMouseButton::Button6 as u32))
+            .min(LAST_MOUSE_BUTTON),
+    }
+}
+
+#[cfg(test)]
+mod button_tests {
+    use super::{LAST_MOUSE_BUTTON, WinitMouseButton, evdev_button_code};
+
+    #[test]
+    fn named_buttons_keep_their_evdev_codes() {
+        assert_eq!(evdev_button_code(WinitMouseButton::Left), 0x110);
+        assert_eq!(evdev_button_code(WinitMouseButton::Back), 0x116);
+        assert_eq!(evdev_button_code(WinitMouseButton::Forward), 0x115);
+    }
+
+    #[test]
+    fn the_other_buttons_follow_btn_task_and_stay_in_the_mouse_range() {
+        assert_eq!(evdev_button_code(WinitMouseButton::Button6), 0x117);
+        assert_eq!(evdev_button_code(WinitMouseButton::Button7), 0x118);
+        assert_eq!(evdev_button_code(WinitMouseButton::Button31), LAST_MOUSE_BUTTON);
+    }
 }

@@ -606,9 +606,42 @@ where
     // Final offset
     let offset = (reference_offset + align_offset).to_i32_round();
 
+    // A reference without size gives an infinite or undefined scale: nothing is drawn then.
+    let scalable = reference_has_size(reference, behavior);
+
     elements
         .into_iter()
+        .filter(move |_| scalable)
         .map(move |e| RescaleRenderElement::from_element(e, location, element_scale))
         .map(move |e| RelocateRenderElement::from_element(e, offset, Relocate::Relative))
         .filter_map(move |e| CropRenderElement::from_element(e, scale, constrain))
+}
+
+/// Whether `reference` can be the divisor of a scale: `CutOff` never divides by it
+fn reference_has_size(reference: Rectangle<i32, Physical>, behavior: ConstrainScaleBehavior) -> bool {
+    matches!(behavior, ConstrainScaleBehavior::CutOff) || (reference.size.w > 0 && reference.size.h > 0)
+}
+
+#[cfg(test)]
+mod reference_tests {
+    use super::{ConstrainScaleBehavior, Rectangle, reference_has_size};
+
+    #[test]
+    fn a_reference_without_size_cannot_scale() {
+        let empty = Rectangle::new((0, 0).into(), (0, 10).into());
+        for behavior in [
+            ConstrainScaleBehavior::Fit,
+            ConstrainScaleBehavior::Zoom,
+            ConstrainScaleBehavior::Stretch,
+        ] {
+            assert!(!reference_has_size(empty, behavior));
+        }
+        assert!(reference_has_size(empty, ConstrainScaleBehavior::CutOff));
+    }
+
+    #[test]
+    fn a_reference_with_size_can_scale() {
+        let sized = Rectangle::new((0, 0).into(), (4, 3).into());
+        assert!(reference_has_size(sized, ConstrainScaleBehavior::Fit));
+    }
 }

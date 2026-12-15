@@ -71,6 +71,7 @@
 //! [`DrmDevice`] instead.
 
 #[cfg(all(feature = "wayland_frontend", feature = "backend_gbm"))]
+mod blobs;
 pub mod compositor;
 pub(crate) mod device;
 mod error;
@@ -344,41 +345,12 @@ fn plane_formats(dev: &(impl ControlDevice + DevPath), plane: plane::Handle) -> 
                         source,
                     })
                 })?;
-                // be careful here, we have no idea about the alignment inside the blob, so always copy using `read_unaligned`,
-                // although slice::from_raw_parts would be so much nicer to iterate and to read.
-                unsafe {
-                    let fmt_mod_blob_ptr = data.as_ptr() as *const drm_ffi::drm_format_modifier_blob;
-                    let fmt_mod_blob = &*fmt_mod_blob_ptr;
-
-                    let formats_ptr: *const u32 = fmt_mod_blob_ptr
-                        .cast::<u8>()
-                        .offset(fmt_mod_blob.formats_offset as isize)
-                        as *const _;
-                    let modifiers_ptr: *const drm_ffi::drm_format_modifier = fmt_mod_blob_ptr
-                        .cast::<u8>()
-                        .offset(fmt_mod_blob.modifiers_offset as isize)
-                        as *const _;
-                    #[allow(clippy::unnecessary_cast)]
-                    let formats_ptr = formats_ptr as *const u32;
-                    #[allow(clippy::unnecessary_cast)]
-                    let modifiers_ptr = modifiers_ptr as *const drm_ffi::drm_format_modifier;
-
-                    for i in 0..fmt_mod_blob.count_modifiers {
-                        let mod_info = modifiers_ptr.offset(i as isize).read_unaligned();
-                        for j in 0..64 {
-                            if mod_info.formats & (1u64 << j) != 0 {
-                                let code = DrmFourcc::try_from(
-                                    formats_ptr
-                                        .offset((j + mod_info.offset) as isize)
-                                        .read_unaligned(),
-                                )
-                                .ok();
-                                let modifier = DrmModifier::from(mod_info.modifier);
-                                if let Some(code) = code {
-                                    formats.insert(DrmFormat { code, modifier });
-                                }
-                            }
-                        }
+                for (fourcc, modifier) in blobs::in_formats(&data) {
+                    if let Ok(code) = DrmFourcc::try_from(fourcc) {
+                        formats.insert(DrmFormat {
+                            code,
+                            modifier: DrmModifier::from(modifier),
+                        });
                     }
                 }
             }
@@ -437,13 +409,6 @@ fn plane_has_property(
     Ok(false)
 }
 
-#[repr(C)]
-// FIXME: use definition from drm_ffi once available
-struct drm_plane_size_hint {
-    width: u16,
-    height: u16,
-}
-
 fn plane_size_hints(
     dev: &(impl ControlDevice + DevPath),
     plane: plane::Handle,
@@ -496,14 +461,10 @@ fn plane_size_hints(
                     },
                 )?;
 
-                let num_size_hints = data.len() / std::mem::size_of::<drm_plane_size_hint>();
-                let size_hints = unsafe {
-                    std::slice::from_raw_parts(data.as_ptr() as *const drm_plane_size_hint, num_size_hints)
-                };
                 Some(
-                    size_hints
-                        .iter()
-                        .map(|size_hint| Size::from((size_hint.width, size_hint.height)))
+                    blobs::size_hints(&data)
+                        .into_iter()
+                        .map(|(width, height)| Size::from((width, height)))
                         .collect(),
                 )
             } else {

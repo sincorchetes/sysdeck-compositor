@@ -165,7 +165,14 @@ impl RendererSurfaceState {
                 self.buffer_scale = attrs.buffer_scale;
                 self.buffer_transform = attrs.buffer_transform.into();
 
-                if !self.buffer.as_ref().is_some_and(|b| b == buffer) {
+                // The same `wl_buffer` attached again with new sync points needs a `Buffer` that holds
+                // them, or the release point would never be signalled and the client would wait.
+                #[cfg(feature = "backend_drm")]
+                let has_new_points = syncobj_state.acquire_point.is_some() || syncobj_state.release_point.is_some();
+                #[cfg(not(feature = "backend_drm"))]
+                let has_new_points = false;
+
+                if has_new_points || !self.buffer.as_ref().is_some_and(|b| b == buffer) {
                     self.buffer = Some(Buffer {
                         inner: Arc::new(InnerBuffer {
                             buffer,

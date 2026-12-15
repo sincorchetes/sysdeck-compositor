@@ -803,7 +803,13 @@ where
         T: FnOnce(&mut DrmCompositor<A, F, U, G>) -> R,
     {
         let read_guard = self.compositor.read().unwrap_or_else(PoisonError::into_inner);
-        let mut compositor_guard = read_guard.get(&self.crtc).unwrap().lock().unwrap();
+        // The compositor of a crtc is removed only when its output is dropped, so it is there.
+        // A lock poisoned by a panic elsewhere is taken as it is, as `Drop` does.
+        let mut compositor_guard = read_guard
+            .get(&self.crtc)
+            .unwrap()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         f(&mut compositor_guard)
     }
 }
