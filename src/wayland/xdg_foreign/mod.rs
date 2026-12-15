@@ -103,7 +103,8 @@ pub struct XdgImportedUserData {
 #[derive(Debug)]
 struct ExportedState {
     exported_surface: WlSurface,
-    requested_child: Option<(WlSurface, ZxdgImportedV2)>,
+    /// The toplevels that were given the exported one as parent, and the import that asked for it
+    requested_children: Vec<(WlSurface, ZxdgImportedV2)>,
     imported_by: HashSet<ZxdgImportedV2>,
 }
 
@@ -161,7 +162,7 @@ impl XdgForeignState {
             handle.clone(),
             ExportedState {
                 exported_surface: toplevel.wl_surface().clone(),
-                requested_child: None,
+                requested_children: Vec::new(),
                 imported_by: HashSet::new(),
             },
         );
