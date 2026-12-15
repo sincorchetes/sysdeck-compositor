@@ -1,9 +1,13 @@
 [package]
-name = "smithay-drm-extras"
+name = "sysdeck-drm-extras"
 version = "0.1.0"
 edition = "2024"
 license = "MIT AND GPL-3.0-or-later"
-authors = ["Bartłomiej Maryńczak <marynczakbartlomiej@gmail.com>"]
+authors = ["Bartłomiej Maryńczak <marynczakbartlomiej@gmail.com>", "Álvaro Castillo"]
+repository = "https://github.com/sincorchetes/sysdeck-compositor"
+
+[lib]
+name = "smithay_drm_extras"
 
 [dependencies]
 libdisplay-info = { version = "0.3.0", optional = true }
