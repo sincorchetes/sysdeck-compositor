@@ -105,6 +105,10 @@ macro_rules! format_tables {
 
         /// Returns the bits per pixel of the specified format.
         ///
+        /// For a planar or subsampled format this is the average over the whole image (12 for
+        /// `Nv12` and `Yuv420`), so `bpp / 8` is not the size of a pixel for them: only use it for
+        /// formats that keep all their components in one plane.
+        ///
         /// Unknown formats will always return [`None`].
         pub const fn get_bpp(
             fourcc: $crate::backend::allocator::Fourcc,

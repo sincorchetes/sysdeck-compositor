@@ -661,12 +661,14 @@ where
                     .filter_map(|rect| {
                         rect.to_f64()
                             .intersection(src)
-                            .map(|rect| self.rect_to_global(rect).to_i32_up::<i32>())
+                            // what is claimed opaque must be inside what the client declared
+                            .map(|rect| self.rect_to_global(rect).to_i32_down::<i32>())
                             .map(|rect| {
                                 let surface_scale =
                                     physical_size.to_f64() / logical_size.to_f64().to_physical(scale);
-                                rect.to_physical_precise_up(surface_scale * scale)
+                                rect.to_physical_precise_down(surface_scale * scale)
                             })
+                            .filter(|rect| !rect.is_empty())
                     })
                     .collect::<OpaqueRegions<_, _>>()
             })

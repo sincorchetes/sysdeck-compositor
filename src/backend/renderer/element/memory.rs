@@ -616,8 +616,10 @@ impl<R: Renderer> Element for MemoryRenderBufferRenderElement<R> {
                     })
                     .map(|rect| {
                         let surface_scale = physical_size.to_f64() / self.size.to_f64().to_physical(scale);
-                        rect.to_physical_precise_up(surface_scale * scale)
+                        // what is claimed opaque must be inside what the client declared
+                        rect.to_physical_precise_down(surface_scale * scale)
                     })
+                    .filter(|rect| !rect.is_empty())
             })
             .collect::<OpaqueRegions<_, _>>()
     }
