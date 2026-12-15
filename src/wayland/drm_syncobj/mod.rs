@@ -357,7 +357,10 @@ where
                     states
                         .data_map
                         .insert_if_missing(|| RefCell::new(None::<WpLinuxDrmSyncobjSurfaceV1>));
-                    if let Some(cell) = states.data_map.get::<RefCell<Option<WpLinuxDrmSyncobjSurfaceV1>>>() {
+                    if let Some(cell) = states
+                        .data_map
+                        .get::<RefCell<Option<WpLinuxDrmSyncobjSurfaceV1>>>()
+                    {
                         *cell.borrow_mut() = Some(syncobj_surface);
                     }
                 });

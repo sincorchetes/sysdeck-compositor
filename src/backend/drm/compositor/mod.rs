@@ -2045,7 +2045,9 @@ where
                 Err(err) => {
                     // the renderer is shared: do not leave it with our debug flags
                     renderer.set_debug_flags(renderer_debug_flags);
-                    return Err(RenderFrameError::RenderFrame(OutputDamageTrackerError::Rendering(err)));
+                    return Err(RenderFrameError::RenderFrame(
+                        OutputDamageTrackerError::Rendering(err),
+                    ));
                 }
             };
             let render_res =

@@ -796,7 +796,12 @@ mod test {
 
     #[test]
     fn layers_are_ranked_from_the_background_to_the_overlay() {
-        let layers = [WlrLayer::Background, WlrLayer::Bottom, WlrLayer::Top, WlrLayer::Overlay];
+        let layers = [
+            WlrLayer::Background,
+            WlrLayer::Bottom,
+            WlrLayer::Top,
+            WlrLayer::Overlay,
+        ];
         let ranks: Vec<u8> = layers.into_iter().map(layer_rank).collect();
         assert!(ranks.windows(2).all(|pair| pair[0] < pair[1]));
     }

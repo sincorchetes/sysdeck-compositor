@@ -168,7 +168,8 @@ impl RendererSurfaceState {
                 // The same `wl_buffer` attached again with new sync points needs a `Buffer` that holds
                 // them, or the release point would never be signalled and the client would wait.
                 #[cfg(feature = "backend_drm")]
-                let has_new_points = syncobj_state.acquire_point.is_some() || syncobj_state.release_point.is_some();
+                let has_new_points =
+                    syncobj_state.acquire_point.is_some() || syncobj_state.release_point.is_some();
                 #[cfg(not(feature = "backend_drm"))]
                 let has_new_points = false;
 
@@ -491,7 +492,10 @@ pub fn on_commit_buffer_handler<D: 'static>(surface: &WlSurface) {
 
 /// The part of the buffer a view shows: what the viewport asks for, or all of it. A source that
 /// the protocol refused (the client was told so) must not reach the renderer.
-fn view_source(requested: Option<Rectangle<f64, Logical>>, surface_size: Size<i32, Logical>) -> Rectangle<f64, Logical> {
+fn view_source(
+    requested: Option<Rectangle<f64, Logical>>,
+    surface_size: Size<i32, Logical>,
+) -> Rectangle<f64, Logical> {
     requested.unwrap_or_else(|| Rectangle::from_size(surface_size.to_f64()))
 }
 

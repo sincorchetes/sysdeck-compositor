@@ -75,12 +75,21 @@ mod tests {
     #[test]
     fn the_children_of_an_unmapped_toplevel_get_its_parent() {
         let server = TestServer::new();
-        let (grandparent, unmapped, child, other) =
-            (server.toplevel(), server.toplevel(), server.toplevel(), server.toplevel());
+        let (grandparent, unmapped, child, other) = (
+            server.toplevel(),
+            server.toplevel(),
+            server.toplevel(),
+            server.toplevel(),
+        );
         set_parent(&unmapped, Some(&grandparent));
         set_parent(&child, Some(&unmapped));
         set_parent(&other, Some(&grandparent));
-        let all = [grandparent.clone(), unmapped.clone(), child.clone(), other.clone()];
+        let all = [
+            grandparent.clone(),
+            unmapped.clone(),
+            child.clone(),
+            other.clone(),
+        ];
 
         let changed = reparent_children(&all, &unmapped, Some(&grandparent));
 

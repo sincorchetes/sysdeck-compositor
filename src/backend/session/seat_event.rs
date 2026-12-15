@@ -69,12 +69,7 @@ mod tests {
         let mut paused = false;
         let active = AtomicBool::new(true);
 
-        let result = handle_seat_event(
-            SeatEvent::Disable,
-            &active,
-            |_| paused = true,
-            || Err("gone"),
-        );
+        let result = handle_seat_event(SeatEvent::Disable, &active, |_| paused = true, || Err("gone"));
 
         assert_eq!(result, Err("gone"));
         assert!(paused);

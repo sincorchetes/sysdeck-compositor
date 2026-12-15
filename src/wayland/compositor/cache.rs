@@ -243,7 +243,7 @@ mod tests {
 
     use wayland_server::DisplayHandle;
 
-    use super::{Cache, CachedState, Cacheable, MAX_CACHED_COMMITS};
+    use super::{Cache, Cacheable, CachedState, MAX_CACHED_COMMITS};
     use crate::utils::Serial;
     use crate::wayland::test_support::TestServer;
 

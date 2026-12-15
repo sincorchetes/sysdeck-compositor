@@ -255,8 +255,12 @@ where
                         ParentAssignment::Set { changed } => changed,
                     };
 
-                    exported_state.requested_children.retain(|(known, _)| *known != child);
-                    exported_state.requested_children.push((child.clone(), resource.clone()));
+                    exported_state
+                        .requested_children
+                        .retain(|(known, _)| *known != child);
+                    exported_state
+                        .requested_children
+                        .push((child.clone(), resource.clone()));
 
                     if changed {
                         if let Some(toplevel) = state
@@ -428,12 +432,22 @@ mod revocation_tests {
     use wayland_server::protocol::wl_surface::WlSurface;
 
     fn set_parent(child: &WlSurface, parent: &WlSurface) {
-        assert_eq!(assign_parent(child, parent), ParentAssignment::Set { changed: true });
+        assert_eq!(
+            assign_parent(child, parent),
+            ParentAssignment::Set { changed: true }
+        );
     }
 
     fn parent_of(surface: &WlSurface) -> Option<WlSurface> {
         compositor::with_states(surface, |states| {
-            states.data_map.get::<XdgToplevelSurfaceData>().unwrap().lock().unwrap().parent.clone()
+            states
+                .data_map
+                .get::<XdgToplevelSurfaceData>()
+                .unwrap()
+                .lock()
+                .unwrap()
+                .parent
+                .clone()
         })
     }
 

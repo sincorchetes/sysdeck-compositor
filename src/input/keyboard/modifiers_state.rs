@@ -234,21 +234,15 @@ mod tests {
 
     fn one_layout() -> Option<xkb::State> {
         let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
-        let keymap = xkb::Keymap::new_from_names(&context, "", "", "us", "", None, xkb::KEYMAP_COMPILE_NO_FLAGS)?;
+        let keymap =
+            xkb::Keymap::new_from_names(&context, "", "", "us", "", None, xkb::KEYMAP_COMPILE_NO_FLAGS)?;
         Some(xkb::State::new(&keymap))
     }
 
     fn two_layouts() -> Option<xkb::State> {
         let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
-        let keymap = xkb::Keymap::new_from_names(
-            &context,
-            "",
-            "",
-            "us,de",
-            "",
-            None,
-            xkb::KEYMAP_COMPILE_NO_FLAGS,
-        )?;
+        let keymap =
+            xkb::Keymap::new_from_names(&context, "", "", "us,de", "", None, xkb::KEYMAP_COMPILE_NO_FLAGS)?;
         Some(xkb::State::new(&keymap))
     }
 

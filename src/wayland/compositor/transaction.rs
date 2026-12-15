@@ -404,7 +404,10 @@ mod queue_tests {
         }
 
         assert_eq!(first_id(&queue), Serial::from(10));
-        assert_eq!(queue.transactions.last().unwrap().surfaces[0].1, Serial::from(total - 1));
+        assert_eq!(
+            queue.transactions.last().unwrap().surfaces[0].1,
+            Serial::from(total - 1)
+        );
     }
 
     #[test]

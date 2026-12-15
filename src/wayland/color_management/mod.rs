@@ -191,7 +191,10 @@ impl ColorManagementState {
         version: u32,
     ) -> bool {
         let owner = info.client().map(|client| client.id());
-        let owners = self.informations.iter().map(|(info, ..)| info.client().map(|c| c.id()));
+        let owners = self
+            .informations
+            .iter()
+            .map(|(info, ..)| info.client().map(|c| c.id()));
         if client_is_full(owners, &owner) {
             return false;
         }

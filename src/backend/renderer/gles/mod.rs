@@ -2681,7 +2681,10 @@ impl GlesFrame<'_, '_> {
             &program_variant.debug
         };
         // before any GL state is set, so a refusal leaves nothing half done
-        check_uniforms_known(|name| program.additional_uniforms.contains_key(name), additional_uniforms)?;
+        check_uniforms_known(
+            |name| program.additional_uniforms.contains_key(name),
+            additional_uniforms,
+        )?;
 
         // render
         let gl = &self.renderer.gl;
@@ -2875,7 +2878,10 @@ impl GlesFrame<'_, '_> {
             &pixel_shader.0.debug
         };
         // before any GL state is set, so a refusal leaves nothing half done
-        check_uniforms_known(|name| program.additional_uniforms.contains_key(name), additional_uniforms)?;
+        check_uniforms_known(
+            |name| program.additional_uniforms.contains_key(name),
+            additional_uniforms,
+        )?;
 
         // render
         let gl = &self.renderer.gl;

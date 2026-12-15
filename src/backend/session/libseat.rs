@@ -234,7 +234,13 @@ impl EventSource for LibSeatSessionNotifier {
                     event,
                     &internal.active,
                     |event| callback(event, &mut ()),
-                    || internal.seat.borrow_mut().disable().map_err(|_| Error::SessionLost),
+                    || {
+                        internal
+                            .seat
+                            .borrow_mut()
+                            .disable()
+                            .map_err(|_| Error::SessionLost)
+                    },
                 );
                 lost |= handled.is_err();
             }
