@@ -153,3 +153,5 @@ impl AsErrno for () {
 
 #[cfg(feature = "backend_session_libseat")]
 pub mod libseat;
+#[cfg(feature = "backend_session_libseat")]
+mod seat_event;

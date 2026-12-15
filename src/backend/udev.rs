@@ -58,6 +58,7 @@ use tracing::{debug, debug_span, info, warn};
 /// given handler of any changes. Can be used to provide hot-plug functionality for gpus and
 /// attached monitors.
 pub struct UdevBackend {
+    seat: String,
     devices: UdevDevices,
     monitor: MonitorSocket,
     token: Option<Token>,
@@ -108,6 +109,7 @@ impl UdevBackend {
 
         drop(_guard);
         Ok(UdevBackend {
+            seat: seat.to_owned(),
             devices,
             monitor,
             token: None,
@@ -155,6 +157,12 @@ impl EventSource for UdevBackend {
             match event.event_type() {
                 // New device
                 EventType::Add => {
+                    // Only what `all_gpus` lists: a render node or a device of another seat is not ours.
+                    let is_ours = is_card_node(event.sysname())
+                        && is_on_seat(event.property_value("ID_SEAT"), &self.seat);
+                    if !is_ours {
+                        continue;
+                    }
                     if let (Some(path), Some(devnum)) = (event.devnode(), event.devnum()) {
                         info!("New device: #{} at {}", devnum, path.display());
                         if self.devices.insert(devnum, path.to_path_buf()).is_none() {
@@ -328,15 +336,46 @@ fn gpus_for_seat<S: AsRef<str>>(seat: S) -> io::Result<Vec<Device>> {
     enumerator.match_sysname("card[0-9]*")?;
     let gpus = enumerator
         .scan_devices()?
-        .filter(|device| {
-            device
-                .property_value("ID_SEAT")
-                .map(|x| x.to_os_string())
-                .unwrap_or_else(|| OsString::from("seat0"))
-                == *seat.as_ref()
-        })
+        .filter(|device| is_on_seat(device.property_value("ID_SEAT"), seat.as_ref()))
         .collect::<Vec<_>>();
     Ok(gpus)
+}
+
+/// Whether a device with this `ID_SEAT` property is on `seat`; a device with none is on `seat0`
+fn is_on_seat(id_seat: Option<&std::ffi::OsStr>, seat: &str) -> bool {
+    id_seat.map(|x| x.to_os_string()).unwrap_or_else(|| OsString::from("seat0")) == *seat
+}
+
+/// Whether a device name is that of a card (`card0`), as `card[0-9]*` says: not a render node
+fn is_card_node(sysname: &std::ffi::OsStr) -> bool {
+    sysname
+        .to_str()
+        .and_then(|name| name.strip_prefix("card"))
+        .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::OsStr;
+
+    use super::{is_card_node, is_on_seat};
+
+    #[test]
+    fn a_card_is_told_from_a_render_node_and_from_a_connector() {
+        assert!(is_card_node(OsStr::new("card0")));
+        assert!(is_card_node(OsStr::new("card12")));
+        assert!(!is_card_node(OsStr::new("renderD128")));
+        assert!(!is_card_node(OsStr::new("card")));
+        assert!(!is_card_node(OsStr::new("cardx")));
+    }
+
+    #[test]
+    fn a_device_without_a_seat_is_on_seat0() {
+        assert!(is_on_seat(None, "seat0"));
+        assert!(!is_on_seat(None, "seat1"));
+        assert!(is_on_seat(Some(OsStr::new("seat1")), "seat1"));
+        assert!(!is_on_seat(Some(OsStr::new("seat1")), "seat0"));
+    }
 }
 
 /// Returns the loaded driver for a device named by it's [`dev_t`].

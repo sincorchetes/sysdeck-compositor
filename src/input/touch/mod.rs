@@ -740,10 +740,8 @@ impl<D: SeatHandler + 'static> TouchInternal<D> {
     }
 
     fn frame_marker(&mut self) -> FrameMarker {
-        if self.pending_frame.is_none() {
-            self.pending_frame = Some(FrameMarker(frame_marker::next()));
-        };
-
-        self.pending_frame.unwrap()
+        *self
+            .pending_frame
+            .get_or_insert_with(|| FrameMarker(frame_marker::next()))
     }
 }
