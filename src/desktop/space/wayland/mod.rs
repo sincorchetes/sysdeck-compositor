@@ -12,8 +12,6 @@ use crate::{
 
 mod layer;
 mod window;
-#[cfg(feature = "xwayland")]
-mod x11;
 
 /// Updates the output overlap for a surface tree.
 ///
