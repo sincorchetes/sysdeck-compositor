@@ -152,6 +152,7 @@ use super::PingError;
 
 pub mod decoration;
 pub mod dialog;
+mod reparent;
 
 // handlers for the xdg_shell protocol
 pub(super) mod handlers;
@@ -1627,6 +1628,9 @@ impl ToplevelSurface {
     ) {
         let _span = trace_span!("xdg-toplevel pre-commit", surface = %surface.id()).entered();
 
+        // Set when the toplevel unmaps: what its children are given as their parent
+        let mut unmapped_from: Option<Option<wl_surface::WlSurface>> = None;
+
         let error = compositor::with_states(surface, |states| {
             let mut role = states
                 .data_map
@@ -1682,6 +1686,7 @@ impl ToplevelSurface {
                 //
                 // This can be reproduced with wleird-unmap if, say, and Activated configure is
                 // timed right.
+                unmapped_from = Some(role.parent.clone());
                 let pending_configures = std::mem::take(&mut role.pending_configures);
                 *role = Default::default();
                 role.pending_configures = pending_configures;
@@ -1708,6 +1713,24 @@ impl ToplevelSurface {
                 data.xdg_surface.post_error(error, msg);
             } else {
                 error!("surface missing from known toplevels");
+            }
+        }
+
+        if let Some(new_parent) = unmapped_from {
+            let toplevels: Vec<ToplevelSurface> = state
+                .xdg_shell_state()
+                .known_toplevels
+                .iter()
+                .filter(|toplevel| toplevel.alive())
+                .cloned()
+                .collect();
+            let surfaces: Vec<_> = toplevels.iter().map(|toplevel| toplevel.wl_surface().clone()).collect();
+            let changed = reparent::reparent_children(&surfaces, surface, new_parent.as_ref());
+            for toplevel in toplevels
+                .into_iter()
+                .filter(|toplevel| changed.contains(toplevel.wl_surface()))
+            {
+                XdgShellHandler::parent_changed(state, toplevel);
             }
         }
     }
@@ -2073,9 +2096,16 @@ impl PopupSurface {
                 // All attributes are discarded when an xdg_surface is unmapped. Though, we keep
                 // the list of pending configures because there's no way for a surface to tell
                 // an in-flight configure apart from our next initial configure after unmapping.
+                //
+                // The parent and the positioner are what `get_popup` was made with, not a
+                // state of the popup: the next initial commit needs them or the client is killed.
+                let kept_parent = role.parent.take();
+                let kept_state = role.current_server_state();
                 let pending_configures = std::mem::take(&mut role.pending_configures);
                 *role = Default::default();
                 role.pending_configures = pending_configures;
+                role.parent = kept_parent;
+                role.server_pending = Some(kept_state);
                 *guard_popup.pending() = Default::default();
             }
 
@@ -2297,5 +2327,59 @@ mod positioner_complete_tests {
         assert!(!PositionerState::default().is_complete());
         assert!(!PositionerState { rect_size: Default::default(), ..complete() }.is_complete());
         assert!(!PositionerState { anchor_rect: Default::default(), ..complete() }.is_complete());
+    }
+}
+
+#[cfg(test)]
+mod popup_unmap_tests {
+    use super::*;
+    use crate::wayland::compositor::{BufferAssignment, SurfaceAttributes};
+    use crate::wayland::test_support::TestServer;
+
+    fn positioner() -> PositionerState {
+        PositionerState {
+            rect_size: (30, 20).into(),
+            anchor_rect: Rectangle::new((5, 5).into(), (10, 10).into()),
+            ..Default::default()
+        }
+    }
+
+    /// A popup the client has mapped, then commits with no buffer
+    fn unmapped_popup(server: &TestServer, parent: &wl_surface::WlSurface) -> wl_surface::WlSurface {
+        let popup = server.popup(Some(parent));
+        let configure = PopupConfigure {
+            state: PopupState {
+                geometry: positioner().get_geometry(),
+                positioner: positioner(),
+            },
+            serial: Serial::from(1),
+            reposition_token: None,
+        };
+        compositor::with_states(&popup, |states| {
+            let mut role = states.data_map.get::<XdgPopupSurfaceData>().unwrap().lock().unwrap();
+            role.last_acked = Some(configure);
+            states.cached_state.get::<PopupCachedState>().pending().last_acked = Some(configure);
+            states.cached_state.get::<SurfaceAttributes>().pending().buffer = Some(BufferAssignment::Removed);
+        });
+        popup
+    }
+
+    #[test]
+    fn a_popup_that_unmaps_keeps_its_parent_and_its_positioner() {
+        let mut server = TestServer::new();
+        let parent = server.toplevel();
+        let popup = unmapped_popup(&server, &parent);
+        let dh = server.handle();
+
+        PopupSurface::pre_commit_hook(&mut server.state, &dh, &popup);
+
+        compositor::with_states(&popup, |states| {
+            let role = states.data_map.get::<XdgPopupSurfaceData>().unwrap().lock().unwrap();
+            assert_eq!(role.parent.as_ref(), Some(&parent));
+            let state = role.server_pending.expect("the next initial configure has a state");
+            assert_eq!(state.positioner, positioner());
+            assert_eq!(state.geometry, positioner().get_geometry());
+            assert!(role.last_acked.is_none());
+        });
     }
 }
