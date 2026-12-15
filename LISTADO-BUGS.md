@@ -154,7 +154,7 @@ Nothing was run: all of it is from reading.
 | PC-C004 | S3 | `xdg_foreign` | `zxdg_imported_v2.destroyed` is never sent on revocation (C-004); `set_parent_of` with a non-toplevel child raises no `invalid_surface` (C-005); only the last child is tracked, earlier ones keep a stale parent (C-006). | yes | Open |
 | PC-C008 | S3 | `xdg_dialog` | The dialog is not inert once its `xdg_toplevel` is destroyed. | yes | **Fixed (#57)** |
 | PC-C009 | S3 | `session_lock` | No initial configure is sent when `server_pending` is `None` (the output went away); the client is killed at its first commit. | yes | **Fixed (#49)** |
-| PC-C012 | S3 | `xdg_toplevel.set_parent` | Children are not re-parented on unmap, and an unmapped parent is not treated as null; it can kill a client with a spurious `invalid_parent`. | yes | Open |
+| PC-C012 | S3 | `xdg_toplevel.set_parent` | Children are not re-parented on unmap, and an unmapped parent is not treated as null; it can kill a client with a spurious `invalid_parent`. | yes | **Fixed (#60)**: the children are re-parented on unmap; an unmapped parent given to `set_parent` is still taken as a toplevel |
 | PC-C022 | S3 | popup grab | A second grabbing popup whose parent is the toplevel (same client, first still alive) gets `not_the_topmost_popup`; the cross-client case reported is rarer. | yes | Open |
 | PC-C016 | S3 | `xdg_positioner` | A zero-size anchor rectangle is accepted at `get_popup` (S-001 is the same rule); the negative `parent_size` error is S4. | yes | **Fixed (#55)** |
 | PD-D1 | S3 | `selection/data_device/device.rs:81,114` | `start_drag` compares only the serial: neither `origin` nor the requesting client is checked against the grab owner; serials are sequential. | yes | **Fixed (#56)** |

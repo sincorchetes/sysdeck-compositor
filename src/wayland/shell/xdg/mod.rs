@@ -152,6 +152,7 @@ use super::PingError;
 
 pub mod decoration;
 pub mod dialog;
+mod reparent;
 
 // handlers for the xdg_shell protocol
 pub(super) mod handlers;
@@ -1627,6 +1628,9 @@ impl ToplevelSurface {
     ) {
         let _span = trace_span!("xdg-toplevel pre-commit", surface = %surface.id()).entered();
 
+        // Set when the toplevel unmaps: what its children are given as their parent
+        let mut unmapped_from: Option<Option<wl_surface::WlSurface>> = None;
+
         let error = compositor::with_states(surface, |states| {
             let mut role = states
                 .data_map
@@ -1682,6 +1686,7 @@ impl ToplevelSurface {
                 //
                 // This can be reproduced with wleird-unmap if, say, and Activated configure is
                 // timed right.
+                unmapped_from = Some(role.parent.clone());
                 let pending_configures = std::mem::take(&mut role.pending_configures);
                 *role = Default::default();
                 role.pending_configures = pending_configures;
@@ -1708,6 +1713,24 @@ impl ToplevelSurface {
                 data.xdg_surface.post_error(error, msg);
             } else {
                 error!("surface missing from known toplevels");
+            }
+        }
+
+        if let Some(new_parent) = unmapped_from {
+            let toplevels: Vec<ToplevelSurface> = state
+                .xdg_shell_state()
+                .known_toplevels
+                .iter()
+                .filter(|toplevel| toplevel.alive())
+                .cloned()
+                .collect();
+            let surfaces: Vec<_> = toplevels.iter().map(|toplevel| toplevel.wl_surface().clone()).collect();
+            let changed = reparent::reparent_children(&surfaces, surface, new_parent.as_ref());
+            for toplevel in toplevels
+                .into_iter()
+                .filter(|toplevel| changed.contains(toplevel.wl_surface()))
+            {
+                XdgShellHandler::parent_changed(state, toplevel);
             }
         }
     }
