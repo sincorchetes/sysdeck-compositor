@@ -423,18 +423,24 @@ impl DrmDevice {
             DrmDeviceInternal::Atomic(internal) => internal.reset_state(),
         }?;
 
+        // One surface that fails must not leave the ones after it with their old state:
+        // reset all of them and report the first error.
+        let mut first_error = None;
         let mut i = 0;
         while i != self.surfaces.len() {
             if let Some(surface) = self.surfaces[i].upgrade() {
-                match &*surface {
+                let reset = match &*surface {
                     DrmSurfaceInternal::Atomic(surf) => surf.reset_state::<Self>(None),
-                }?;
+                };
+                if let Err(err) = reset {
+                    first_error.get_or_insert(err);
+                }
                 i += 1;
             } else {
                 self.surfaces.remove(i);
             }
         }
-        Ok(())
+        first_error.map_or(Ok(()), Err)
     }
 
     fn set_active(&self, active: bool) -> bool {

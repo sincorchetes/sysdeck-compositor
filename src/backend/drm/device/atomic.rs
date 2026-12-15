@@ -192,32 +192,22 @@ impl AtomicDrmDevice {
         // Disable all connectors (otherwise we might run into conflicting commits when restarting the rendering loop)
         let mut req = AtomicModeReq::new();
         for conn in res_handles.connectors() {
-            let prop = prop_mapping
-                .conn_prop_handle(*conn, "CRTC_ID")
-                .expect("Unknown property CRTC_ID");
+            let prop = prop_mapping.conn_prop_handle(*conn, "CRTC_ID")?;
             req.add_property(*conn, prop, property::Value::CRTC(None));
         }
         // Disable all planes
         for plane in plane_handles {
-            let prop = prop_mapping
-                .plane_prop_handle(plane, "CRTC_ID")
-                .expect("Unknown property CRTC_ID");
+            let prop = prop_mapping.plane_prop_handle(plane, "CRTC_ID")?;
             req.add_property(plane, prop, property::Value::CRTC(None));
 
-            let prop = prop_mapping
-                .plane_prop_handle(plane, "FB_ID")
-                .expect("Unknown property FB_ID");
+            let prop = prop_mapping.plane_prop_handle(plane, "FB_ID")?;
             req.add_property(plane, prop, property::Value::Framebuffer(None));
         }
         // A crtc without a connector has no mode, we also need to reset that.
         // Otherwise the commit will not be accepted.
         for crtc in res_handles.crtcs() {
-            let mode_prop = prop_mapping
-                .crtc_prop_handle(*crtc, "MODE_ID")
-                .expect("Unknown property MODE_ID");
-            let active_prop = prop_mapping
-                .crtc_prop_handle(*crtc, "ACTIVE")
-                .expect("Unknown property ACTIVE");
+            let mode_prop = prop_mapping.crtc_prop_handle(*crtc, "MODE_ID")?;
+            let active_prop = prop_mapping.crtc_prop_handle(*crtc, "ACTIVE")?;
             req.add_property(*crtc, active_prop, property::Value::Boolean(false));
             req.add_property(*crtc, mode_prop, property::Value::Unknown(0));
         }

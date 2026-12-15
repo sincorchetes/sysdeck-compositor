@@ -5,7 +5,7 @@ use std::{
     fmt,
     marker::PhantomData,
     os::fd::AsFd,
-    sync::{Arc, Mutex, RwLock, RwLockWriteGuard, TryLockError},
+    sync::{Arc, Mutex, PoisonError, RwLock, RwLockWriteGuard, TryLockError},
 };
 
 use drm::control::{self, Mode, connector, crtc};
@@ -269,7 +269,7 @@ where
             allocator: &mut self.allocator,
             exporter: &mut self.exporter,
             gbm: &mut self.gbm,
-            compositor: self.compositor.write().unwrap(),
+            compositor: self.compositor.write().unwrap_or_else(PoisonError::into_inner),
             compositor_arc: self.compositor.clone(),
             color_formats: &self.color_formats,
             renderer_formats: &self.renderer_formats,
@@ -404,7 +404,7 @@ where
                 );
 
                 for compositor in self.compositor.values_mut() {
-                    let compositor = compositor.get_mut().unwrap();
+                    let compositor = compositor.get_mut().unwrap_or_else(PoisonError::into_inner);
                     if let Err(err) = render_elements.submit_composited_frame(&mut *compositor, renderer) {
                         if !matches!(err, DrmOutputManagerError::Frame(FrameError::EmptyFrame)) {
                             return Err(err);
@@ -425,8 +425,9 @@ where
                             "failed to initialize crtc, trying implicit modifiers"
                         );
 
+                        let mut failed = None;
                         for compositor in self.compositor.values_mut() {
-                            let compositor = compositor.get_mut().unwrap();
+                            let compositor = compositor.get_mut().unwrap_or_else(PoisonError::into_inner);
 
                             let current_format = compositor.format();
                             if let Err(err) = compositor.set_format(
@@ -438,7 +439,23 @@ where
                                 continue;
                             }
 
-                            render_elements.submit_composited_frame(&mut *compositor, renderer)?;
+                            if let Err(err) =
+                                render_elements.submit_composited_frame(&mut *compositor, renderer)
+                            {
+                                failed = Some(err);
+                                break;
+                            }
+                        }
+                        if let Some(err) = failed {
+                            // Do not leave the outputs that were already switched to implicit modifiers.
+                            restore_modifiers(
+                                self.compositor.values_mut(),
+                                &*self.allocator,
+                                self.renderer_formats,
+                                renderer,
+                                render_elements,
+                            );
+                            return Err(err);
                         }
 
                         let compositor = create_compositor(true);
@@ -449,24 +466,13 @@ where
                             }
                             Err(err) => {
                                 // try to reset formats
-                                for compositor in self.compositor.values_mut() {
-                                    let compositor = compositor.get_mut().unwrap();
-
-                                    let current_format = compositor.format();
-                                    if let Err(err) = compositor.set_format(
-                                        self.allocator.clone(),
-                                        current_format,
-                                        self.renderer_formats
-                                            .iter()
-                                            .filter(|f| f.code == current_format)
-                                            .map(|f| f.modifier),
-                                    ) {
-                                        tracing::warn!(?err, "failed to reset format");
-                                        continue;
-                                    }
-
-                                    render_elements.submit_composited_frame(&mut *compositor, renderer)?;
-                                }
+                                restore_modifiers(
+                                    self.compositor.values_mut(),
+                                    &*self.allocator,
+                                    self.renderer_formats,
+                                    renderer,
+                                    render_elements,
+                                );
 
                                 return Err(DrmOutputManagerError::Frame(err));
                             }
@@ -480,7 +486,7 @@ where
         // when downstream potentially uses `FrameFlags::DEFAULT` immediately after this.
 
         let compositor = self.compositor.get_mut(&crtc).unwrap();
-        let compositor = compositor.get_mut().unwrap();
+        let compositor = compositor.get_mut().unwrap_or_else(PoisonError::into_inner);
         if let Err(err) = render_elements.submit_composited_frame(&mut *compositor, renderer) {
             self.compositor.remove(&crtc);
             return Err(err);
@@ -550,14 +556,12 @@ where
         R::Error: Send + Sync + 'static,
     {
         // check if implicit modifiers are in use
-        if self
-            .compositor
-            .values_mut()
-            .any(|c| c.get_mut().unwrap().modifiers() == [DrmModifier::Invalid])
-        {
+        if self.compositor.values_mut().any(|c| {
+            c.get_mut().unwrap_or_else(PoisonError::into_inner).modifiers() == [DrmModifier::Invalid]
+        }) {
             // if so, first lower the bandwidth by disabling planes on all compositors
             for compositor in self.compositor.values_mut() {
-                let compositor = compositor.get_mut().unwrap();
+                let compositor = compositor.get_mut().unwrap_or_else(PoisonError::into_inner);
                 if let Err(err) = render_elements.submit_composited_frame(&mut *compositor, renderer) {
                     if !matches!(err, DrmOutputManagerError::Frame(FrameError::EmptyFrame)) {
                         return Err(err);
@@ -566,7 +570,7 @@ where
             }
 
             for compositor in self.compositor.values_mut() {
-                let compositor = compositor.get_mut().unwrap();
+                let compositor = compositor.get_mut().unwrap_or_else(PoisonError::into_inner);
                 if compositor.modifiers() != [DrmModifier::Invalid] {
                     continue;
                 }
@@ -602,7 +606,11 @@ where
 
         // We request a write guard here to guarantee unique access
         for compositor in self.compositor.values_mut() {
-            if let Err(err) = compositor.get_mut().unwrap().reset_state() {
+            if let Err(err) = compositor
+                .get_mut()
+                .unwrap_or_else(PoisonError::into_inner)
+                .reset_state()
+            {
                 tracing::warn!("Failed to reset drm surface state: {}", err);
             }
         }
@@ -764,7 +772,7 @@ where
         R::TextureId: Texture + 'static,
         R::Error: Send + Sync + 'static,
     {
-        let mut write_guard = self.compositor.write().unwrap();
+        let mut write_guard = self.compositor.write().unwrap_or_else(PoisonError::into_inner);
         use_mode_internal(
             &mut write_guard,
             &self.crtc,
@@ -794,7 +802,7 @@ where
     where
         T: FnOnce(&mut DrmCompositor<A, F, U, G>) -> R,
     {
-        let read_guard = self.compositor.read().unwrap();
+        let read_guard = self.compositor.read().unwrap_or_else(PoisonError::into_inner);
         let mut compositor_guard = read_guard.get(&self.crtc).unwrap().lock().unwrap();
         f(&mut compositor_guard)
     }
@@ -808,7 +816,7 @@ where
     G: AsFd + 'static,
 {
     fn drop(&mut self) {
-        let mut write_guard = self.compositor.write().unwrap();
+        let mut write_guard = self.compositor.write().unwrap_or_else(PoisonError::into_inner);
         write_guard.remove(&self.crtc);
     }
 }
@@ -845,7 +853,7 @@ where
         tracing::warn!(?crtc, ?err, "failed to set mode, trying to lower bandwidth usage");
 
         for compositor in compositor_list.values_mut() {
-            let compositor = compositor.get_mut().unwrap();
+            let compositor = compositor.get_mut().unwrap_or_else(PoisonError::into_inner);
             if let Err(err) = render_elements.submit_composited_frame(&mut *compositor, renderer) {
                 if !matches!(err, DrmOutputManagerError::Frame(FrameError::EmptyFrame)) {
                     return Err(err);
@@ -853,7 +861,11 @@ where
             }
         }
 
-        let compositor = compositor_list.get_mut(crtc).unwrap().get_mut().unwrap();
+        let compositor = compositor_list
+            .get_mut(crtc)
+            .unwrap()
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner);
         match compositor.use_mode(mode) {
             Ok(_) => {
                 if let Err(err) = render_elements.submit_composited_frame(&mut *compositor, renderer) {
@@ -865,8 +877,9 @@ where
             Err(err @ FrameError::DrmError(DrmError::TestFailed(_))) => {
                 tracing::warn!(?crtc, ?err, "failed to set mode, trying implicit modifiers");
 
+                let mut failed = None;
                 for compositor in compositor_list.values_mut() {
-                    let compositor = compositor.get_mut().unwrap();
+                    let compositor = compositor.get_mut().unwrap_or_else(PoisonError::into_inner);
 
                     let current_format = compositor.format();
                     if let Err(err) =
@@ -876,33 +889,39 @@ where
                         continue;
                     }
 
-                    render_elements.submit_composited_frame(&mut *compositor, renderer)?;
+                    if let Err(err) = render_elements.submit_composited_frame(&mut *compositor, renderer) {
+                        failed = Some(err);
+                        break;
+                    }
+                }
+                if let Some(err) = failed {
+                    // Do not leave the outputs that were already switched to implicit modifiers.
+                    restore_modifiers(
+                        compositor_list.values_mut(),
+                        allocator,
+                        renderer_formats,
+                        renderer,
+                        render_elements,
+                    );
+                    return Err(err);
                 }
 
-                let compositor = compositor_list.get_mut(crtc).unwrap().get_mut().unwrap();
+                let compositor = compositor_list
+                    .get_mut(crtc)
+                    .unwrap()
+                    .get_mut()
+                    .unwrap_or_else(PoisonError::into_inner);
                 match compositor.use_mode(mode) {
                     Ok(_) => render_elements.submit_composited_frame(&mut *compositor, renderer)?,
                     Err(err) => {
                         // try to reset format
-
-                        for compositor in compositor_list.values_mut() {
-                            let compositor = compositor.get_mut().unwrap();
-
-                            let current_format = compositor.format();
-                            if let Err(err) = compositor.set_format(
-                                allocator.clone(),
-                                current_format,
-                                renderer_formats
-                                    .iter()
-                                    .filter(|f| f.code == current_format)
-                                    .map(|f| f.modifier),
-                            ) {
-                                tracing::warn!(?err, "failed to reset format");
-                                continue;
-                            }
-
-                            render_elements.submit_composited_frame(&mut *compositor, renderer)?;
-                        }
+                        restore_modifiers(
+                            compositor_list.values_mut(),
+                            allocator,
+                            renderer_formats,
+                            renderer,
+                            render_elements,
+                        );
 
                         return Err(DrmOutputManagerError::Frame(err));
                     }
@@ -913,6 +932,56 @@ where
     }
 
     Ok(())
+}
+
+/// Puts the modifiers of the given outputs back to the ones the renderer offers, after a try with
+/// implicit modifiers that did not work out.
+///
+/// Best effort: a failure is logged and the next output is tried, so that one output that does not
+/// take its modifiers back does not leave the others on implicit ones.
+fn restore_modifiers<'a, A, F, U, G, R, E>(
+    compositors: impl IntoIterator<Item = &'a mut Mutex<DrmCompositor<A, F, U, G>>>,
+    allocator: &A,
+    renderer_formats: &[DrmFormat],
+    renderer: &mut R,
+    render_elements: &DrmOutputRenderElements<R, E>,
+) where
+    A: Allocator + std::clone::Clone + fmt::Debug + 'a,
+    <A as Allocator>::Buffer: AsDmabuf,
+    <A as Allocator>::Error: Send + Sync + 'static,
+    <<A as crate::backend::allocator::Allocator>::Buffer as AsDmabuf>::Error:
+        std::marker::Send + std::marker::Sync + 'static,
+    F: ExportFramebuffer<<A as Allocator>::Buffer> + std::clone::Clone + 'a,
+    <F as ExportFramebuffer<<A as Allocator>::Buffer>>::Framebuffer: std::fmt::Debug + Send + Sync + 'static,
+    <F as ExportFramebuffer<<A as Allocator>::Buffer>>::Error:
+        std::marker::Send + std::marker::Sync + 'static,
+    G: AsFd + std::clone::Clone + 'static,
+    U: 'static + 'a,
+    E: RenderElement<R>,
+    R: Renderer + Bind<Dmabuf>,
+    R::TextureId: Texture + 'static,
+    R::Error: Send + Sync + 'static,
+{
+    for compositor in compositors {
+        let compositor = compositor.get_mut().unwrap_or_else(PoisonError::into_inner);
+
+        let current_format = compositor.format();
+        if let Err(err) = compositor.set_format(
+            allocator.clone(),
+            current_format,
+            renderer_formats
+                .iter()
+                .filter(|f| f.code == current_format)
+                .map(|f| f.modifier),
+        ) {
+            tracing::warn!(?err, "failed to reset format");
+            continue;
+        }
+
+        if let Err(err) = render_elements.submit_composited_frame(&mut *compositor, renderer) {
+            tracing::warn!(?err, "failed to render with the format that was reset");
+        }
+    }
 }
 
 /// Set of render elements for a set of outputs managed by an [`DrmOutputManager`].

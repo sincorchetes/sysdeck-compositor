@@ -237,7 +237,11 @@ fn plane_type(dev: &(impl ControlDevice + DevPath), plane: plane::Handle) -> Res
             });
         }
     }
-    unreachable!()
+    // A plane that does not say what it is.
+    Err(DrmError::UnknownProperty {
+        handle: plane.into(),
+        name: "type",
+    })
 }
 
 fn plane_zpos(dev: &(impl ControlDevice + DevPath), plane: plane::Handle) -> Result<Option<i32>, DrmError> {
