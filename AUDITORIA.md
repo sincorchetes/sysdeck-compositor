@@ -1160,3 +1160,26 @@ All of it is reached by sysdeck-wm (section 18.1); the input method and the virt
 `backend/{input, libinput}/tablet.rs`, `wlr` data control, the `space_elements!` macro body, `utils/geometry.rs` outside
 1210-1500, `AppendList` in `user_data.rs`, `DmabufFeedbackBuilder` and the globals of `DmabufState`, `xdg/mod.rs` 1-540 and
 1740-1880, the rest of `winit/input.rs`.
+
+## 20. Sixth reading pass: dmabuf feedback, xdg role macro, geometry, user data
+
+Read: `dmabuf/mod.rs` 226-850 (feedback builder, feedback state, `DmabufState` and its globals), `shell/xdg/mod.rs`
+140-540 (the `xdg_role!` macro, `PopupState`, `PositionerState`) and 1740-1880, `utils/geometry.rs` 28-260 (the
+`Coordinate` impls) and 1840-2090 (`Transform`), `utils/user_data.rs` 215-387 (`AppendList`). New items: B-157 to
+B-159, R-024. **B-145 is withdrawn**: I took `XDG_TOPLEVEL_STATE_CONSTRAINED_SINCE` for version 4; it is 7
+(`xdg/mod.rs:169`), so `into_filtered_states` is correct.
+
+- `dmabuf` feedback: the main tranche is added last and loses the formats a preference tranche of the same device and
+  flags already carries; duplicate format and modifier pairs are skipped as the protocol demands; the format table is a
+  sealed memfd with 16-byte entries. `main_formats` counts only tranches whose flags are exactly `Sampling`, so a format
+  that appears only in a `Sampling | Scanout` tranche is not importable by version 3 clients; that is a choice, noted.
+  Format and modifier of an import are checked by format only in `create_dmabuf`; the modifier is left to the importer.
+- `xdg_role!`: `ack_configure` keeps the configure, drops the older ones; `current_server_state` takes the last pending
+  configure, else the last acked, else the default, as documented. No defect.
+- `Transform`: B-158 and B-157. The eight tests of `transform_rect_in` pass against the rect table only.
+- `AppendList`: B-159.
+
+### Still unread after this pass
+`tablet_manager/{mod, tablet, tablet_seat}.rs` apart from the panic search, `input/tablet/tool.rs`,
+`backend/{input, libinput}/tablet.rs`, `wlr` data control, the body of `space_elements!`, `geometry.rs` 260-1210 and
+1500-1840 (`Point`, `Size`, the rounding and scaling conversions, the rest of `Rectangle`), the rest of `winit/input.rs`.
