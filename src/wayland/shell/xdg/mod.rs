@@ -579,6 +579,12 @@ impl Default for PositionerState {
 }
 
 impl PositionerState {
+    /// A positioner is complete once the client set a size and an anchor rectangle; both have to
+    /// be non-zero, which the setters already enforce, so what is left to catch is a missing one.
+    pub(crate) fn is_complete(&self) -> bool {
+        self.rect_size.w > 0 && self.rect_size.h > 0 && self.anchor_rect.size.w > 0 && self.anchor_rect.size.h > 0
+    }
+
     pub(crate) fn anchor_has_edge(&self, edge: xdg_positioner::Anchor) -> bool {
         match edge {
             xdg_positioner::Anchor::Top => {
@@ -2266,5 +2272,30 @@ mod popup_parent_tests {
         let next = server.surface();
 
         assert!(!is_valid_popup_parent(&next, &last));
+    }
+}
+
+#[cfg(test)]
+mod positioner_complete_tests {
+    use super::*;
+
+    fn complete() -> PositionerState {
+        PositionerState {
+            rect_size: (10, 10).into(),
+            anchor_rect: Rectangle::new((0, 0).into(), (5, 5).into()),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_positioner_with_a_size_and_an_anchor_rectangle_is_complete() {
+        assert!(complete().is_complete());
+    }
+
+    #[test]
+    fn a_positioner_lacking_either_is_not_complete() {
+        assert!(!PositionerState::default().is_complete());
+        assert!(!PositionerState { rect_size: Default::default(), ..complete() }.is_complete());
+        assert!(!PositionerState { anchor_rect: Default::default(), ..complete() }.is_complete());
     }
 }

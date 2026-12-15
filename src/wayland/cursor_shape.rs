@@ -110,6 +110,7 @@
 //! smithay::delegate_dispatch2!(State);
 //! ```
 
+use wayland_protocols::wp::cursor_shape::v1::server::wp_cursor_shape_device_v1;
 use wayland_protocols::wp::cursor_shape::v1::server::wp_cursor_shape_device_v1::Request as ShapeRequest;
 use wayland_protocols::wp::cursor_shape::v1::server::wp_cursor_shape_device_v1::Shape;
 use wayland_protocols::wp::cursor_shape::v1::server::wp_cursor_shape_device_v1::WpCursorShapeDeviceV1 as CursorShapeDevice;
@@ -310,7 +311,10 @@ where
                 }
             }
             ShapeRequest::SetShape { .. } => {
-                // Ignore unknown shapes.
+                resource.post_error(
+                    wp_cursor_shape_device_v1::Error::InvalidShape,
+                    "the shape is not one the protocol defines",
+                );
             }
             ShapeRequest::Destroy => {}
             _ => unreachable!(),

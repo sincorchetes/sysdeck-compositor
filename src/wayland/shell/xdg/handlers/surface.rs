@@ -92,6 +92,14 @@ where
                 let surface = &self.wl_surface;
                 let shell = &self.wm_base;
 
+                if self.has_active_role.load(Ordering::Acquire) {
+                    xdg_surface.post_error(
+                        xdg_surface::Error::AlreadyConstructed,
+                        "xdg_surface already has a role object.",
+                    );
+                    return;
+                }
+
                 if compositor::give_role(surface, XDG_TOPLEVEL_ROLE).is_err() {
                     shell.post_error(xdg_wm_base::Error::Role, "Surface already has a role.");
                     return;
@@ -162,6 +170,14 @@ where
                     .lock()
                     .unwrap();
 
+                if !positioner_data.is_complete() {
+                    self.wm_base.post_error(
+                        xdg_wm_base::Error::InvalidPositioner,
+                        "the positioner has no size or no anchor rectangle",
+                    );
+                    return;
+                }
+
                 let parent_surface = parent.map(|parent| {
                     let parent_data = parent.data::<XdgSurfaceUserData>().unwrap();
                     parent_data.wl_surface.clone()
@@ -181,6 +197,14 @@ where
                 // We now can assign a role to the surface
                 let surface = &self.wl_surface;
                 let shell = &self.wm_base;
+
+                if self.has_active_role.load(Ordering::Acquire) {
+                    xdg_surface.post_error(
+                        xdg_surface::Error::AlreadyConstructed,
+                        "xdg_surface already has a role object.",
+                    );
+                    return;
+                }
 
                 let attributes = XdgPopupSurfaceRoleAttributes {
                     parent: parent_surface,

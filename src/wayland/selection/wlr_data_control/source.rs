@@ -56,7 +56,7 @@ where
         match request {
             zwlr_data_control_source_v1::Request::Offer { mime_type } => {
                 let mut data = self.inner.lock().unwrap();
-                data.mime_types.push(mime_type);
+                crate::wayland::selection::mime::offer_mime_type(&mut data.mime_types, mime_type);
             }
             zwlr_data_control_source_v1::Request::Destroy => (),
             _ => unreachable!(),

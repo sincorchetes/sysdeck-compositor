@@ -110,6 +110,11 @@ pub struct LayerSurfaceAttributes {
 }
 
 impl LayerSurfaceAttributes {
+    /// Whether the layer surface object that holds these attributes was not destroyed yet
+    pub(super) fn has_live_surface(&self) -> bool {
+        self.surface.is_alive()
+    }
+
     fn new(surface: zwlr_layer_surface_v1::ZwlrLayerSurfaceV1) -> Self {
         Self {
             surface,

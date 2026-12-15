@@ -81,6 +81,21 @@ where
                     }
                 };
 
+                // Two layer surfaces for one wl_surface would share its attributes
+                let already_has_one = compositor::with_states(&wl_surface, |states| {
+                    states
+                        .data_map
+                        .get::<Mutex<LayerSurfaceAttributes>>()
+                        .is_some_and(|attributes| attributes.lock().unwrap().has_live_surface())
+                });
+                if already_has_one {
+                    shell.post_error(
+                        zwlr_layer_shell_v1::Error::Role,
+                        "wl_surface already has a layer surface.",
+                    );
+                    return;
+                }
+
                 if compositor::give_role(&wl_surface, LAYER_SURFACE_ROLE).is_err() {
                     shell.post_error(zwlr_layer_shell_v1::Error::Role, "Surface already has a role.");
                     return;

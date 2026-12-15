@@ -23,6 +23,7 @@ pub mod wlr_data_control;
 mod device;
 mod offer;
 mod seat_data;
+mod mime;
 mod source;
 
 pub use source::SelectionSource;
