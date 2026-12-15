@@ -1,0 +1,35 @@
+sysdeck-compositor
+Copyright (C) 2026 Álvaro Castillo and sysdeck-compositor contributors
+
+Origin
+------
+sysdeck-compositor is derived from Smithay
+(https://github.com/Smithay/smithay), a library for building Wayland
+compositors in Rust. It started as a copy of Smithay's `master` branch at
+commit 66ded2f1 (2026-12-04) and keeps its full git history.
+
+Smithay is not affiliated with, and does not endorse, this project.
+
+Licensing
+---------
+* Code that comes from Smithay stays under the MIT license. Its text and the
+  original copyright notice are in LICENSE-MIT:
+
+      Copyright (c) 2017 Victor Berger and Victoria Brekenfeld
+      and the Smithay contributors (see the git history)
+
+* Every change made in this repository from the commit that introduces this
+  NOTICE onward is licensed under the GNU General Public License, version 3
+  or (at your option) any later version. The text is in LICENSE.
+
+* Commits before that point were made under the MIT license, and remain
+  available under it.
+
+* The combined work is distributed under the terms of the
+  GPL-3.0-or-later. Files taken from Smithay and not modified here are still
+  available under MIT from the original project. New files carry
+  `SPDX-License-Identifier: GPL-3.0-or-later`. Files from Smithay that are
+  modified here carry `MIT AND GPL-3.0-or-later`.
+
+Third-party dependencies keep their own licenses, which must be compatible
+with the GPL-3.0-or-later.

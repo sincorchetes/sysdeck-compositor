@@ -2,7 +2,7 @@
 name = "smithay-drm-extras"
 version = "0.1.0"
 edition = "2024"
-license = "MIT"
+license = "MIT AND GPL-3.0-or-later"
 authors = ["Bartłomiej Maryńczak <marynczakbartlomiej@gmail.com>"]
 
 [dependencies]

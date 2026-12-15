@@ -2,7 +2,7 @@
 name = "smithay"
 version = "0.7.0"
 authors = ["Victor Berger <victor.berger@m4x.org>", "Drakulix (Victoria Brekenfeld)"]
-license = "MIT"
+license = "MIT AND GPL-3.0-or-later"
 description = "Smithay is a library for writing wayland compositors."
 repository = "https://github.com/Smithay/smithay"
 edition = "2024"

@@ -2,7 +2,7 @@
 name = "wlcs_anvil"
 version = "0.0.1"
 authors = ["Victor Berger <victor.berger@m4x.org>", "Drakulix (Victoria Brekenfeld)"]
-license = "MIT"
+license = "MIT AND GPL-3.0-or-later"
 publish = false
 edition = "2024"
 
