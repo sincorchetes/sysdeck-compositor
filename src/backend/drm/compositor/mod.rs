@@ -11,9 +11,6 @@
 //! by the [`DrmDevice`](crate::backend::drm::DrmDevice)) on the cursor plane. If the element can not be
 //! directly scanned out, it is copied to the cursor buffer.
 //!
-//! Note: While the [`DrmCompositor`] also works on *legacy* drm the use of overlay and cursor planes is disabled in that case.
-//! Direct scan-out will only work with an atomic [`DrmSurface`].
-//!
 //! ## What makes a [`Element`] eligible for direct scan-out
 //!
 //! ### General
@@ -1157,12 +1154,6 @@ where
             None => surface.planes().clone(),
         };
 
-        // We do not support direct scan-out on legacy
-        if surface.is_legacy() {
-            planes.cursor.clear();
-            planes.overlay.clear();
-        }
-
         // The selection algorithm expects the planes to be ordered form front to back
         planes
             .overlay
@@ -1186,17 +1177,16 @@ where
 
         let cursor_size = Size::from((cursor_size.w as i32, cursor_size.h as i32));
         let damage_tracker = OutputDamageTracker::from_mode_source(output_mode_source.clone());
-        let supports_fencing = !surface.is_legacy()
-            && surface
-                .get_driver_capability(DriverCapability::SyncObj)
-                .map(|val| val != 0)
-                .map_err(|err| {
-                    FrameError::DrmError(DrmError::Access(AccessError {
-                        errmsg: "Failed to query driver capability",
-                        dev: surface.dev_path(),
-                        source: err,
-                    }))
-                })?
+        let supports_fencing = surface
+            .get_driver_capability(DriverCapability::SyncObj)
+            .map(|val| val != 0)
+            .map_err(|err| {
+                FrameError::DrmError(DrmError::Access(AccessError {
+                    errmsg: "Failed to query driver capability",
+                    dev: surface.dev_path(),
+                    source: err,
+                }))
+            })?
             && plane_has_property(&*surface, surface.plane(), "IN_FENCE_FD")?
             && !(is_nvidia && nvidia_drm_version().unwrap_or((0, 0, 0)) < (560, 35, 3));
 
@@ -1329,12 +1319,6 @@ where
             None => surface.planes().clone(),
         };
 
-        // We do not support direct scan-out on legacy
-        if surface.is_legacy() {
-            planes.cursor.clear();
-            planes.overlay.clear();
-        }
-
         // The selection algorithm expects the planes to be ordered form front to back
         planes
             .overlay
@@ -1358,17 +1342,16 @@ where
 
         let cursor_size = Size::from((cursor_size.w as i32, cursor_size.h as i32));
         let damage_tracker = OutputDamageTracker::from_mode_source(output_mode_source.clone());
-        let supports_fencing = !surface.is_legacy()
-            && surface
-                .get_driver_capability(DriverCapability::SyncObj)
-                .map(|val| val != 0)
-                .map_err(|err| {
-                    FrameError::DrmError(DrmError::Access(AccessError {
-                        errmsg: "Failed to query driver capability",
-                        dev: surface.dev_path(),
-                        source: err,
-                    }))
-                })?
+        let supports_fencing = surface
+            .get_driver_capability(DriverCapability::SyncObj)
+            .map(|val| val != 0)
+            .map_err(|err| {
+                FrameError::DrmError(DrmError::Access(AccessError {
+                    errmsg: "Failed to query driver capability",
+                    dev: surface.dev_path(),
+                    source: err,
+                }))
+            })?
             && plane_has_property(&*surface, surface.plane(), "IN_FENCE_FD")?
             && !(is_nvidia && nvidia_drm_version().unwrap_or((0, 0, 0)) < (560, 35, 3));
 
