@@ -796,7 +796,11 @@ where
 
 impl DrmLeaseRequestData {
     /// A protocol error kills the client, but the `new_id` of the request must still be initialized.
-    fn init_inert_lease<D>(&self, data_init: &mut DataInit<'_, D>, id: New<wp_drm_lease_v1::WpDrmLeaseV1>)
+    fn init_inert_lease<D>(
+        &self,
+        data_init: &mut DataInit<'_, D>,
+        id: New<wp_drm_lease_v1::WpDrmLeaseV1>,
+    ) -> wp_drm_lease_v1::WpDrmLeaseV1
     where
         D: DrmLeaseHandler + Dispatch<wp_drm_lease_v1::WpDrmLeaseV1, DrmLeaseData> + 'static,
     {
@@ -806,7 +810,7 @@ impl DrmLeaseRequestData {
                 id: 0,
                 node: self.node,
             },
-        );
+        )
     }
 }
 
@@ -831,6 +835,7 @@ where
                 let drm_lease_state = state.drm_lease_state(self.node);
 
                 let mut connector_handles = Vec::new();
+                let mut refused = false;
                 for connector in &*self.connectors.lock().unwrap() {
                     if let Some(conn) = drm_lease_state
                         .connectors
@@ -847,14 +852,26 @@ where
                         } else {
                             connector_handles.push(conn.handle);
                         }
-                    } else {
+                    } else if connector
+                        .data::<DrmLeaseConnectorData>()
+                        .is_some_and(|data| data.node != self.node)
+                    {
                         resource.post_error(
                             wp_drm_lease_request_v1::Error::WrongDevice,
                             "Requested lease for wrong device",
                         );
                         self.init_inert_lease(data_init, id);
                         return;
+                    } else {
+                        // The connector was withdrawn or suspended, or its object was destroyed
+                        // before `submit`: the client may ask, and is told the lease is finished.
+                        refused = true;
                     }
+                }
+
+                if refused {
+                    self.init_inert_lease(data_init, id).finished();
+                    return;
                 }
 
                 if connector_handles.is_empty() {

@@ -57,7 +57,7 @@ where
 
         match request {
             primary_source::Request::Offer { mime_type } => {
-                data.mime_types.push(mime_type);
+                crate::wayland::selection::mime::offer_mime_type(&mut data.mime_types, mime_type);
             }
             primary_source::Request::Destroy => {}
             _ => unreachable!(),
