@@ -1234,3 +1234,47 @@ No new item; two existing ones got more detail: B-133 (a negative layer size als
 
 With this pass every file in `src/` has been read in full or searched for the patterns that matter (panics, casts,
 unsafe, overflow), apart from the three items above.
+
+## 23. Protocol pass: the code against the XML, rule by rule, with agents
+
+Answer to "have you compared everything with the specifications?": until section 22 the comparison was from what I
+knew of each protocol, not from the XML (see the correction in the conversation that led to this section). This pass
+does it from the XML.
+
+**Method.** Five agents each took a group of protocols, read every request, event, enum, error and every
+"must/should/error" sentence in the XML files of `wayland-server 0.31.14`, `wayland-protocols 0.32.13`,
+`wayland-protocols-wlr 0.3.12` and `wayland-protocols-misc 0.3.12`, and checked the code of the fork against each
+(reports `proto-A` to `proto-E`: A core surfaces and buffers of shm, B seat and input, C shells and session lock,
+D data, output, text, tablet, E dmabuf, syncobj, lease, color, capture). Five other agents then took one report each and
+re-checked every finding independently (`verify-A` to `verify-E`), with a list of traps from my own earlier mistakes.
+I re-read the S1 and S2 findings myself. All of it is in `docs/audit/protocols/`. Nothing was run; there is no test of any
+of it yet, so every item says "from reading".
+
+**Results.** About 130 new findings; after verification:
+
+- 4 hangs or aborts a client can cause (S1): PC-C001, PC-C002, PA-N04, and PC-C007 for trusted clients.
+- 4 S2: PE-E07, PD-Tb20, PA-N01, PA-N05.
+- About 30 S3, listed in `LISTADO-BUGS.md` 1.5.
+- About 90 S4 (missing errors, wrong error object, events above the bound version, small leaks), in the reports only.
+- No S1 in report B (seat and input) and none in D and E apart from what is listed.
+
+**Refuted or lowered by the verifiers** (so nobody chases them): the panic of B-100 (`data()` works on dead objects);
+PA-N06 (a failed shm `resize` empties the pool, but the error kills the client first; S4); PA-N18 (presentation feedback
+discards on drop); PA-N11 (nothing reads `buffer_delta`, and the fix proposed was wrong); the claimed `loc * scale`
+overflow in `wl_surface` (`upscale` saturates); a blocking wait on client acquire points (sysdeck-wm uses
+`generate_blocker`); capture of a dead buffer (`data()` on a dead resource); the `flush_information` question
+(`app.rs:121` calls it); `xdg_surface` requests after the `wl_surface` is destroyed (no panic); `wl_fixes.destroy_registry`
+with a dead registry (the backend handles it); PD-I6 and PD-I12; the by-design `Defunct` state of a session lock
+(PC-C011, PC-C031, S4). Findings that only matter if the WM changes (primary-selection filter `|_| true`, client
+scale never set, seats never removed) are S4 here and S3 for the library.
+
+**What this pass did not cover**, from the reports: the policy that lives in the handlers of sysdeck-wm (read only where
+the verifiers needed it), `popup/grab.rs` 200-732 line by line, the rendering and input duties of a session lock,
+`desktop/wayland/utils.rs`, the import path of dmabufs in GLES, `budget.rs` and `limits.rs` of sysdeck-wm, shm pool
+creation arithmetic beyond what A read, ICC and parametric luminance errors (not advertised), gtk-primary-selection and
+the tablet pad (not implemented), and any behavior that only a real client shows (event ordering was checked on the
+code, not with `wayland-info` or a test client).
+
+**Next.** One pull request per finding family with a test that fails before the fix. Order: PC-C001, PC-C002,
+PA-N04 (and its sibling PA-N09 and B-143, the unbounded queues), PD-Tb20, PC-C007 with B-130, then PE-E07 to PE-E10, the
+syncobj pair, and PA-N01 with PA-N05 (R-019).

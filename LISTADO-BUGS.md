@@ -48,7 +48,7 @@ sysdeck-wm avoids the trigger), or never does (**no**: code sysdeck-wm does not 
 
 | ID | Sev | Where | What | sysdeck | Status |
 | --- | --- | --- | --- | --- | --- |
-| B-100 | S1 | `wayland/idle_notify/mod.rs:216-218` | The timer of an idle notification is not removed when the notification is destroyed; when it fires, `idle_notification.data::<..>().unwrap()` runs on a dead resource and panics. Trigger: `get_idle_notification(timeout)` then destroy or disconnect before the timeout. | latent (sysdeck-wm has its own `idle.rs`; it matters if the global is ever exposed) | Verify (test with a client) |
+| B-100 | S4 | `wayland/idle_notify/mod.rs:216-218` | The timer of an idle notification is not removed when the notification is destroyed. **The panic claimed here does not exist**: `Resource::data()` returns the `Arc` stored in the handle and works on a dead object (wayland-scanner `server_gen.rs:139-141`; the verifier of report B agreed). What is left is the leak of the timer and the resource (PB-N012). | no (sysdeck-wm has its own `idle.rs` and removes its timer) | Downgraded, see PB-N012 |
 | B-101 | S2 | `wayland/output/handlers.rs` `get_xdg_output` | `Output::from_resource(&wl_output).unwrap()`: panics when the `Output` behind a wl_output the client still holds was dropped, which a request already on the wire at an unplug does. | yes (monitor hotplug, any client with xdg-output) | Open |
 | B-102 | S3 | `selection/{data_device,primary_selection,wlr_data_control,ext_data_control}/source.rs` | Mime types of a source are pushed with no cap and no dedupe; each selection change sends all of them to the focused client, and `receive` scans them linearly. Memory and CPU amplification by one client. | yes | Open (cap 1,024, dedupe) |
 | B-103 | S3 | `wayland/image_copy_capture/mod.rs` | `update_constraints` does not fail the active frame: a buffer sized for the old mode is accepted after a mode change. | yes (capture) | Open |
@@ -116,6 +116,56 @@ sysdeck-wm avoids the trigger), or never does (**no**: code sysdeck-wm does not 
 | B-160 | S4 | `renderer/element/{texture.rs:664-668, memory.rs:619}` `opaque_regions` | The opaque region is rounded outward (`to_i32_up`, `to_physical_precise_up`), so at a fractional scale it claims up to one more pixel on each side than the client declared opaque; the pixels below that edge are skipped. Damage wants `up`, opaque wants `down` (`surface.rs:414` rounds to the nearest). The same lines are in upstream Smithay. | yes (only for texture and memory elements with an opaque region; the cursor has none) | Verify |
 | B-161 | S4 | `input/tablet/tool/mod.rs:608,613,814` | `current_location()`, `current_tablet()` and `post_set_grab` with `Focus::Clear` unwrap `location` and `tablet`, which are `None` out of proximity: calling `set_grab` or those getters on a tool that left proximity panics. `Point::constrain` (`geometry.rs:471`) adds `loc + size` without saturating although the type says its operations saturate, and `Rectangle::to_i32_down` panics in debug (`to_size` asserts) for a float rectangle smaller than one pixel; nothing calls the latter. `Size * N`, `Size / N` and `Size / Size` are also plain operators (an integer division by a zero size panics). | latent | Open |
 | B-142 | S4 | `color_management/output.rs` | `OutputData` holds an `Output` (strong), so a client that keeps the `wp_color_management_output_v1` keeps a removed output alive; `Cause::NoOutput` can never happen. Hold a `WeakOutput`. | yes | Open |
+
+### 1.5 Found by the protocol pass against the XML (`AUDITORIA.md` section 23)
+
+Five agents read the protocol XML rule by rule against the code; five other agents then re-checked every finding, and
+the lead re-read the S1 and S2 ones. IDs are `P` + report letter + the id of the report (A core surfaces, B seat and
+input, C shells and lock, D data and text input, E buffers and capture); the reports with every row are in
+`docs/audit/protocols/`. Only findings that were **confirmed** are here; refuted ones are listed in section 23.
+Nothing was run: all of it is from reading.
+
+| ID | Sev | Where | What | sysdeck | Status |
+| --- | --- | --- | --- | --- | --- |
+| PC-C001 | S1 | `xdg_foreign/handlers.rs:200-202` | `set_parent_of` calls `is_valid_parent(&child, parent)` inside `with_states(&child)`; `is_valid_parent` locks the same surface again when `parent == child` (a client exports its own toplevel and imports it). The compositor hangs. Fix: compare `child == parent` first and call `is_valid_parent` outside the closure. | yes (global created in `compat.rs:56`) | Open |
+| PC-C002 | S1 | `shell/xdg/handlers/surface.rs:153-230`, `desktop/wayland/popup/manager.rs:219-236` | `get_popup` accepts the popup's own surface (or a 2-cycle of popups) as parent; `find_popup_root_surface` loops for ever. sysdeck-wm calls it from `new_popup` while the request is being dispatched. Any xdg client reaches it. Fix: in `get_popup`, before `give_role`, require parent different from the popup's surface and with a role (`invalid_popup_parent`); bound the loop. | yes | Open |
+| PA-N04 | S1 | `compositor/tree.rs`, `handlers.rs` | No depth limit on subsurface chains: `commit_sync_surface_tree`, `is_ancestor`, `is_effectively_sync` and `map` recurse over a tree the client builds; about 200 000 chained surfaces (estimate, not measured) overflow the stack. Fix: refuse a `get_subsurface` that would exceed a depth (say 64) with `bad_parent`, or make the walks iterative. | yes | Open |
+| PC-C007 | S1 | `security_context` | A listening socket that is not `AF_UNIX` passes the `SO_ACCEPTCONN` check, `accept` fails, the error leaves `process_events` and the compositor exits (`app.rs:152-166`). Only unsandboxed clients can send it. Same family as B-130. | yes (trusted clients) | Open |
+| PE-E07 | S2 | `drm_lease/mod.rs:445-471` | `add_connector` never sends `wp_drm_lease_connector_v1.done` for a connector that appears at run time. | yes (hotplug) | Open |
+| PD-Tb20 | S2 | `input/tablet/tool/mod.rs:252-266` | A second `proximity_in` with no `proximity_out` holds `inner` while `proximity_out_impl` locks it again: the thread hangs. No client reaches it; sysdeck-wm would if it dropped a proximity-out. Fix: drop the guard before the synthetic proximity out. | latent | Open |
+| PA-N01 | S2 | `compositor/handlers.rs`, `renderer/utils/wayland.rs:219-258` | `wl_region` has no rectangle cap; each `set_*_region` and commit clones the list and the opaque-region fold is O(n²) (about 10 s at 100 000 rectangles, estimate). The cap B-004 added covers damage only. | yes | Open |
+| PA-N05 | S2 | `compositor/mod.rs`, `handlers.rs:371` | `CompositorState.surfaces` is written, never read, and each destroy is an O(n) `retain`: quadratic for a client that creates many surfaces. Remove it (R-019). | yes | Open |
+| PE-E08 | S3 | `drm_lease/mod.rs:817-838` | A lease request that names a withdrawn or suspended connector kills the client with `wrong_device`; the XML says the client may ask and the compositor answers `finished`. | yes | Open |
+| PE-E09 | S3 | same | Destroying a connector object before `submit` kills the client the same way. Fix of E08 and E09: remember the connector handle at `request_connector`. | yes | Open |
+| PE-E10 | S3 | `drm_lease/mod.rs:506-507` | `withdraw_connector` drops active leases without revoking them, so the compositor's `lease_destroyed` is never called; four unplugs with a lease held exhaust `MOST_LEASES` (estimate). | yes | Open |
+| PE-E04 | S3 | `drm_syncobj/mod.rs:357` | After a syncobj surface object is destroyed and recreated, `insert_if_missing` leaves the record out and every commit check and `surface_exists` is skipped. | yes | Open |
+| PE-E06 | S3 | `renderer/utils/wayland.rs:168-178` | Re-attaching the same `wl_buffer` leaves the new release point unsignalled for ever: the client stalls. | yes | Open |
+| PE-E01 | S3 | `dmabuf/mod.rs:1082` | Only the format is checked against the global, not the modifier; plane count is not checked against the fourcc (PE-E03). Importer decides; mild. | yes | Open |
+| PE-X1 | S3 | `image_copy_capture` | `ImageCopyCaptureState.sessions` is never pruned (`cleanup()` is never called): each session leaks and each capture and frame destroy loops over all of them. sysdeck-wm's `budget.rs` may bound the rate (not read). | yes | Open |
+| PE-E14 | S3 | sysdeck-wm capture | The WM always passes `None` as damage, so no frame has a damage event, but the first frame must carry full damage. | yes | Open |
+| PA-N02 | S3 | `wl_surface` | `invalid_size` (a 1x1 single-pixel buffer with scale 2 gives a 0x0 surface) and `defunct_role_object` (PA-N03) are never raised. | yes | Open |
+| PA-N09 | S3 | subsurface | `set_desync` does not release the queued synchronized content; commits of a sync child pile up in the cache without bound when the parent never commits (same class as B-143). | yes | Open |
+| PA-N07 | S3 | subsurface | `place_above` / `place_below` after the parent is gone post `bad_surface`; the spec says the subsurface is unmapped. | yes | Open |
+| PA-N08 | S3 | subsurface | The position of a desync child ignores a parent-only commit; a desync parent's commit also commits a sync child's uncommitted state (PA-N10). | yes | Open |
+| PB-N003 | S3 | `cursor_shape.rs:314-316` | An unknown shape is ignored; the XML defines `invalid_shape`. | yes | Open |
+| PB-N005 | S3 | `keyboard_shortcuts_inhibit/dispatch.rs:67-76` | `already_inhibited` is keyed on the `wl_seat` resource id, so a client that binds `wl_seat` twice bypasses it. | yes | Open |
+| PB-N021 | S3 | `pointer_constraints`, sysdeck-wm `pointer.rs:123-129` | Activating a lock or confine does not test that the pointer is inside the requested region; the WM's confinement ignores the region. | yes | Open |
+| PC-C003 | S3 | `shell/xdg/mod.rs:2039` | An xdg_popup unmap resets the role to its default, dropping parent and positioner; the next initial commit kills the client with `not_constructed`. | yes | Open |
+| PC-C004 | S3 | `xdg_foreign` | `zxdg_imported_v2.destroyed` is never sent on revocation (C-004); `set_parent_of` with a non-toplevel child raises no `invalid_surface` (C-005); only the last child is tracked, earlier ones keep a stale parent (C-006). | yes | Open |
+| PC-C008 | S3 | `xdg_dialog` | The dialog is not inert once its `xdg_toplevel` is destroyed. | yes | Open |
+| PC-C009 | S3 | `session_lock` | No initial configure is sent when `server_pending` is `None` (the output went away); the client is killed at its first commit. | yes | Open |
+| PC-C012 | S3 | `xdg_toplevel.set_parent` | Children are not re-parented on unmap, and an unmapped parent is not treated as null; it can kill a client with a spurious `invalid_parent`. | yes | Open |
+| PC-C022 | S3 | popup grab | A second grabbing popup whose parent is the toplevel (same client, first still alive) gets `not_the_topmost_popup`; the cross-client case reported is rarer. | yes | Open |
+| PC-C016 | S3 | `xdg_positioner` | A zero-size anchor rectangle is accepted at `get_popup` (S-001 is the same rule); the negative `parent_size` error is S4. | yes | Open |
+| PD-D1 | S3 | `selection/data_device/device.rs:81,114` | `start_drag` compares only the serial: neither `origin` nor the requesting client is checked against the grab owner; serials are sequential. | yes | Open |
+| PD-S9 | S3 | `data_device/source.rs`, `input/dnd/grab.rs` | A source destroyed in mid drag does not cancel the `DnDGrab`. | yes | Open |
+| PD-O6 | S3 | `data_device/mod.rs:294-299` | Destroying a v1 or v2 offer after the drop sends `cancelled` to the source; those clients never call `finish`, so a good drop looks failed. PD-O8: `finish` before `drop` sends `dnd_finished` mid drag. | yes | Open |
+| PD-S4 | S3 | `data_device` | `wl_data_source.target` is never sent (`Source::accepted` is a no-op). | yes | Open |
+| PD-I10 | S3 | `input_method` | `get_input_popup_surface` calls `new_popup` whenever the text input has a focus, even with the input method inactive; the XML says visible only when active. | yes (trusted clients) | Open |
+| PB-N012 | S3 | `idle_notify/mod.rs:356-365` | `destroyed` does not remove the calloop timer (it keeps the resource for up to about 49 days): a create/destroy loop leaks. The panic claimed in B-100 does not exist (`data()` works on a dead object). Not used by sysdeck-wm. | no | Open |
+
+The S4 findings of the five reports (about 90, mostly missing errors that kill no one, wrong error object, events above
+the bound version, and leaks that the WM's own limits bound) are in the reports and are not repeated here.
 
 ### 1.3 Improvements for graphics (not defects)
 
