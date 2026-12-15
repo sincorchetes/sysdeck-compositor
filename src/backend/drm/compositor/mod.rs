@@ -1252,7 +1252,8 @@ where
                 }
             }
         }
-        Err(error.unwrap())
+        // `error` is only empty if there was no color format to try.
+        Err(error.unwrap_or(FrameError::NoColorFormat))
     }
 
     /// Initialize a new [`DrmCompositor`] with a pre-selected format.
@@ -4249,6 +4250,9 @@ pub enum FrameError<
     /// No supported pixel format for the given renderer could be determined
     #[error("No supported renderer buffer format found")]
     NoSupportedRendererFormat,
+    /// No color format was given to choose from
+    #[error("No color format to choose from")]
+    NoColorFormat,
     /// The swapchain is exhausted, you need to call `frame_submitted`
     #[error("Failed to allocate a new buffer")]
     NoFreeSlotsError,
@@ -4317,6 +4321,7 @@ impl<
         match err {
             x @ FrameError::NoSupportedPlaneFormat
             | x @ FrameError::NoSupportedRendererFormat
+            | x @ FrameError::NoColorFormat
             | x @ FrameError::PrimaryPlaneClaimFailed
             | x @ FrameError::NoFramebuffer => SwapBuffersError::ContextLost(Box::new(x)),
             x @ FrameError::NoFreeSlotsError | x @ FrameError::EmptyFrame => {

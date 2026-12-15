@@ -581,14 +581,10 @@ impl AtomicDrmSurface {
             return Err(Error::DeviceInactive);
         }
 
+        // One read guard only: asking for the same lock twice blocks when a writer
+        // (`ensure_props_known`, `reset_state`) arrives in between.
         let props = self.prop_mapping.read().unwrap();
-        if self
-            .prop_mapping
-            .read()
-            .unwrap()
-            .crtc_prop_handle(self.crtc, "VRR_ENABLED")
-            .is_err()
-        {
+        if props.crtc_prop_handle(self.crtc, "VRR_ENABLED").is_err() {
             return Ok(VrrSupport::NotSupported);
         }
 
@@ -895,20 +891,15 @@ impl AtomicDrmSurface {
             return Err(Error::DeviceInactive);
         }
 
+        // `state` is read before `used_planes` is taken: `commit` takes them in the other order
+        // (`state` for writing, then `used_planes`), and two threads would wait for each other.
+        let vrr = self.state.read().unwrap().vrr;
         let mut used_planes = self.used_planes.lock().unwrap();
         let planes = planes.into_iter().collect::<Vec<_>>();
 
         // page flips work just like commits with fewer parameters..
         let prop_mapping = self.prop_mapping.read().unwrap();
-        let req = AtomicRequest::build_request(
-            &prop_mapping,
-            self.crtc,
-            None,
-            self.state.read().unwrap().vrr,
-            [],
-            [],
-            &*planes,
-        )?;
+        let req = AtomicRequest::build_request(&prop_mapping, self.crtc, None, vrr, [], [], &*planes)?;
 
         // .. and without `AtomicCommitFlags::AllowModeset`.
         // If we would set anything here, that would require a modeset, this would fail,
