@@ -75,7 +75,7 @@ where
                     handle,
                     ExportedState {
                         exported_surface: surface,
-                        requested_child: None,
+                        requested_children: Vec::new(),
                         imported_by: HashSet::new(),
                     },
                 );
@@ -104,6 +104,12 @@ where
     fn destroyed(&self, state: &mut D, _client: ClientId, _resource: &ZxdgExportedV2) {
         // Revoke the previously exported surface.
         // This invalidates any relationship the importer may have set up using the xdg_imported created given the handle sent via xdg_exported.handle.
+        // The importers are told: their object is of no use now (`zxdg_imported_v2.destroyed`).
+        if let Some(exported_state) = state.xdg_foreign_state().exported.get(&self.handle) {
+            for imported in &exported_state.imported_by {
+                imported.destroyed();
+            }
+        }
         invalidate_all_relationships(state, &self.handle);
         state.xdg_foreign_state().exported.remove(&self.handle);
     }
@@ -249,7 +255,8 @@ where
                         ParentAssignment::Set { changed } => changed,
                     };
 
-                    exported_state.requested_child = Some((child.clone(), resource.clone()));
+                    exported_state.requested_children.retain(|(known, _)| *known != child);
+                    exported_state.requested_children.push((child.clone(), resource.clone()));
 
                     if changed {
                         if let Some(toplevel) = state
@@ -306,43 +313,54 @@ pub(super) fn invalidate_relationship_for<D>(
         return;
     };
 
-    let Some((requested_child, requested_by)) = exported_state.requested_child.as_ref() else {
-        return;
-    };
+    // Every child the export was given to, not only the last one: the others would keep a parent
+    // that no longer exists.
+    let (revoked, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut exported_state.requested_children)
+        .into_iter()
+        .partition(|(_, requested_by)| invalidate_for.is_none_or(|import| import == requested_by));
+    exported_state.requested_children = kept;
+    let exported_surface = exported_state.exported_surface.clone();
 
-    if let Some(invalidate_for) = invalidate_for {
-        if invalidate_for != requested_by {
-            return;
-        }
-    }
-
-    let mut changed = false;
-    compositor::with_states(requested_child, |states| {
-        let Some(data) = states.data_map.get::<XdgToplevelSurfaceData>() else {
-            return;
-        };
-
-        let data = &mut *data.lock().unwrap();
-        if data.parent.as_ref() == Some(&exported_state.exported_surface) {
-            data.parent = None;
-            changed = true;
-        }
-    });
-
-    let requested_child = requested_child.clone();
-    exported_state.requested_child = None;
-
-    if changed {
+    let revoked: Vec<_> = revoked.into_iter().map(|(child, _)| child).collect();
+    for child in clear_parent_of(&revoked, &exported_surface) {
         if let Some(toplevel) = state
             .xdg_shell_state()
             .toplevel_surfaces()
             .iter()
-            .find(|toplevel| *toplevel.wl_surface() == requested_child)
+            .find(|toplevel| *toplevel.wl_surface() == child)
             .cloned()
         {
             XdgShellHandler::parent_changed(state, toplevel);
         }
     }
+}
+
+/// Takes `parent` away from the children that have it; returns the ones that did
+///
+/// A child whose surface is already gone has nothing to take away.
+fn clear_parent_of(
+    children: &[wayland_server::protocol::wl_surface::WlSurface],
+    parent: &wayland_server::protocol::wl_surface::WlSurface,
+) -> Vec<wayland_server::protocol::wl_surface::WlSurface> {
+    children
+        .iter()
+        .filter(|child| child.is_alive())
+        .filter(|child| {
+            compositor::with_states(child, |states| {
+                let Some(data) = states.data_map.get::<XdgToplevelSurfaceData>() else {
+                    return false;
+                };
+                let data = &mut *data.lock().unwrap();
+                if data.parent.as_ref() == Some(parent) {
+                    data.parent = None;
+                    true
+                } else {
+                    false
+                }
+            })
+        })
+        .cloned()
+        .collect()
 }
 
 #[cfg(test)]
@@ -400,5 +418,47 @@ mod tests {
         let (parent, plain) = (server.toplevel(), server.surface());
 
         assert_eq!(assign_parent(&plain, &parent), ParentAssignment::NotAToplevel);
+    }
+}
+
+#[cfg(test)]
+mod revocation_tests {
+    use super::*;
+    use crate::wayland::test_support::TestServer;
+    use wayland_server::protocol::wl_surface::WlSurface;
+
+    fn set_parent(child: &WlSurface, parent: &WlSurface) {
+        assert_eq!(assign_parent(child, parent), ParentAssignment::Set { changed: true });
+    }
+
+    fn parent_of(surface: &WlSurface) -> Option<WlSurface> {
+        compositor::with_states(surface, |states| {
+            states.data_map.get::<XdgToplevelSurfaceData>().unwrap().lock().unwrap().parent.clone()
+        })
+    }
+
+    #[test]
+    fn every_child_of_a_revoked_export_loses_its_parent_not_only_the_last() {
+        let server = TestServer::new();
+        let (exported, first, second) = (server.toplevel(), server.toplevel(), server.toplevel());
+        set_parent(&first, &exported);
+        set_parent(&second, &exported);
+
+        let cleared = clear_parent_of(&[first.clone(), second.clone()], &exported);
+
+        assert_eq!(cleared, vec![first.clone(), second.clone()]);
+        assert_eq!(parent_of(&first), None);
+        assert_eq!(parent_of(&second), None);
+    }
+
+    #[test]
+    fn a_child_that_has_another_parent_by_now_keeps_it() {
+        let server = TestServer::new();
+        let (exported, other, child) = (server.toplevel(), server.toplevel(), server.toplevel());
+        set_parent(&child, &exported);
+        set_parent(&child, &other);
+
+        assert!(clear_parent_of(&[child.clone()], &exported).is_empty());
+        assert_eq!(parent_of(&child), Some(other));
     }
 }
