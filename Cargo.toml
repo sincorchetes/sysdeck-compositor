@@ -22,10 +22,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 [workspace]
 resolver = "3"
 members = [
-    "smithay-drm-extras",
     "smallvil",
-    "anvil",
-    "wlcs_anvil",
     "test_clients",
 ]
 

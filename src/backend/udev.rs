@@ -33,9 +33,6 @@
 //! ```
 //!
 //! Additionally this contains some utility functions related to scanning.
-//!
-//! See also `anvil/src/udev.rs` for pure hardware backed example of a compositor utilizing this
-//! backend.
 
 #[cfg(feature = "backend_drm")]
 use drm::node::{DrmNode, NodeType};
