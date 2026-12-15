@@ -1,0 +1,213 @@
+# LISTADO-BUGS: every defect found in sysdeck-compositor, at any level
+
+This is the work list that comes out of `AUDITORIA.md`. `AUDITORIA.md` says *how* each thing was found and
+what is still unread; this file says *what to fix, in which order, and what else a fix touches*.
+
+**State of the list: partial.** The audit has not read everything (section 9 here lists what is unread).
+Items are added as reading goes on. An absence of an item outside the read areas is not a clean bill of health.
+
+## How to read it
+
+Severity:
+
+| Level | Meaning |
+| --- | --- |
+| **S1 Critical** | A client (or the hardware, without the user doing anything odd) can crash the compositor or write to its memory. |
+| **S2 High** | Wrong or broken behavior that real use reaches (a missing frame, a stall, a session that cannot be left), or a client-reachable stall or deadlock. |
+| **S3 Medium** | A real defect that needs a specific sequence, a rare device, or an unlikely client; or a spec rule that is not enforced. |
+| **S4 Low** | Latent (nothing calls it today), cosmetic, a doc that lies, a leak on an error path. |
+| **S5 Improvement** | Not a defect: performance, duplicated code, code sysdeck-wm does not use. |
+
+Status: **Fixed (#N)** = merged in that pull request; **Open** = not fixed; **Verify** = suspected, needs a
+test or a run before the fix.
+
+"sysdeck" column: whether `sysdeck-wm` reaches it today (**yes**), could (**latent**: nothing calls it, or
+sysdeck-wm avoids the trigger), or never does (**no**: code sysdeck-wm does not use).
+
+---
+
+## 1. Client-reachable crashes, stalls and memory errors
+
+| ID | Sev | Where | What | sysdeck | Status |
+| --- | --- | --- | --- | --- | --- |
+| B-001 | S1 | `drm/compositor/mod.rs` `copy_element_to_cursor_bo` | A client cursor surface with a large stride or a viewport crop made the copy slice out of range (panic) or pass `gbm_bo_write` a length from the client. | yes | **Fixed (#11)**. Whether Mesa bounds `gbm_bo_write` stays unverified; the call is gone. |
+| B-002 | S1 | `wayland/image_copy_capture/mod.rs:1205` | `ext_image_copy_capture_cursor_session_v1.get_capture_session` sent twice returns before `data_init.init` and without the `duplicate_session` error: `wayland-backend` panics. | yes (portal, session programs) | Open |
+| B-003 | S3 | `wayland/cursor_shape.rs:195-212` | `get_pointer` returns before `init` when the `wl_pointer` has no live handle or the seat lost its pointer; the spec says the object becomes inert. | latent (sysdeck-wm never removes the pointer) | Open |
+| B-004 | S2 | `wayland/compositor/handlers.rs` + `renderer/utils/wayland.rs` + `multigpu` | `wl_surface.damage_buffer` was unbounded: 100,000 rectangles made one texture upload each and a quadratic merge in the multi-GPU copy. | yes | **Fixed (#17)**: 64 rectangles per commit, the bounding box past that. |
+| B-005 | S3 | `wayland/dmabuf/mod.rs:1090-1103` | After `InvalidDimensions` for width or height below 1 there is no `return None`; a `Dmabuf` of invalid size is built. | yes | Open |
+| B-006 | S3 | `wayland/dmabuf/mod.rs:1140` | `(plane.offset + plane.stride) as u64` adds two `u32` first; wraps in release (skips the check for planes above 0), panics with overflow checks. | yes | Open |
+| B-007 | S3 | `wayland/drm_lease/mod.rs:842` | `Submit` with no connector posts `EmptyLease` and then calls `state.lease_request` with an empty list (no `return`). | yes (`screen/tty/lease.rs` receives it) | Open |
+| B-008 | S3 | `wayland/security_context/listener_source.rs` | `close_fd` hang-up delivery is not proven (`XXX POLLHUP`); if it is not delivered, the listening socket of a sandboxed app outlives it. | latent | Verify (test with a pipe) |
+| B-009 | S4 | `wayland/shell/xdg/handlers/surface.rs:247-252` | `xdg_surface.set_window_geometry` on a surface with another role posts the error and goes on. | yes | Open |
+| B-010 | S4 | 38 `post_error` sites (`AUDITORIA` 7.2) | The error is the last statement of an `if`; the handler keeps running with the refused request. 34 read: harmless except B-007 and B-009. | yes | Open (four to fix: B-007, B-009, dmabuf, `data_device`) |
+| B-011 | S4 | `wayland/commit_timing/mod.rs` | `tv_sec` built as `u64`, cast to `i64`; above `i64::MAX` it is negative and the commit is applied at once. `tv_nsec` is not checked (`invalid_timestamp`). | yes | Open |
+| B-012 | S4 | `wayland/viewporter/mod.rs` `ensure_viewport_valid` | Its result is ignored by `SurfaceView::from_states`; the view of that frame uses the invalid source. | yes | Open |
+| B-013 | S2 | `renderer/gles/mod.rs` `import_shm_buffer` | The cached texture was reused when the size matched, whatever the format: a format change with the same size uploaded with the wrong format and kept a stale `has_alpha`. | yes | **Fixed (#17)** (no test: needs a client buffer) |
+
+## 2. Hardware, session and rendering defects
+
+| ID | Sev | Where | What | sysdeck | Status |
+| --- | --- | --- | --- | --- | --- |
+| B-020 | S2 | `backend/session/libseat.rs` `process_events` | The seat disable is acknowledged (`seat.disable()`) **before** the `PauseSession` callback runs; libseat says the devices must not be used after the ack, and the compositor still holds DRM master and input until its callback. | yes (VT switch, suspend) | Open (verify on the VMs) |
+| B-021 | S3 | `backend/session/libseat.rs` | `dispatch(0).unwrap()` (two sites) and `disable().unwrap()` panic when the seatd or logind connection drops; should end in `Error::SessionLost`. | yes | Open |
+| B-022 | S4 | `backend/session/libseat.rs` | `tx.send(event).unwrap()` inside a C callback (a panic there aborts); a device fd dropped without `close` leaves its map entry, a reused fd number overwrites it and the seat device id is never released. | yes | Open |
+| B-023 | S2 | `renderer/gles/mod.rs` `map_texture` | Mapping length was `w * h * 4` whatever the format: 16-bit float captures were cut in half and cross-GPU copies of such textures failed. | yes (capture, second GPU) | **Fixed (#17)** |
+| B-024 | S3 | `renderer/gles/mod.rs` `update_memory` | A safe function that let GL read the data as a whole texture while checking only the region size. | latent (no caller does it) | **Fixed (#17)** |
+| B-025 | S3 | `renderer/element/memory.rs` `MemoryBuffer::resize` | Reported a change only when the byte count changed; 4x6 to 6x4 kept the old texture and damage. | yes (cursor, panel buffers) | **Fixed (#18)** |
+| B-026 | S3 | `drm/compositor/mod.rs:1257` | `DrmCompositor::new` panicked with an empty `color_formats`. | latent | **Fixed (#14)** (`FrameError::NoColorFormat`) |
+| B-027 | S3 | `drm/mod.rs:244` | `plane_type` ended in `unreachable!()` for a plane without `type`. | latent | **Fixed (#14)** |
+| B-028 | S3 | `drm/device/atomic.rs:186-223` | `reset_state` panicked (`expect`) on a property `map_props` did not read after a failed ioctl (resume, VT switch). | yes | **Fixed (#14)** |
+| B-029 | S3 | `drm/surface/atomic.rs` | Lock order inversion between `commit` and `page_flip`; `vrr_supported` took the same `RwLock` twice. | latent (one thread per monitor is planned) | **Fixed (#14)** |
+| B-030 | S3 | `drm/output.rs` | Poisoned locks panicked; `initialize_output` could leave outputs degraded after a `?`. | yes | **Fixed (#14)** |
+| B-031 | S3 | `drm/device/mod.rs` | `reset_state` stopped at the first surface that failed. | yes | **Fixed (#14)** |
+| B-032 | S3 | `drm/surface/atomic.rs:573,835` | Mode blobs: `use_mode` overwrites `pending.blob` without destroying it (a kernel blob leaks per repeated mode change); `commit` destroys `current.blob` before the real commit, so a failed commit leaves a dangling id. | yes | Open |
+| B-033 | S3 | `drm/compositor/mod.rs:2150-2201` | `render_frame` leaves the shared renderer's debug flags replaced when `bind` fails. | yes | Open |
+| B-034 | S3 | `drm/compositor/mod.rs:2576-2582` | `frame_submitted` drops the `user_data` of the frame that finished when `submit()?` of the queued frame fails (no presentation feedback). | yes | Open |
+| B-035 | S4 | `drm/compositor/mod.rs:3452-3473` | `1 << index` on a `u32` for plane bitmasks: 32 or more planes of a kind panic (debug) or wrap. | no (real hardware has under 10) | Open |
+| B-036 | S3 | `drm/compositor/elements.rs` | `OverlayPlaneElement::from_render_element` seeds its bounding box at the origin, so the opaque geometry is bigger than the opaque region. | yes | Open |
+| B-037 | S3 | `drm/mod.rs:349-382, 499-502` | `IN_FORMATS` blob parsed with `unsafe` and no bounds, an unaligned reference, and `plane_size_hints` builds a slice of alignment 2 from a `Vec<u8>`. | yes (kernel data, not remote) | Open |
+| B-038 | S3 | `drm/output.rs:797-811` | `Drop for DrmOutput` and `with_compositor` unwrap locks: a drop during unwinding can double panic and skip `crash.rs`. | yes | Partly **fixed (#14)**; re-check the two drops |
+| B-039 | S4 | `drm/compositor/mod.rs:1726-1770` | `render_frame` takes `opaque_regions` and `element_states` out of `self` and loses them if `claim_plane` fails (the framebuffer cache is rebuilt). | yes | Open |
+| B-040 | S3 | `backend/egl/display.rs` `get_dmabuf_formats` | The implicit modifier is added to the render formats of every format, also those whose explicit modifiers are all external-only (NV12): such a client dmabuf is imported as `GL_TEXTURE_2D`, not as an external texture. | yes (video clients without modifiers) | Verify |
+| B-041 | S3 | `backend/egl/display.rs` `create_image_from_dmabuf` | No `EGL_YUV_COLOR_SPACE_HINT_EXT` / `EGL_SAMPLE_RANGE_HINT_EXT`: YUV dmabufs use the driver default (BT.601, limited range); HD video has wrong colors. Also drops the EGL error code on failure. | yes | Open |
+| B-042 | S4 | `renderer/gles/mod.rs` `render_texture` | Without instancing, the pointer of the next batch of 10 rectangles is set on `solid_program.attrib_position`, not the texture program's attribute (locations are linker assigned). | latent (instancing is almost always present) | Open |
+| B-043 | S4 | `renderer/gles/mod.rs` | `import_egl_image` ignores the GL error of `EGLImageTargetTexture2DOES`; `blit` only treats `INVALID_OPERATION`; `create_buffer` leaves the texture bound and does not check allocation errors; `render_texture`/`render_pixel_shader_to` return `UnknownUniform` mid-draw with state left set. | yes | Open |
+| B-044 | S4 | `renderer/gles/shaders/mod.rs` | `link_program` / `texture_program` leak the shader or program objects already built when a later one fails. | no (only with a user shader) | Open |
+| B-045 | S4 | `renderer/gles/shaders/implicit/mod.rs` | `variant_for_format` panics (`"Unknown texture type"`) for an internal format outside five (for example a `from_raw` texture with `RGB8`). | latent | Open |
+| B-046 | S4 | `renderer/element/{memory,texture}.rs`, `utils/elements.rs`, `surface.rs` | Opaque regions are rounded outward (`to_i32_up`) or to nearest, never inward: one pixel too many hides what is below. Only at fractional scale or with `RescaleRenderElement` (the sysdeck-wm mirror). | latent | Verify at fractional scale |
+| B-047 | S4 | `renderer/element/utils/elements.rs` | `constrain_render_elements` divides by the size of `reference`; zero size gives an infinite scale. | latent | Open |
+| B-048 | S4 | `renderer/multigpu/mod.rs` | `MultiTexture::insert_texture` drops the new texture and only logs when its format differs; the surface stops rendering on that device. `dma_shadow_copy` transmutes `&[Rectangle<_, Buffer>]` to `Physical`; `MultiRenderer::render` keeps a raw pointer to `self.render` while a frame borrows the same field; six `transmute`s in the `Bind`/`Blit` wrappers. | latent (second GPU) | Open |
+| B-049 | S4 | `backend/egl/mod.rs:254` | `EGLBuffer::image(plane)` checks `plane > num_planes()` instead of `>=`. | no (`use_system_lib`) | Open (goes with R-005) |
+| B-050 | S4 | `backend/egl/display.rs:714` | `create_dmabuf_from_image` panics on a fourcc it does not know and sizes its vectors from the driver's plane count. | latent | Open |
+| B-051 | S4 | `backend/egl/context.rs:227-246` | The configless check accepts `EGL_KHR_surfaceless_context` alone, which does not imply configless contexts. | latent | Open |
+| B-052 | S4 | `backend/egl/fence.rs`, `sync/egl.rs` | `Fence::wait` turns every EGL error into `Interrupted` ("try again"); a lost context is retried by a looping caller. | yes | Open |
+| B-053 | S4 | `backend/allocator/dmabuf.rs`, `udmabuf.rs` | `map_plane` computes `size - offset` unchecked and moves the shared file offset; `create_buffer_from_memfd` computes `height * stride` in `u32`. Nothing calls them. | no | Open (goes with R-006) |
+| B-054 | S4 | `backend/allocator/swapchain.rs` | `acquire` asserts with `expect` that a free slot's `Arc` is unique; a slot dropped on another thread between the flag store and the `Arc` drop panics. | latent (single thread) | Open |
+| B-055 | S4 | `backend/udev.rs` | The monitor is not filtered like `all_gpus`: render nodes and devices of other seats arrive as `Added`. | latent (only `Changed` is read) | Open |
+| B-056 | S4 | `renderer/mod.rs`, `multigpu` | Two `expect`s on `get_dmabuf` in `import_dma_buffer`, reached only after `buffer_type` said dmabuf. | latent | Open |
+
+## 3. Keyboard, pointer, touch and seat
+
+| ID | Sev | Where | What | sysdeck | Status |
+| --- | --- | --- | --- | --- | --- |
+| B-060 | S3 | `input/keyboard/mod.rs:1853` | `KeyboardInnerHandle::with_pressed_keysyms` locks `inner` and then locks `self.inner` again: a self-deadlock the first time a keyboard grab calls it. | latent (nobody calls it) | Open |
+| B-061 | S3 | `input/keyboard/mod.rs:1424, 911, 1633` | `KeyboardHandle::with_pressed_keysyms`, `update_xkb_state` and `inject_text_keysyms` call user code (a closure, `KeyboardTarget::modifiers`, `key`) with the `internal` mutex held, against the rule written on `KbdRc`. A callback that asks the keyboard for anything deadlocks. | latent | Open |
+| B-062 | S3 | `input/keyboard/mod.rs:1481-1487` | `set_modifier_state` passes `layout_effective & STATE_LAYOUT_DEPRESSED` / `_LATCHED` / `_LOCKED` as the group arguments of `update_mask`; those constants are selectors, so the locked layout is lost. | latent (check callers in sysdeck-wm) | Open |
+| B-063 | S3 | `input/keyboard/mod.rs:911-954` | A keymap or xkb config change rebuilds the state by replaying pressed keys: Caps Lock, Num Lock and the locked layout are reset; and `send_keymap` returns early when the text is the same, so the focused client is not told. | yes (live layout or config change) | Open |
+| B-064 | S4 | `input/keyboard/modifiers_state.rs` | `iso_level5_shift` is read from `Mod3`; a keymap using Mod3 for Hyper or Scroll Lock reports the level-5 shift as active. | yes | Open |
+| B-065 | S4 | `input/keyboard/mod.rs:589-633` | `set_layout` and `set_modifier_mask` assign `*leds_changed` instead of or-ing it. | yes | Open |
+| B-066 | S4 | `input/keyboard/mod.rs:1633-1712` | `inject_text_keysyms` creates an `xkb::Context` and compiles a keymap per call, sends the injection keymap to every bound `wl_keyboard`, and stops silently at 247 keysyms. | latent | Open |
+| B-067 | S4 | `input/{keyboard,pointer,touch}/mod.rs` `get_seat`; `wayland/seat/keyboard.rs` | `seat.get_keyboard().unwrap()` in `enter_internal`, `leave` and the destruction hook; `get_seat` unwraps. Any of them panics if the capability or the seat is removed first (the hook runs on client disconnect). | latent (the seat is never removed) | Open |
+| B-068 | S4 | `wayland/seat/keyboard.rs:new_kbd` | A keyboard bound late is told the physical pressed keys (`pressed_keys`), not the forwarded ones (`forwarded_pressed_keys`) that `set_focus` uses; keys the compositor intercepted show as held. | yes | Open |
+| B-069 | S4 | `wayland/seat/touch.rs:new_touch` | `last_down[slot]` indexes a `HashMap`; panics for a focused slot whose `TouchTarget::down` did not insert it (a custom focus type that does not delegate to `WlSurface`). Also `TODO` shape and orientation are not sent to a late-bound touch. | latent | Open |
+| B-070 | S4 | `input/touch/grab.rs` `TouchDownGrab` | All touch points after the first are delivered to the first point's surface (the grab forces `start_data.focus`); two fingers on two windows are not possible unless the handler overrides `touch_down_grab`. | yes (touch screens) | Verify (design decision) |
+| B-071 | S4 | `input/keyboard/mod.rs` `release_source` | Dead `let _ = mods;`. | yes | Open |
+| B-072 | S4 | `backend/libinput/mod.rs` | `TabletPadEvent::Key` and unknown event kinds are dropped without a log line. | yes | Open |
+
+## 4. Shell, popups, layers, desktop
+
+| ID | Sev | Where | What | sysdeck | Status |
+| --- | --- | --- | --- | --- | --- |
+| B-080 | S4 | `desktop/wayland/popup/manager.rs:242-275` | `get_popup_toplevel_coords` ends in `.parent.as_ref().cloned().unwrap()`; a popup A with no parent used as the parent of popup B panics. | latent (sysdeck-wm calls `find_popup_root_surface` first) | Open |
+| B-081 | S4 | `desktop/wayland/popup/manager.rs` | `PopupManager::grab_popup` has an `assert_eq!` and `root.wl_surface().unwrap()` on what the caller computed; `commit` drops a popup with no parent at its first commit (no error is raised). | latent | Open |
+| B-082 | S4 | `wayland/selection/data_device/mod.rs:367` | `.expect("We have selected a single value at this point.")` depends on `DataDeviceHandler::action_choice` returning one action. | latent (default chooser does) | Open |
+| B-083 | S4 | `desktop/wayland/layer.rs` `arrange` | All exclusive surfaces are handled first in insertion order, not by layer from the top as wlroots does; two bars on different layers claim the zone in the order they were mapped. `layer_under` tests the bounding box with popups, not the surface. | yes (bar) | Verify |
+| B-084 | S4 | `renderer/element/mod.rs:607` | `RenderElement::capture_framebuffer` ends in `unimplemented!()` by default. | no (framebuffer effects unused) | Open (goes with R-001) |
+
+## 5. Spec deviations (the code does what the spec forbids or skips what it demands)
+
+From `AUDITORIA.md` 2.1 and 2.2. A client is disconnected by any error, so the wrong code matters only to a client
+that inspects it; the missing errors let a bad client carry on.
+
+| ID | Sev | Where | Spec | Code |
+| --- | --- | --- | --- | --- |
+| S-001 | S3 | `xdg_surface.get_popup` | `invalid_positioner` | accepts a positioner with no size or anchor rectangle |
+| S-002 | S3 | `xdg_surface.get_popup` | `invalid_popup_parent` | accepts a parent without a role |
+| S-003 | S4 | `xdg_popup.destroy`, `grab` | `not_the_topmost_popup` | partly |
+| S-004 | S3 | `image_copy_capture` frame | `already_captured`, `no_buffer`, `invalid_buffer_damage` | ignored, or sends `failed` |
+| S-005 | S4 | `image_copy_capture` manager | `invalid_option` | not checked |
+| S-006 | S3 | `wl_surface.set_buffer_transform` | `invalid_transform` | ignores the request |
+| S-007 | S4 | `wlr_layer.get_layer_surface` | `already_constructed` | only the first commit is checked |
+| S-008 | S4 | `wl_data_offer.set_actions` | `invalid_action_mask`, `invalid_action` | unknown bits become `None` |
+| S-009 | S4 | `wp_commit_timer_v1.set_timestamp` | `invalid_timestamp` | `tv_nsec` not checked (see B-011) |
+| S-010 | S4 | `xdg_surface.ack_configure` | `xdg_surface::invalid_serial` | posts `xdg_wm_base::invalid_surface_state` |
+| S-011 | S4 | `xdg_surface.destroy` before its role | `xdg_surface::defunct_role_object` | posts `xdg_wm_base::role` |
+| S-012 | S4 | `wl_subcompositor.get_subsurface` | `bad_parent` | posts `bad_surface` |
+| S-013 | S3 | creating a role for a `wl_surface` with a buffer | `xdg_surface::already_constructed` | never raised |
+| S-014 | S4 | `xdg_positioner.set_anchor` / `set_gravity` / `set_constraint_adjustment` | invalid value is an error | ignored silently |
+| S-015 | S4 | `wl_touch` late bind, tablet tool re-enter | send shape, orientation, axis, motion, button | `TODO` in `seat/touch.rs:60`, `tablet_manager/tablet_tool.rs:234` |
+| S-016 | S4 | 19 of the 37 error entries never emitted | `text_input`, ICC creator of `color_management`, `data_control` (`invalid_offer`), `security_context.invalid_metadata`, `wl_fixes` | not read yet |
+
+## 6. Performance (read, not measured)
+
+| ID | Where | What |
+| --- | --- | --- |
+| P-001 | `drm/surface/atomic.rs` `PropMapping` | `HashMap<handle, HashMap<String, handle>>`: 15-20 string-keyed lookups per plane per frame per output. Resolve the handles once. |
+| P-002 | `drm/surface/atomic.rs:737-742, 1623` | `test_state_internal` clones two `HashSet`s and collects planes on each call (several per frame); release `AtomicRequest::build` clones the request. |
+| P-003 | `drm/compositor/mod.rs` `render_frame` | Seven collections are allocated per frame (`output_elements`, `primary_plane_elements`, `overlay_plane_elements`, `render_element_states`, ...); only `opaque_regions` is reused. `FrameState` is cloned per frame. |
+| P-004 | `drm/compositor/mod.rs:3181-3215` | A cursor image allocates a GBM buffer and a framebuffer per change; an animated cursor does it every frame. |
+| P-005 | `drm/compositor/mod.rs:767-771` | `build_planes` calls `SyncPoint::export` for every plane on every call. |
+| P-006 | `desktop/wayland/popup/manager.rs` | `PopupTree::iter_popups` allocates a `Vec` per call and a `Box<dyn Iterator>` per node; runs every frame for every window with a popup. |
+| P-007 | `renderer/damage/mod.rs` | `damage_output_internal` clones the damage vector every frame to keep it as old damage; element geometry is computed two or three times per element. |
+| P-008 | `renderer/multigpu/mod.rs` | `MultiFrame` pushes the damage of every draw call into one vector and merges it with a `partition` per rectangle in the cpu copy (quadratic, now bounded by B-004's cap). |
+| P-009 | `input/keyboard/mod.rs` | `inject_text_keysyms` creates a context and compiles a keymap per call (see B-066). |
+| P-010 | `renderer/gles/mod.rs` `Bind<Dmabuf>` | Linear search of `self.buffers` by `Dmabuf` equality on every bind. |
+
+## 7. Removable code (nothing in sysdeck-wm reaches it)
+
+Method: section 6 of `AUDITORIA.md` (symbols in the rlib missing from the linked binary). Confirm each item with
+that list before the pull request that removes it. "Touches" is what else the removal changes.
+
+| ID | What | Size | Touches |
+| --- | --- | --- | --- |
+| R-001 | Framebuffer effects: `is_framebuffer_effect`, `capture_framebuffer`, `needs_capture`, `effects_cache`, `Id::namespaced` | about 150 lines | `element/mod.rs`, `element/utils/elements.rs`, `damage/mod.rs` (backdrop pass), `drm/compositor/mod.rs`; **sysdeck-wm `screen/timings.rs:180` builds a `RenderElementState` with `needs_capture: false`** (one line to change in the same step). Removes B-084. |
+| R-002 | Tracy GPU profiling: `gles/profiler.rs`, `GpuSpan`/`scope` calls, feature `tracy_gpu_profiling`, dependency `tracy_client` | about 330 lines | `gles/mod.rs` call sites; `Cargo.toml`. No speed gain (a no-op without the feature). |
+| R-004 | Dead branch of `multigpu::mem_copy` (partial updates, never reached) | about 70 lines | `multigpu/mod.rs` 2626-2700; `texture_copy` keeps working (it only ever uses the full copy). |
+| R-005 | `use_system_lib` (`ImportEgl`, `BufferType::Egl`, `EGLBufferReader`, `EGLBuffer`) | 44 sites in 10 files | `backend/egl`, `renderer/{mod,gles,multigpu}`, `drm/exporter`, `element/surface`. Removes B-049. |
+| R-006 | `allocator/udmabuf.rs`; `Dmabuf::map_plane`, `sync_plane`, `DmabufMapping`, `DmabufSyncFlags` | about 270 lines | `allocator/mod.rs`. Removes B-053. |
+| R-007 | Legacy GBM branches (`not(backend_gbm_has_create_with_modifiers2)`, `not(backend_gbm_has_fd_for_plane)`) and the C probes of `build.rs` | about 90 lines | `allocator/gbm.rs`, `build.rs`, the two `test_gbm_*.c`. Needs libgbm from Mesa 21. |
+| R-008 | X11 platform display in `egl/native.rs` (`X11DefaultDisplay`) | about 30 lines | `egl/native.rs`. winit is built with `wayland` only. |
+| R-009 | Eight of the nine `EGLContext::new_*` constructors | about 80 lines | `egl/context.rs`; check the one sysdeck-wm calls. |
+| R-010 | `AtomicRequest` duplicate implementation (debug and release) | about 400 lines | `drm/surface/atomic.rs`. One implementation; debug builds and tests then run the release path (fixes the divergence of AUDITORIA 9.2.6). |
+| R-011 | `unsafe { std::mem::zeroed() }` for a `Mode` | 2 sites | `drm/surface/atomic.rs:81,161`; a safe default constructor. |
+| R-012 | Duplicated constructors and `Debug` impls | about 200 lines | `DrmCompositor::new` / `with_format` (80 lines repeated), `multigpu` `renderer`/`cross_renderer`, `DamageBag` family (3 `Debug` impls each). |
+| R-013 | `winit::input` unused events (touch, tablet, gestures) | 38 functions | `backend/winit/input.rs`; check sysdeck's plans first. |
+| R-014 | Tablet protocol (`backend::input::tablet`, `wayland::tablet_manager`) | about 4,000 lines | **Keep**: planned in `docs/design/compositor-protocols.md` of sysdeck. |
+| R-015 | `#[deprecated] Window::new` | small | `desktop/wayland/window.rs`. |
+
+## 8. Dependency map: what a fix touches
+
+Order proposed, so that a removal never invalidates a fix that was just made.
+
+1. **Fix the client-reachable crashes first, they touch nothing else**: B-002, B-003, B-005, B-006, B-007, B-009, B-011.
+   Each is local to one protocol file. After B-005/B-006 run the dmabuf tests; B-002 needs a test with a
+   second `get_capture_session`.
+2. **Session** B-020, B-021, B-022: only `backend/session/libseat.rs`, but B-020 changes the order in which
+   sysdeck-wm's `pause` runs against the seat acknowledgement: run `wm-monitors` and a VT-switch VM test.
+   The other session that works on `screen/tty/events.rs` must know.
+3. **DRM leftovers** B-032, B-033, B-034, B-036, B-037, B-039: all inside `backend/drm`; B-032 and R-010 are in the
+   same file (`surface/atomic.rs`): do R-010 first (one `AtomicRequest`), then B-032, so the fix is tested on the
+   code that remains.
+4. **Removals R-005, R-006, R-007, R-008 before the renderer and EGL bugs they contain**: B-049, B-053 vanish with
+   them; B-040, B-041, B-050, B-051 are in `egl/display.rs` and `egl/context.rs`, which R-005, R-008 and R-009 edit.
+   Do the removals, then fix what is left.
+5. **R-001 needs a sysdeck-wm change** (`screen/timings.rs`): make it with the sysdeck-wm pin update, in the same step
+   as the fork pull request, as was done for the output manager. `damage/mod.rs` has the most logic that moves:
+   B-084 and P-007 are there too.
+6. **Keyboard** B-060, B-061, B-062, B-063: all in `input/keyboard/mod.rs`; B-061 changes when the callbacks run
+   (outside the mutex), which B-063 also needs for its modifier broadcast: do B-061 first.
+   sysdeck-wm's `input.rs` is edited by the other session: check its calls of `set_modifier_state`,
+   `set_xkb_config` and `with_pressed_keysyms` before B-062 and B-063.
+7. **Renderer smalls** B-042 to B-048 are independent of each other; B-046 needs a fractional-scale check first.
+8. **Spec deviations S-0xx**: one pull request per protocol; none of them changes an interface.
+9. **Performance P-xxx last, measured**: P-001 and P-003 change structures that B-032 and R-010 also touch.
+
+## 9. Not read yet (so no item above says anything about it)
+
+`backend/winit/`; `input/{mod, pointer/grab, tablet, dnd}`; `wayland/{selection (except the DnD offer),
+output, foreign_toplevel_list, idle_*, text_input, input_method, tablet_manager, xdg_foreign,
+image_copy_capture (frame states), pointer_gestures, relative_pointer, pointer_constraints, presentation,
+session_lock beyond the unlock check, color_management (ICC), data_control}`;
+`desktop/{space, wayland/window, wayland/popup/grab, wayland/utils}`; `allocator/format.rs`;
+`egl/{device, surface, native, ffi}.rs`; the GLSL files and `render_elements!`; the "must" rules of the specs that
+carry no error code, and the order of events.

@@ -498,8 +498,9 @@ texture mappings.
   attribute arrays enabled.
 
 **Candidates to remove** (to confirm with the measurement of unreached functions): `gles/profiler.rs`
-(328 lines, GPU profiling), the `with_profiled_context` / `with_gpu_span` helpers, the `renderer_glow` and
-`renderer_pixman` modules, and the `use_system_lib` branches (`ImportEgl`, `BufferType::Egl`).
+(328 lines, GPU profiling), the `with_profiled_context` / `with_gpu_span` helpers, and the `use_system_lib`
+branches (`ImportEgl`, `BufferType::Egl`). (The glow and pixman renderers are already gone from the fork; the
+first renderer pass read some files from the upstream checkout, which still has them.)
 
 **Read and fine**: `buffer_type`, `buffer_dimensions`, `buffer_has_alpha` (dmabuf, shm, single pixel in a
 fixed order), the shm size check against the pool (`assert!` relies on the shm module, which validates it
@@ -627,7 +628,6 @@ unreached functions before the pull request that removes it)
 |---|---|---|---|
 | Framebuffer effects (`is_framebuffer_effect`, `capture_framebuffer`, `needs_capture`, `effects_cache`, `Id::namespaced`) | `element/mod.rs`, `element/utils/elements.rs`, `damage/mod.rs`, `drm/compositor/mod.rs` | about 150 lines | sysdeck-wm builds a `RenderElementState` with `needs_capture: false` in `screen/timings.rs`, one line to change. Removes the quadratic backdrop pass in `damage_output_internal`. |
 | Tracy GPU profiling | `gles/profiler.rs`, `GpuSpan`/`scope` calls in `gles/mod.rs`, feature `tracy_gpu_profiling`, dependency `tracy_client` | about 330 lines | Without the feature it is already a no-op, so there is no speed gain, only less code. The tracy path casts GL query names to `u16`. |
-| `renderer_glow`, `renderer_pixman` | `renderer/glow.rs`, `renderer/pixman/` | to count | sysdeck-wm only builds `GlesRenderer`. |
 | `use_system_lib` (`ImportEgl`, `BufferType::Egl`, `EGLBufferReader`) | 45 sites in 10 files | | Already planned. |
 | Dead branch of `multigpu::mem_copy` | `multigpu/mod.rs` 2626–2700 | about 70 lines | See 11.3: the mappings are never stored back. |
 
@@ -677,3 +677,122 @@ Not read in full: `allocator/format.rs` (format tables), `egl/{device,surface,na
 buffer when modifiers are refused), `Swapchain` age handling and resize, `EGLFence` import and export
 (a failed import closes the descriptor), `wrap_egl_call` and friends, the display sharing in
 `EGLDisplay::new`, `get_dmabuf_formats` (tolerates the `BadParameter` of NVIDIA).
+
+## 13. `backend/{session,udev,libinput}`, `input/keyboard`, security-sensitive protocols, `desktop/wayland/layer`
+
+Read in full: `backend/session/{mod,libseat}.rs`, `backend/udev.rs`, `backend/libinput/mod.rs`,
+`input/keyboard/{mod,modifiers_state}.rs`, `wayland/security_context/{mod,listener_source}.rs`,
+`desktop/wayland/layer.rs`. Read at the site: the 22 `post_error` sites of 7.2 that were still open
+(color management, commit timing, wl_surface attach, dmabuf planes, drm lease submit, syncobj commit hook,
+xdg positioner, xdg wm_base/surface/toplevel/popup, viewporter) and the DnD offer requests.
+
+### 13.1 Bugs and risks
+
+**`backend/session/libseat.rs`** (the session of sysdeck-wm: VT switch, suspend)
+- The acknowledgement of a seat disable (`seat.disable()`) is sent *before* the `PauseSession` callback
+  runs. The doc of `libseat::SeatRef::disable` says the devices must not be used after the call; at that
+  point the compositor still holds DRM master and the input devices until its callback has run. Swap the
+  order. Check on the VMs (VT switch away and back).
+- `dispatch(0).unwrap()` (two sites) and `disable().unwrap()` panic when the seatd or logind connection
+  drops; they should end in `Error::SessionLost` so the compositor can leave cleanly.
+- `tx.send(event).unwrap()` is inside a C callback; a panic there cannot unwind and aborts.
+- A device fd dropped without `Session::close` leaves its entry in `devices`; a later fd with the same number
+  overwrites it and the seat device id is never released.
+
+**`backend/udev.rs`**
+- The monitor is not filtered like `all_gpus`: render nodes (`renderD*`) and devices of another seat are
+  reported as `UdevEvent::Added`. sysdeck-wm only reads `Changed`, so it is not hit.
+
+**`backend/libinput`**
+- `TabletPadEvent::Key` and every unknown event kind are dropped without a log line.
+
+**`input/keyboard/mod.rs`**
+- `KeyboardInnerHandle::with_pressed_keysyms` (`:1853`) locks `inner`, then locks `self.inner` again for the
+  list of keys: a self-deadlock the first time a keyboard grab calls it. Nothing calls it today.
+- `KeyboardHandle::with_pressed_keysyms` (`:1424`) calls the closure with the `internal` mutex held, against the
+  rule written on `KbdRc` ("internal mutex should not be held over a callback"): a closure that asks the
+  keyboard for anything deadlocks. `update_xkb_state` and `inject_text_keysyms` do the same with the
+  `KeyboardTarget::modifiers` and `key` callbacks.
+- `set_modifier_state` (`:1481-1487`) passes `layout_effective & xkb::STATE_LAYOUT_DEPRESSED`, `& ..._LATCHED`,
+  `& ..._LOCKED` as the three group arguments of `update_mask`. Those constants are selectors for
+  `serialize_layout`, not masks: the layout index is split into bits and the locked layout is lost.
+- `update_xkb_state` builds the new xkb state by replaying the pressed keys, so latched and locked
+  modifiers (Caps Lock, Num Lock) and the locked layout are reset on every keymap or xkb config change; and
+  `send_keymap` returns early when the keymap text is the same, so the focused client is not told.
+- `ModifiersState::update_with` reads `iso_level5_shift` from `Mod3`; any keymap that uses Mod3 for
+  something else (Hyper, Scroll Lock) reports the level-5 shift as active.
+- `XkbContext::set_layout` and `set_modifier_mask` assign `*leds_changed` instead of or-ing it.
+- `inject_text_keysyms` builds a new `xkb::Context` and compiles a keymap on every call, sends the injection
+  keymap to every bound `wl_keyboard` and not only to the focused client, and stops silently at 247 keysyms.
+- `KeyboardHandle::get_seat` unwraps; any keyboard call after the seat is removed from `SeatState` panics.
+- `release_source` keeps a dead `let _ = mods;`.
+
+**`wayland/security_context`**
+- `close_fd` is registered for `READ` and any readiness removes the listener. Whether the hang-up of the
+  other end is delivered as readiness is not proven (the `XXX POLLHUP` of the source is still open). If it
+  is not, a sandboxed app that exits leaves its listening socket accepting connections. Needs a test with
+  a pipe.
+- `create_listener` errors of `SecurityContextListenerSource::new` are only logged; the client is not told.
+- Three `post_error(AlreadySet, ..)` sites continue after the error (harmless, client disconnected).
+
+**`wayland/drm_lease`**
+- `Submit` with no connector posts `EmptyLease` and then goes on to call `state.lease_request` with an empty
+  list (no `return`). sysdeck-wm's lease handler (`screen/tty/lease.rs`) is called with an empty request.
+
+**`wayland/shell/xdg`**
+- `xdg_surface::already_constructed` is never raised (creating a role for a `wl_surface` that already has a
+  buffer attached or committed).
+- `xdg_positioner.set_anchor`, `set_gravity` and `set_constraint_adjustment` ignore an unknown value
+  silently.
+
+**`wayland/commit_timing`**
+- `tv_sec` is built as `u64` and cast to `i64`; a value above `i64::MAX` becomes negative and the commit
+  is applied at once. No crash.
+
+**`wayland/viewporter`**
+- `ensure_viewport_valid` returns `false` for a source outside the buffer, but `SurfaceView::from_states`
+  ignores the result and builds the view with the invalid source for that frame (the client is
+  disconnected by the error it just got).
+
+**`desktop/wayland/layer.rs`** (`LayerMap`, used for the bar and lock screens)
+- `arrange` handles all exclusive surfaces first, in insertion order, and not by layer from the top as
+  wlroots does; two bars on different layers claim the zone in the order they were mapped.
+- `layer_under` tests the bounding box with popups, not the surface; a click in the transparent part of
+  a layer's box is "under" it.
+- `implied_exclusive_edge_for_anchor` ends in `unreachable!()` for a bit count above 4 (cannot happen
+  with `from_bits_truncate`).
+
+### 13.2 Read and fine
+`LibSeatSession::open/close/change_vt` (the descriptor is owned by the caller, the `Device` stays in the map),
+`UdevBackend` (snapshot plus monitor, `Changed` only for known devices), `primary_gpu` (boot_vga, then render
+node, then name), the libinput event loop (`before_sleep` re-queues pending events; device add and remove
+are reported), keycode offset of 8, `KeyboardHandle::input_*` (key tracking per source, a key held by two
+sources is forwarded once), `ModifiersState::serialize_back` (documented as lossy), `LayerMap::arrange`
+arithmetic (`Saturating` everywhere, a negative size is clamped), the zone returned to the caller, the
+xdg toplevel and popup pre-commit hooks, the dmabuf plane checks (index, duplicate plane, modifier match
+from version 5), `wp_drm_syncobj` commit checks (the four conflicts).
+
+### 13.3 Not read yet
+`backend/winit/`, `backend/session` other than libseat, `input/{mod,pointer,touch,tablet,dnd}`,
+`wayland/{seat,selection (except DnD offer),output,foreign_toplevel_list,idle_*,text_input,input_method,
+tablet_manager,xdg_foreign,image_copy_capture,pointer_gestures,relative_pointer,presentation,...}`,
+`desktop/{space,wayland/window,wayland/popup/grab,wayland/utils}`.
+
+## 14. `wayland/seat` and `input/touch`, read function by function
+
+Read in full: `wayland/seat/{pointer,keyboard,touch}.rs`, `input/touch/{mod,grab}.rs`. Findings are in
+`LISTADO-BUGS.md` (B-067 to B-070, S-015); the new ones:
+
+- `seat/keyboard.rs`: `enter_internal`, `leave` and the destruction hook of the focus call
+  `seat.get_keyboard().unwrap()`; they panic if the keyboard capability is removed from the seat while a
+  surface still has focus (the hook runs when a client disconnects). A keyboard bound late (`new_kbd`) is told
+  `pressed_keys` (all physical keys) and not `forwarded_pressed_keys` (the ones the compositor let through) that
+  `set_focus` uses.
+- `seat/touch.rs`: `new_touch` indexes `last_down[slot]` of a `HashMap`; it is only safe because every focused slot
+  got its entry in `WlSurface::down`. The `TODO` of shape and orientation for a late-bound touch is still open.
+- `input/touch/grab.rs`: `TouchDownGrab` sends every touch point after the first to the surface of the first.
+- Read and fine: `seat/pointer.rs` (`set_cursor` checks the serial against the last enter and the focus of the same
+  client, the cursor role is tolerated twice, the scroll value accumulation for `wl_pointer` older than 8), the touch
+  frame and cancel markers (`TouchInternal::frame` and `cancel` skip slots already framed), `release_source`.
+
+The full list of defects, with severity and what each fix touches, is `LISTADO-BUGS.md`.
