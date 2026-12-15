@@ -41,9 +41,15 @@ read from the code.
    row `row * bo_stride`, so a cursor with `stride > 4 * width` overwrites the next rows of the cursor
    buffer. The right length per row is `min(4 * width, bo_stride)`.
 
-Fix: copy `min(4 * width, bo_stride)` bytes per row, only the rows that fit in the cursor buffer, and
-never call `bo.write` with more than the size of the buffer; or refuse the plane when the client buffer is
-larger than the cursor plane. It needs a test that builds a buffer with a wide stride and a crop.
+**Fixed** (`fix/cursor-copy-bounds`). The copy is now `copy_cursor_rows`, a function on slices: it reads
+and writes only `element_size.w * 4` bytes of each of the `element_size.h` rows, takes the stride of the
+mapping (`mbo.stride()`, which is not always the one of the buffer) for the destination, clears the rest
+of the buffer, and returns `false` instead of slicing out of range. `bo.write` is gone, so nothing
+passes `gbm_bo_write` a length from the client any more. Seven tests build the cases above (a wide
+stride, a crop of a tall buffer, a short source, a short destination, empty and huge sizes) without a
+GPU. Before the fix, the loop of item 1 run on a 24x24 buffer with stride 16384 panicked at row 1 with
+`range end index 16640 out of range for slice of length 16384` (reproduced with the old loop in a
+separate program). Item 2 was not reproduced; whether Mesa bounds the length stays unverified.
 
 ### 1.1 Panic that a client can trigger: an object that is never initialized
 `wayland-backend` (`rs/server_impl/common_poll.rs`) panics with "Callback creating object ... did not
