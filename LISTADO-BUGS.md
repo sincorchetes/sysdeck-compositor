@@ -308,7 +308,15 @@ Step 5 removed R-010 (one `AtomicRequest`: the debug-build copy kept per-name ma
 directly, so tests and dev builds ran different code from the shipped one), R-011 (`mem::zeroed` for `Mode`, now
 `Mode::from(drm_mode_modeinfo::default())`) and the unused half of R-012 (`DrmCompositor::with_format`, 150 lines duplicated
 from `new`; the `multigpu` constructors and the `Debug` impls of the damage bags stay, they are used).
-Later steps mark their items here too.
+**What stays, and why** (decided after looking at each):
+- **R-001** (framebuffer effects) stays for now. It is about 150 lines, but the code is woven into `OutputDamageTracker`
+  (`damage/mod.rs` 542-722, 795-830, 934-950) and the `cache` argument of every `RenderElement::draw`; removing it changes the
+  heart of the renderer and the only check that would show a regression is a picture, so it needs a run of the VM tests of
+  sysdeck-wm. Nothing reaches it (`is_framebuffer_effect` is always `false`), so B-084 cannot fire. It goes together with
+  the sysdeck-wm change `needs_capture: false` of `screen/timings.rs:180`, when someone can run those VM tests.
+- **R-004** (dead branch of `multigpu::mem_copy`): tied to `GpuSingleTexture::Mem`; no multi-GPU machine to test on.
+- **R-012**, the rest: `multigpu` `renderer`/`cross_renderer` and the `Debug` impls of the damage bags are used.
+- **R-013** (winit touch and gestures), **R-014** (tablet), **R-017** (text input, input method): used or kept on purpose.
 
 | ID | What | Size | Touches |
 | --- | --- | --- | --- |
