@@ -630,3 +630,50 @@ unreached functions before the pull request that removes it)
 | `renderer_glow`, `renderer_pixman` | `renderer/glow.rs`, `renderer/pixman/` | to count | sysdeck-wm only builds `GlesRenderer`. |
 | `use_system_lib` (`ImportEgl`, `BufferType::Egl`, `EGLBufferReader`) | 45 sites in 10 files | | Already planned. |
 | Dead branch of `multigpu::mem_copy` | `multigpu/mod.rs` 2626–2700 | about 70 lines | See 11.3: the mappings are never stored back. |
+
+## 12. `backend/allocator` and `backend/egl`, read function by function
+
+Read: all of `allocator/{dmabuf,swapchain,gbm,udmabuf}.rs`; in `egl/` the display (creation, dmabuf import
+and export, format query), the context constructors, `fence.rs`, `error.rs`, `mod.rs` and `sync/egl.rs`.
+Not read in full: `allocator/format.rs` (format tables), `egl/{device,surface,native,ffi}.rs`.
+
+**Open (found by reading, none fixed)**
+
+- `EGLBuffer::image(plane)` checks `plane > num_planes()` instead of `>=`, so asking for the plane
+  one past the end indexes out of bounds. Only in the `use_system_lib` path, which is going to be removed.
+- `get_dmabuf_formats` adds the implicit modifier (`Invalid`) to the render formats of every format, also
+  to formats whose explicit modifiers are all external-only (YUV, for example NV12). A client that sends
+  an NV12 dmabuf with the implicit modifier is then imported as `GL_TEXTURE_2D` and not as an external
+  texture. To check with a video client that does not send modifiers.
+- `create_image_from_dmabuf` passes no `EGL_YUV_COLOR_SPACE_HINT_EXT` or `EGL_SAMPLE_RANGE_HINT_EXT`, so
+  a YUV dmabuf is converted with the driver default (BT.601, limited range). HD video is shown with
+  slightly wrong colors. It also drops the EGL error code when `eglCreateImageKHR` fails.
+- `create_dmabuf_from_image` panics on a fourcc it does not know (`expect("Unknown format")`) and builds
+  its vectors from the plane count the driver reports without checking it.
+- `Dmabuf::map_plane` computes `size - offset` in `u64` without checking that the offset is inside the
+  file, and moves the shared file offset of the descriptor with `seek`. Nothing calls it.
+- `UdmabufAllocator::create_buffer_from_memfd` computes `height * stride` in `u32` before comparing it
+  with the size. Nothing calls it.
+- `Swapchain::acquire` asserts with `expect` that the slot `Arc` is unique when its flag says free; a slot
+  dropped on another thread between the flag store and the `Arc` drop would panic it. sysdeck-wm is
+  single-threaded, so it is not hit.
+- The `EGLContext` constructors accept the configless case when only `EGL_KHR_surfaceless_context`
+  is present, which does not imply configless contexts; the failure then comes from the driver.
+- `Fence::wait` of an `EGLFence` turns every EGL error into `Interrupted`, which means "try again".
+  A lost context would be retried by a caller that loops.
+
+**Candidates to remove** (none used by sysdeck-wm, confirm with the unreached-functions list)
+
+| What | Size | Notes |
+|---|---|---|
+| `allocator/udmabuf.rs` | 169 lines | Already listed in section 6. |
+| `Dmabuf::map_plane`, `sync_plane`, `DmabufMapping`, `DmabufSyncFlags` | about 100 lines | Nothing calls them. |
+| The legacy GBM branches (`not(backend_gbm_has_create_with_modifiers2)` and `not(backend_gbm_has_fd_for_plane)`) and the C probes of `build.rs` | about 90 lines | libgbm from Mesa 21 on has both functions. |
+| X11 platform display in `egl/native.rs` (`X11DefaultDisplay`) | about 30 lines | winit is built with the `wayland` feature only. |
+| Eight of the nine `EGLContext::new_*` constructors | about 80 lines | One internal constructor plus the ones sysdeck-wm calls. |
+
+**Read and fine**: `Dmabuf` and its builder (at most four planes, `OwnedFd` closes the descriptors),
+`DmabufSource` (one-shot, polls implicit fences per plane), `GbmAllocator` (falls back to an implicit
+buffer when modifiers are refused), `Swapchain` age handling and resize, `EGLFence` import and export
+(a failed import closes the descriptor), `wrap_egl_call` and friends, the display sharing in
+`EGLDisplay::new`, `get_dmabuf_formats` (tolerates the `BadParameter` of NVIDIA).
