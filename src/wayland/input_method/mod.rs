@@ -197,17 +197,25 @@ where
     ) {
         match request {
             zwp_input_method_manager_v2::Request::GetInputMethod { seat, input_method } => {
-                let seat = Seat::<D>::from_resource(&seat).unwrap();
-
-                let user_data = seat.user_data();
-                user_data.insert_if_missing(TextInputHandle::default);
-                user_data.insert_if_missing(InputMethodHandle::default);
-                let handle = user_data.get::<InputMethodHandle>().unwrap();
-                let text_input_handle = user_data.get::<TextInputHandle>().unwrap();
-                text_input_handle.with_focused_text_input(|ti, surface| {
-                    ti.enter(surface);
-                });
-                let keyboard_handle = seat.get_keyboard().unwrap();
+                // Without the seat or its keyboard the input method gets handles that nothing else
+                // holds, never becomes the active instance, and is inert.
+                let seat = Seat::<D>::from_resource(&seat);
+                let keyboard_handle = seat.as_ref().and_then(|seat| seat.get_keyboard());
+                let keyboard_handle_present = keyboard_handle.is_some();
+                let (handle, text_input_handle) = match (&seat, &keyboard_handle) {
+                    (Some(seat), Some(_)) => {
+                        let user_data = seat.user_data();
+                        user_data.insert_if_missing(TextInputHandle::default);
+                        user_data.insert_if_missing(InputMethodHandle::default);
+                        let handle = user_data.get::<InputMethodHandle>().unwrap().clone();
+                        let text_input_handle = user_data.get::<TextInputHandle>().unwrap().clone();
+                        text_input_handle.with_focused_text_input(|ti, surface| {
+                            ti.enter(surface);
+                        });
+                        (handle, text_input_handle)
+                    }
+                    _ => (InputMethodHandle::default(), TextInputHandle::default()),
+                };
                 let instance = data_init.init(
                     input_method,
                     InputMethodUserData {
@@ -220,7 +228,11 @@ where
                         dismiss_popup: D::dismiss_popup,
                     },
                 );
-                handle.add_instance(&instance);
+                if keyboard_handle_present {
+                    handle.add_instance(&instance);
+                } else {
+                    instance.unavailable();
+                }
             }
             zwp_input_method_manager_v2::Request::Destroy => {
                 // Nothing to do

@@ -262,6 +262,8 @@ impl SessionRef {
             return;
         }
 
+        fail_active_frame_on_resize(inner.active_frame.as_ref(), inner.constraints.as_ref(), &constraints);
+
         self.obj
             .buffer_size(constraints.size.w as u32, constraints.size.h as u32);
 
@@ -424,6 +426,24 @@ impl IsAlive for CursorSessionRef {
     }
 }
 
+/// A frame whose buffer was sized for the old constraints fails when the size changes
+fn fail_active_frame_on_resize(
+    active_frame: Option<&FrameRef>,
+    old: Option<&BufferConstraints>,
+    new: &BufferConstraints,
+) {
+    let (Some(frame), Some(old)) = (active_frame, old) else {
+        return;
+    };
+    if old.size != new.size {
+        frame
+            .inner
+            .lock()
+            .unwrap()
+            .fail(&frame.obj, FailureReason::BufferConstraints);
+    }
+}
+
 impl CursorSessionRef {
     /// Update the buffer constraints for cursor capture.
     pub fn update_constraints(&self, constraints: BufferConstraints) {
@@ -432,6 +452,8 @@ impl CursorSessionRef {
         if !self.obj.is_alive() || inner.stopped {
             return;
         }
+
+        fail_active_frame_on_resize(inner.active_frame.as_ref(), inner.constraints.as_ref(), &constraints);
 
         if let Some(session_obj) = inner.session_obj.as_ref() {
             session_obj.buffer_size(constraints.size.w as u32, constraints.size.h as u32);

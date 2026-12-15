@@ -208,7 +208,9 @@ pub(crate) fn enter_internal<D: SeatHandler + 'static>(
     keys: impl Iterator<Item = Keycode>,
     serial: Serial,
 ) {
-    *seat.get_keyboard().unwrap().arc.last_enter.lock().unwrap() = Some(serial);
+    if let Some(keyboard) = seat.get_keyboard() {
+        *keyboard.arc.last_enter.lock().unwrap() = Some(serial);
+    }
     let serialized_keys = serialize_pressed_keys(keys);
     for_each_focused_kbds(seat, surface, |kbd| {
         kbd.enter(serial.into(), surface, serialized_keys.clone())
@@ -217,7 +219,10 @@ pub(crate) fn enter_internal<D: SeatHandler + 'static>(
     let seat_clone = seat.clone();
     let hook_id = add_destruction_hook::<D, _>(surface, move |_, surface| {
         if let Some(client) = surface.client() {
-            let keyboard = seat_clone.get_keyboard().unwrap();
+            // The keyboard capability may have been removed since the focus.
+            let Some(keyboard) = seat_clone.get_keyboard() else {
+                return;
+            };
             let inner = keyboard.arc.known_kbds.lock().unwrap();
             for kbd in &*inner {
                 let Ok(kbd) = kbd.upgrade() else {
@@ -263,7 +268,9 @@ impl<D: SeatHandler + 'static> KeyboardTarget<D> for WlSurface {
     }
 
     fn leave(&self, seat: &Seat<D>, state: &mut D, serial: Serial) {
-        *seat.get_keyboard().unwrap().arc.last_enter.lock().unwrap() = None;
+        if let Some(keyboard) = seat.get_keyboard() {
+            *keyboard.arc.last_enter.lock().unwrap() = None;
+        }
         for_each_focused_kbds(seat, self, |kbd| kbd.leave(serial.into(), self));
         if let Some(hook_id) = with_states(self, |states| {
             states

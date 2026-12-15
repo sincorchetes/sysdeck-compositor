@@ -152,13 +152,19 @@ where
     ) {
         match request {
             zwp_text_input_manager_v3::Request::GetTextInput { id, seat } => {
-                let seat = Seat::<D>::from_resource(&seat).unwrap();
-
-                let user_data = seat.user_data();
-                user_data.insert_if_missing(TextInputHandle::default);
-                user_data.insert_if_missing(InputMethodHandle::default);
-                let handle = user_data.get::<TextInputHandle>().unwrap();
-                let input_method_handle = user_data.get::<InputMethodHandle>().unwrap();
+                // With the seat gone the text input gets handles that nothing else holds: it is inert.
+                let (handle, input_method_handle) = match Seat::<D>::from_resource(&seat) {
+                    Some(seat) => {
+                        let user_data = seat.user_data();
+                        user_data.insert_if_missing(TextInputHandle::default);
+                        user_data.insert_if_missing(InputMethodHandle::default);
+                        (
+                            user_data.get::<TextInputHandle>().unwrap().clone(),
+                            user_data.get::<InputMethodHandle>().unwrap().clone(),
+                        )
+                    }
+                    None => (TextInputHandle::default(), InputMethodHandle::default()),
+                };
                 let instance = data_init.init(
                     id,
                     TextInputUserData {

@@ -401,6 +401,11 @@ impl<D: TabletSeatHandler> Clone for WeakTabletSeat<D> {
 }
 
 impl<D: TabletSeatHandler> WeakTabletSeat<D> {
+    /// A reference to no tablet seat, for an object that is inert from the start
+    pub fn dangling() -> Self {
+        Self(Weak::new())
+    }
+
     /// Try to retrieve the original `TabletSeat`, if it still exists
     pub fn upgrade(&self) -> Option<TabletSeat<D>> {
         self.0.upgrade().map(|arc| TabletSeat { arc })
@@ -584,5 +589,18 @@ impl<D: TabletSeatHandler + 'static> TabletSeat<D> {
     /// Remove all tablet tool devices
     pub fn clear_tools(&self) {
         self.arc.lock().unwrap().tools.clear();
+    }
+}
+
+#[cfg(all(test, feature = "wayland_frontend"))]
+mod tests {
+    use super::WeakTabletSeat;
+    use crate::wayland::test_support::TestState;
+
+    #[test]
+    fn dangling_tablet_seat_is_not_alive_and_does_not_upgrade() {
+        let weak = WeakTabletSeat::<TestState>::dangling();
+        assert!(!weak.is_alive());
+        assert!(weak.upgrade().is_none());
     }
 }

@@ -198,7 +198,8 @@ impl InputMethodHandle {
 pub struct InputMethodUserData<D: SeatHandler> {
     pub(super) handle: InputMethodHandle,
     pub(crate) text_input_handle: TextInputHandle,
-    pub(crate) keyboard_handle: KeyboardHandle<D>,
+    /// `None` when the seat is gone or has no keyboard: the input method is then inert.
+    pub(crate) keyboard_handle: Option<KeyboardHandle<D>>,
     pub(crate) popup_geometry_callback: fn(&D, &WlSurface) -> Rectangle<i32, Logical>,
     pub(crate) new_popup: fn(&mut D, PopupSurface),
     pub(crate) popup_repositioned: fn(&mut D, PopupSurface),
@@ -234,7 +235,11 @@ where
         data_init: &mut DataInit<'_, D>,
     ) {
         // An inert newcomer drives nothing, but new-id requests must still init a child.
-        if !self.handle.is_active_instance(seat) {
+        let Some(keyboard_handle) = self
+            .keyboard_handle
+            .as_ref()
+            .filter(|_| self.handle.is_active_instance(seat))
+        else {
             match request {
                 zwp_input_method_v2::Request::GetInputPopupSurface { id, .. } => {
                     data_init.init(
@@ -257,7 +262,7 @@ where
                 _ => {}
             }
             return;
-        }
+        };
         match request {
             zwp_input_method_v2::Request::CommitString { text } => {
                 self.text_input_handle.with_active_text_input(|ti, _surface| {
@@ -330,7 +335,7 @@ where
             }
             zwp_input_method_v2::Request::GrabKeyboard { keyboard } => {
                 let input_method = self.handle.inner.lock().unwrap();
-                self.keyboard_handle.set_grab(
+                keyboard_handle.set_grab(
                     state,
                     input_method.keyboard_grab.clone(),
                     SERIAL_COUNTER.next_serial(),
@@ -339,15 +344,15 @@ where
                     keyboard,
                     InputMethodKeyboardUserData {
                         handle: input_method.keyboard_grab.clone(),
-                        keyboard_handle: self.keyboard_handle.clone(),
+                        keyboard_handle: Some(keyboard_handle.clone()),
                     },
                 );
                 let mut keyboard = input_method.keyboard_grab.inner.lock().unwrap();
                 keyboard.grab = Some(instance.clone());
                 keyboard.text_input_handle = self.text_input_handle.clone();
-                let guard = self.keyboard_handle.arc.internal.lock().unwrap();
+                let guard = keyboard_handle.arc.internal.lock().unwrap();
                 instance.repeat_info(guard.repeat_rate, guard.repeat_delay);
-                let keymap_file = self.keyboard_handle.arc.keymap.lock().unwrap();
+                let keymap_file = keyboard_handle.arc.keymap.lock().unwrap();
                 let res = keymap_file.with_fd(false, |fd, size| {
                     instance.keymap(KeymapFormat::XkbV1, fd, size as u32);
                 });
