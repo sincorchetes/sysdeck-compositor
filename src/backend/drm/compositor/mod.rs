@@ -3299,7 +3299,7 @@ where
                     .enumerate()
                     .fold(0u32, |mut acc, (index, plane)| {
                         if frame_state.is_assigned(plane.handle) {
-                            acc |= 1 << index;
+                            acc |= plane_bit(index);
                         }
                         acc
                     });
@@ -3310,7 +3310,7 @@ where
                     .enumerate()
                     .fold(0u32, |mut acc, (index, plane)| {
                         if frame_state.is_assigned(plane.handle) {
-                            acc |= 1 << index;
+                            acc |= plane_bit(index);
                         }
                         acc
                     });
@@ -3358,7 +3358,7 @@ where
                         let overlay_plane_changed =
                             self.planes.overlay.iter().enumerate().any(|(index, plane)| {
                                 // we only want to test planes that are currently in use
-                                if current_plane_snapshot.overlay_bitmask & (1 << index) == 0 {
+                                if current_plane_snapshot.overlay_bitmask & plane_bit(index) == 0 {
                                     return false;
                                 }
 
@@ -3587,7 +3587,7 @@ where
         let mut rendering_reason: Option<RenderingReason> = None;
         for (index, plane) in self.planes.overlay.iter().enumerate() {
             // if the tested element state already tells us that this failed skip the test
-            if element_config.failed_planes.overlay_bitmask & (1 << index) != 0 {
+            if element_config.failed_planes.overlay_bitmask & plane_bit(index) != 0 {
                 trace!(
                     "skipping direct scan-out on {:?} with zpos {:?}, element {:?} geometry {:?}, test already known to fail",
                     plane.handle, plane.zpos, element_id, element_config.geometry,
@@ -3601,7 +3601,7 @@ where
                 Err(err) => {
                     // if the test failed save that in the tested element state
                     if let Some(RenderingReason::ScanoutFailed) = err {
-                        element_config.failed_planes.overlay_bitmask |= 1 << index;
+                        element_config.failed_planes.overlay_bitmask |= plane_bit(index);
                     }
 
                     rendering_reason = rendering_reason.or(err)
@@ -3799,6 +3799,14 @@ where
 }
 
 #[inline]
+/// The bit of a plane in a bitmask of `u32`; a plane past the 32nd is not tracked (it has no bit)
+fn plane_bit(index: usize) -> u32 {
+    u32::try_from(index)
+        .ok()
+        .and_then(|index| 1u32.checked_shl(index))
+        .unwrap_or(0)
+}
+
 fn apply_underlying_storage_transform(
     element_transform: Transform,
     storage: &UnderlyingStorage<'_>,
@@ -4301,5 +4309,22 @@ mod cursor_copy_tests {
         assert!(!copy_cursor_rows(&src, 96, &mut dst, PLANE_STRIDE, usize::MAX, 4));
         let huge = usize::MAX;
         assert!(!copy_cursor_rows(&src, huge, &mut dst, PLANE_STRIDE, 24, huge));
+    }
+}
+
+#[cfg(test)]
+mod plane_bit_tests {
+    use super::plane_bit;
+
+    #[test]
+    fn the_first_32_planes_have_their_own_bit() {
+        assert_eq!(plane_bit(0), 1);
+        assert_eq!(plane_bit(31), 1 << 31);
+    }
+
+    #[test]
+    fn a_plane_past_the_32nd_has_no_bit_and_does_not_panic() {
+        assert_eq!(plane_bit(32), 0);
+        assert_eq!(plane_bit(usize::MAX), 0);
     }
 }
