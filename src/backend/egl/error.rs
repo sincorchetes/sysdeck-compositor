@@ -15,6 +15,9 @@ pub enum Error {
     /// Backend does not match the context type
     #[error("The expected backend '{0:?}' does not match the runtime")]
     NonMatchingBackend(&'static str),
+    /// `libEGL` could not be loaded
+    #[error("Failed to load libEGL: {0}")]
+    LibraryLoadFailed(String),
     /// Display creation failed
     #[error("Display creation failed with error: {0:}")]
     DisplayCreationError(#[source] EGLError),

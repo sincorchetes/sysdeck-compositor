@@ -61,7 +61,7 @@ sysdeck-wm avoids the trigger), or never does (**no**: code sysdeck-wm does not 
 | B-110 | S4 | `wayland/tablet_manager/tablet_tool.rs:227` | `last_proximity_in.unwrap()` when a tool is bound while in proximity with a focused surface of that client. | no | **Fixed (#40)** |
 | B-111 | S4 | `wayland/{text_input,input_method,tablet_manager}/mod.rs` | `Seat::from_resource(&seat).unwrap()` panics on a stale `wl_seat`. | latent (seats are not removed) | **Fixed (#41)** |
 | B-112 | S4 | `wayland/selection/data_device/mod.rs` | A `wl_data_offer` below version 3 is validated whatever the target did (`accepted` starts true). `set_actions` with unknown bits logs `error!` per request. | yes | Open |
-| B-113 | S4 | `backend/winit/mod.rs` | On X11 the surface creation panics instead of returning an error; the window creation loop pumps with no timeout; `pump_events_ext().unwrap()`. | yes (nested mode) | Open |
+| B-113 | S4 | `backend/winit/mod.rs` | On X11 the surface creation panics instead of returning an error; the window creation loop pumps with no timeout; `pump_events_ext().unwrap()`. | yes (nested mode) | **Fixed (#42)** |
 | B-114 | S4 | `wayland/foreign_toplevel_list/mod.rs` | `toplevels` only shrinks at a bind or `cleanup_closed_handles`; `new_toplevel_with_identifier` panics on a bad identifier. | yes | Open |
 | B-115 | S4 | `wayland/idle_inhibit/inhibitor.rs` | `uninhibit` is only called by an explicit `Destroy`; one that dies with its client is never reported (the compositor has to ignore dead surfaces, as the doc says). | yes (`screen/idle.rs` must do it) | Verify in sysdeck-wm |
 | B-116 | S4 | `input/pointer/grab.rs` `ClickGrab` | Ends with `restore_focus = false`: after a drag that left the surface, the old surface keeps the focus until the next motion. | yes | Verify |
@@ -72,10 +72,10 @@ sysdeck-wm avoids the trigger), or never does (**no**: code sysdeck-wm does not 
 
 | ID | Sev | Where | What | sysdeck | Status |
 | --- | --- | --- | --- | --- | --- |
-| B-120 | S4 | `backend/egl/surface.rs` `swap_buffers` | The new surface is created as an argument of `compare_exchange`; if the exchange fails it leaks the new surface and the `expect` panics. | yes (nested mode) | Open |
+| B-120 | S4 | `backend/egl/surface.rs` `swap_buffers` | The new surface is created as an argument of `compare_exchange`; if the exchange fails it leaks the new surface and the `expect` panics. | yes (nested mode) | **Fixed (#42)** |
 | B-121 | S4 | `backend/egl/native.rs:195` | An X11 `winit` window reaches `unreachable!("No backends for winit other then Wayland and X11")` in `supported_platforms` (part of B-113; the message says X11 is supported, it is not). | yes (nested mode) | Open |
 | B-122 | S4 | `backend/allocator/format.rs` | `Yuv420` and `Nv12` have `bpp: 12`; callers that do `bpp / 8` (`MemoryBuffer`, `udmabuf`, `multigpu` format search) get 1 byte per pixel. `FormatSet::into_iter` clones the whole set. | no | Open |
-| B-123 | S4 | `backend/egl/ffi.rs` | `LIB` is a `LazyLock` with `expect("Failed to load LibEGL")`: a missing `libEGL.so.1` panics at first use instead of returning an error. | yes | Open |
+| B-123 | S4 | `backend/egl/ffi.rs` | `LIB` is a `LazyLock` with `expect("Failed to load LibEGL")`: a missing `libEGL.so.1` panics at first use instead of returning an error. | yes | **Fixed (#42)** |
 | B-124 | S4 | `wayland/selection/{data_device,primary_selection}/device.rs` | `set_selection` checks the keyboard focus but not the serial: a focused client can replace the clipboard at any time without user input. | yes | Verify (design decision) |
 | B-125 | S4 | `wayland/xdg_system_bell.rs` | `ring` is forwarded with no rate limit; the handler of the compositor has to throttle it. | yes | Verify in sysdeck-wm |
 | B-126 | S4 | `wayland/relative_pointer.rs`, `single_pixel_buffer/handlers.rs` | `known_relative_pointers` holds strong handles (pruned on destroy); `_ => todo!()` in the single pixel buffer manager (opcodes are validated, cannot happen). | yes | Info |

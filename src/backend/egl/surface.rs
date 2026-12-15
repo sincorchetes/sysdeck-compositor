@@ -179,21 +179,24 @@ impl EGLSurface {
         );
 
         if self.native.needs_recreation() || surface.is_null() || is_bad_surface {
-            let previous = self
+            let new_surface = unsafe {
+                self.native
+                    .create(&self.display, self.config_id)
+                    .map_err(SwapBuffersError::EGLCreateSurface)? as *mut _
+            };
+            match self
                 .surface
-                .compare_exchange(
-                    surface,
-                    unsafe {
-                        self.native
-                            .create(&self.display, self.config_id)
-                            .map_err(SwapBuffersError::EGLCreateSurface)? as *mut _
-                    },
-                    Ordering::SeqCst,
-                    Ordering::SeqCst,
-                )
-                .expect("The surface pointer changed in between?");
-            if previous == surface && !surface.is_null() {
-                let _ = unsafe { ffi::egl::DestroySurface(**self.display, surface as *const _) };
+                .compare_exchange(surface, new_surface, Ordering::SeqCst, Ordering::SeqCst)
+            {
+                Ok(_) => {
+                    if !surface.is_null() {
+                        let _ = unsafe { ffi::egl::DestroySurface(**self.display, surface as *const _) };
+                    }
+                }
+                Err(_) => {
+                    // The surface was replaced in between: ours is not needed.
+                    let _ = unsafe { ffi::egl::DestroySurface(**self.display, new_surface as *const _) };
+                }
             }
 
             // if a recreation is pending anyway, ignore page-flip errors.
