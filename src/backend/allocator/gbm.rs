@@ -195,27 +195,10 @@ impl<A: AsFd + 'static> GbmAllocator<A> {
         modifiers: &[Modifier],
         flags: GbmBufferFlags,
     ) -> Result<GbmBuffer, std::io::Error> {
-        #[cfg(feature = "backend_gbm_has_create_with_modifiers2")]
         let result = self
             .device
             .create_buffer_object_with_modifiers2(width, height, fourcc, modifiers.iter().copied(), flags)
             .map(|bo| GbmBuffer::from_bo_with_node(bo, false, self.drm_node));
-
-        #[cfg(not(feature = "backend_gbm_has_create_with_modifiers2"))]
-        let result = if (flags & !(GbmBufferFlags::SCANOUT | GbmBufferFlags::RENDERING)).is_empty() {
-            self.device
-                .create_buffer_object_with_modifiers(width, height, fourcc, modifiers.iter().copied())
-                .map(|bo| GbmBuffer::from_bo_with_node(bo, false, self.drm_node))
-        } else if modifiers.contains(&Modifier::Invalid) || modifiers.contains(&Modifier::Linear) {
-            return self
-                .device
-                .create_buffer_object(width, height, fourcc, flags)
-                .map(|bo| GbmBuffer::from_bo_with_node(bo, true, self.drm_node));
-        } else {
-            return Err(std::io::Error::other(
-                "unsupported combination of flags and modifiers",
-            ));
-        };
 
         match result {
             Ok(bo) => Ok(bo),
@@ -263,9 +246,6 @@ impl Buffer for GbmBuffer {
 /// Errors during conversion to a dmabuf handle from a gbm buffer object
 #[derive(thiserror::Error, Debug)]
 pub enum GbmConvertError {
-    /// The buffer consists out of multiple file descriptions, which is currently unsupported
-    #[error("Buffer consists out of multiple file descriptors, which is currently unsupported")]
-    UnsupportedBuffer,
     /// The conversion returned an invalid file descriptor
     #[error("Buffer returned invalid file descriptor")]
     InvalidFD(#[from] gbm::InvalidFdError),
@@ -274,7 +254,6 @@ pub enum GbmConvertError {
 impl AsDmabuf for GbmBuffer {
     type Error = GbmConvertError;
 
-    #[cfg(feature = "backend_gbm_has_fd_for_plane")]
     #[profiling::function]
     fn export(&self) -> Result<Dmabuf, GbmConvertError> {
         let planes = self.plane_count() as i32;
@@ -282,42 +261,6 @@ impl AsDmabuf for GbmBuffer {
         let mut builder = Dmabuf::builder_from_buffer(self, DmabufFlags::empty());
         for idx in 0..planes {
             let fd = self.fd_for_plane(idx)?;
-
-            builder.add_plane(fd, self.offset(idx), self.stride_for_plane(idx));
-        }
-
-        if let Some(node) = self.device_node() {
-            builder.set_node(node);
-        }
-
-        Ok(builder.build().unwrap())
-    }
-
-    #[cfg(not(feature = "backend_gbm_has_fd_for_plane"))]
-    #[profiling::function]
-    fn export(&self) -> Result<Dmabuf, GbmConvertError> {
-        let planes = self.plane_count() as i32;
-
-        let mut iter = (0i32..planes).map(|i| self.handle_for_plane(i));
-        let first = iter.next().expect("Encountered a buffer with zero planes");
-        // check that all handles are the same
-        let handle = iter.try_fold(first, |first, next| {
-            if unsafe { next.u64_ == first.u64_ } {
-                return Some(first);
-            }
-            None
-        });
-        if handle.is_none() {
-            // GBM is lacking a function to get a FD for a given plane. Instead,
-            // check all planes have the same handle. We can't use
-            // drmPrimeHandleToFD because that messes up handle ref'counting in
-            // the user-space driver.
-            return Err(GbmConvertError::UnsupportedBuffer);
-        }
-
-        let mut builder = Dmabuf::builder_from_buffer(self, DmabufFlags::empty());
-        for idx in 0..planes {
-            let fd = self.fd()?;
 
             builder.add_plane(fd, self.offset(idx), self.stride_for_plane(idx));
         }

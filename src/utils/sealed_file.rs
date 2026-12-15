@@ -10,9 +10,7 @@ use std::{
 /// This mechanism is useful for giving clients access to large amounts of
 /// information such as keymaps without them being able to write to the handle.
 ///
-/// On Linux, Android, and FreeBSD, this uses a sealed memfd. On other platforms
-/// it creates a POSIX shared memory object with `shm_open`, opens a read-only
-/// copy, and unlinks it.
+/// This uses a sealed memfd (Linux only).
 #[derive(Debug)]
 pub struct SealedFile {
     file: File,
@@ -26,7 +24,6 @@ impl SealedFile {
     }
 
     /// Create a `[SealedFile]` with the given binary data.
-    #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "android"))]
     pub fn with_data(name: &CStr, data: &[u8]) -> Result<Self, std::io::Error> {
         use rustix::fs::{MemfdFlags, SealFlags};
         use std::io::Seek;
@@ -46,51 +43,6 @@ impl SealedFile {
 
         Ok(Self {
             file,
-            size: data.len(),
-        })
-    }
-
-    /// Create a `[SealedFile]` with the given binary data.
-    #[cfg(not(any(target_os = "linux", target_os = "freebsd", target_os = "android")))]
-    pub fn with_data(name: &CStr, data: &[u8]) -> Result<Self, std::io::Error> {
-        use rand::{RngExt, distr::Alphanumeric};
-        use rustix::{
-            io::Errno,
-            shm::{self, Mode},
-        };
-
-        let mut rng = rand::rng();
-
-        // `memfd_create` isn't available. Instead, try `shm_open` with a randomized name, and
-        // loop a couple times if it exists.
-        let mut n = 0;
-        let (shm_name, mut file) = loop {
-            let mut shm_name = name.to_bytes().to_owned();
-            shm_name.push(b'-');
-            shm_name.extend((0..7).map(|_| rng.sample(Alphanumeric)));
-            let fd = shm::open(
-                shm_name.as_slice(),
-                shm::OFlags::RDWR | shm::OFlags::CREATE | shm::OFlags::EXCL,
-                Mode::RWXU,
-            );
-            if !matches!(fd, Err(Errno::EXIST)) || n > 3 {
-                break (shm_name, File::from(fd?));
-            }
-            n += 1;
-        };
-
-        // Sealing isn't available, so re-open read-only.
-        let fd_rdonly = shm::open(shm_name.as_slice(), shm::OFlags::RDONLY, Mode::empty())?;
-        let file_rdonly = File::from(fd_rdonly);
-
-        // Unlink so another process can't open shm file.
-        let _ = shm::unlink(shm_name.as_slice());
-
-        file.write_all(data)?;
-        file.flush()?;
-
-        Ok(Self {
-            file: file_rdonly,
             size: data.len(),
         })
     }

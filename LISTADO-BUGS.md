@@ -295,7 +295,9 @@ Method: section 6 of `AUDITORIA.md` (symbols in the rlib missing from the linked
 that list before the pull request that removes it. "Touches" is what else the removal changes.
 
 **Removal series (done in order, each checked with the tests of the fork and the 310 tests of sysdeck-wm built against it):**
-step 1 removed R-015, R-016, R-019, R-020, R-023 and R-024. Later steps mark their items here too.
+step 1 removed R-015, R-016, R-019, R-020, R-023 and R-024; step 2 removed R-006, R-007 and R-021 (the GBM probes of `build.rs`
+failed in the dev shell, so the fork's tests ran the old GBM branch while production ran the new one; now there is one).
+Later steps mark their items here too.
 
 | ID | What | Size | Touches |
 | --- | --- | --- | --- |

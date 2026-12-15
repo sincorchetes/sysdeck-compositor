@@ -17,7 +17,6 @@ pub mod dmabuf;
 pub mod format;
 #[cfg(feature = "backend_gbm")]
 pub mod gbm;
-pub mod udmabuf;
 
 mod swapchain;
 use std::{
