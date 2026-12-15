@@ -583,7 +583,10 @@ impl PositionerState {
     /// A positioner is complete once the client set a size and an anchor rectangle; both have to
     /// be non-zero, which the setters already enforce, so what is left to catch is a missing one.
     pub(crate) fn is_complete(&self) -> bool {
-        self.rect_size.w > 0 && self.rect_size.h > 0 && self.anchor_rect.size.w > 0 && self.anchor_rect.size.h > 0
+        self.rect_size.w > 0
+            && self.rect_size.h > 0
+            && self.anchor_rect.size.w > 0
+            && self.anchor_rect.size.h > 0
     }
 
     pub(crate) fn anchor_has_edge(&self, edge: xdg_positioner::Anchor) -> bool {
@@ -1724,7 +1727,10 @@ impl ToplevelSurface {
                 .filter(|toplevel| toplevel.alive())
                 .cloned()
                 .collect();
-            let surfaces: Vec<_> = toplevels.iter().map(|toplevel| toplevel.wl_surface().clone()).collect();
+            let surfaces: Vec<_> = toplevels
+                .iter()
+                .map(|toplevel| toplevel.wl_surface().clone())
+                .collect();
             let changed = reparent::reparent_children(&surfaces, surface, new_parent.as_ref());
             for toplevel in toplevels
                 .into_iter()
@@ -2325,8 +2331,20 @@ mod positioner_complete_tests {
     #[test]
     fn a_positioner_lacking_either_is_not_complete() {
         assert!(!PositionerState::default().is_complete());
-        assert!(!PositionerState { rect_size: Default::default(), ..complete() }.is_complete());
-        assert!(!PositionerState { anchor_rect: Default::default(), ..complete() }.is_complete());
+        assert!(
+            !PositionerState {
+                rect_size: Default::default(),
+                ..complete()
+            }
+            .is_complete()
+        );
+        assert!(
+            !PositionerState {
+                anchor_rect: Default::default(),
+                ..complete()
+            }
+            .is_complete()
+        );
     }
 }
 
@@ -2356,7 +2374,12 @@ mod popup_unmap_tests {
             reposition_token: None,
         };
         compositor::with_states(&popup, |states| {
-            let mut role = states.data_map.get::<XdgPopupSurfaceData>().unwrap().lock().unwrap();
+            let mut role = states
+                .data_map
+                .get::<XdgPopupSurfaceData>()
+                .unwrap()
+                .lock()
+                .unwrap();
             role.last_acked = Some(configure);
             states.cached_state.get::<PopupCachedState>().pending().last_acked = Some(configure);
             states.cached_state.get::<SurfaceAttributes>().pending().buffer = Some(BufferAssignment::Removed);
@@ -2374,9 +2397,16 @@ mod popup_unmap_tests {
         PopupSurface::pre_commit_hook(&mut server.state, &dh, &popup);
 
         compositor::with_states(&popup, |states| {
-            let role = states.data_map.get::<XdgPopupSurfaceData>().unwrap().lock().unwrap();
+            let role = states
+                .data_map
+                .get::<XdgPopupSurfaceData>()
+                .unwrap()
+                .lock()
+                .unwrap();
             assert_eq!(role.parent.as_ref(), Some(&parent));
-            let state = role.server_pending.expect("the next initial configure has a state");
+            let state = role
+                .server_pending
+                .expect("the next initial configure has a state");
             assert_eq!(state.positioner, positioner());
             assert_eq!(state.geometry, positioner().get_geometry());
             assert!(role.last_acked.is_none());

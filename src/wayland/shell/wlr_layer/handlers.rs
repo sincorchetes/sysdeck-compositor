@@ -299,7 +299,12 @@ where
                     .unwrap();
 
                 let adopted = compositor::with_states(&data.wl_surface, move |states| {
-                    let mut popup_data = states.data_map.get::<XdgPopupSurfaceData>().unwrap().lock().unwrap();
+                    let mut popup_data = states
+                        .data_map
+                        .get::<XdgPopupSurfaceData>()
+                        .unwrap()
+                        .lock()
+                        .unwrap();
                     if popup_data.parent.is_some() {
                         return false;
                     }

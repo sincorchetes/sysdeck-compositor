@@ -343,7 +343,10 @@ fn gpus_for_seat<S: AsRef<str>>(seat: S) -> io::Result<Vec<Device>> {
 
 /// Whether a device with this `ID_SEAT` property is on `seat`; a device with none is on `seat0`
 fn is_on_seat(id_seat: Option<&std::ffi::OsStr>, seat: &str) -> bool {
-    id_seat.map(|x| x.to_os_string()).unwrap_or_else(|| OsString::from("seat0")) == *seat
+    id_seat
+        .map(|x| x.to_os_string())
+        .unwrap_or_else(|| OsString::from("seat0"))
+        == *seat
 }
 
 /// Whether a device name is that of a card (`card0`), as `card[0-9]*` says: not a render node

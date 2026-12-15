@@ -430,47 +430,45 @@ fn plane_size_hints(
             })
         })?;
         if info.name().to_str().map(|x| x == "SIZE_HINTS").unwrap_or(false) {
-            let size_hints = if let drm::control::property::Value::Blob(blob_id) =
-                info.value_type().convert_value(val)
-            {
-                // Note that property value 0 (ie. no blob) is reserved for potential
-                // future use. Current userspace is expected to ignore the property
-                // if the value is 0
-                if blob_id == 0 {
-                    return Ok(None);
-                }
+            let size_hints =
+                if let drm::control::property::Value::Blob(blob_id) = info.value_type().convert_value(val) {
+                    // Note that property value 0 (ie. no blob) is reserved for potential
+                    // future use. Current userspace is expected to ignore the property
+                    // if the value is 0
+                    if blob_id == 0 {
+                        return Ok(None);
+                    }
 
-                let blob_info = drm_ffi::mode::get_property_blob(dev.as_fd(), blob_id as u32, None).map_err(
-                    |source| {
-                        DrmError::Access(AccessError {
-                            errmsg: "Failed to get SIZE_HINTS blob info",
-                            dev: dev.dev_path(),
-                            source,
-                        })
-                    },
-                )?;
+                    let blob_info = drm_ffi::mode::get_property_blob(dev.as_fd(), blob_id as u32, None)
+                        .map_err(|source| {
+                            DrmError::Access(AccessError {
+                                errmsg: "Failed to get SIZE_HINTS blob info",
+                                dev: dev.dev_path(),
+                                source,
+                            })
+                        })?;
 
-                let mut data = Vec::with_capacity(blob_info.length as usize);
-                drm_ffi::mode::get_property_blob(dev.as_fd(), blob_id as u32, Some(&mut data)).map_err(
-                    |source| {
-                        DrmError::Access(AccessError {
-                            errmsg: "Failed to get SIZE_HINTS blob data",
-                            dev: dev.dev_path(),
-                            source,
-                        })
-                    },
-                )?;
+                    let mut data = Vec::with_capacity(blob_info.length as usize);
+                    drm_ffi::mode::get_property_blob(dev.as_fd(), blob_id as u32, Some(&mut data)).map_err(
+                        |source| {
+                            DrmError::Access(AccessError {
+                                errmsg: "Failed to get SIZE_HINTS blob data",
+                                dev: dev.dev_path(),
+                                source,
+                            })
+                        },
+                    )?;
 
-                Some(
-                    blobs::size_hints(&data)
-                        .into_iter()
-                        .map(|(width, height)| Size::from((width, height)))
-                        .collect(),
-                )
-            } else {
-                tracing::debug!(?plane, "SIZE_HINTS property has wrong value type");
-                None
-            };
+                    Some(
+                        blobs::size_hints(&data)
+                            .into_iter()
+                            .map(|(width, height)| Size::from((width, height)))
+                            .collect(),
+                    )
+                } else {
+                    tracing::debug!(?plane, "SIZE_HINTS property has wrong value type");
+                    None
+                };
             return Ok(size_hints);
         }
     }

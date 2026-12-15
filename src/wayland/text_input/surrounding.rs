@@ -9,7 +9,11 @@
 /// The numbers come from the client and are forwarded to the input method, so they must be
 /// inside the text they point at.
 pub(super) fn checked_surrounding_text(text: String, cursor: i32, anchor: i32) -> Option<(String, u32, u32)> {
-    let inside = |offset: i32| usize::try_from(offset).ok().filter(|offset| *offset <= text.len());
+    let inside = |offset: i32| {
+        usize::try_from(offset)
+            .ok()
+            .filter(|offset| *offset <= text.len())
+    };
     let (cursor, anchor) = (inside(cursor)?, inside(anchor)?);
     // `text.len()` fits in a `u32` wherever an offset of an `i32` does.
     let (cursor, anchor) = (u32::try_from(cursor).ok()?, u32::try_from(anchor).ok()?);
@@ -26,7 +30,10 @@ mod tests {
             checked_surrounding_text("hello".into(), 2, 5),
             Some(("hello".into(), 2, 5))
         );
-        assert_eq!(checked_surrounding_text(String::new(), 0, 0), Some((String::new(), 0, 0)));
+        assert_eq!(
+            checked_surrounding_text(String::new(), 0, 0),
+            Some((String::new(), 0, 0))
+        );
     }
 
     #[test]

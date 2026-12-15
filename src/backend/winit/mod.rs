@@ -144,13 +144,16 @@ where
         if Instant::now() >= deadline {
             return Err(Error::WindowCreationTimeout);
         }
-        event_loop.pump_events_ext().ok_or(Error::NotSupported)?.pump_app_events(
-            Some(Duration::from_millis(10)),
-            &mut WinitEventLoopApp {
-                inner: &mut window_event_loop_inner,
-                callback: |evt| initial_events.push(evt),
-            },
-        );
+        event_loop
+            .pump_events_ext()
+            .ok_or(Error::NotSupported)?
+            .pump_app_events(
+                Some(Duration::from_millis(10)),
+                &mut WinitEventLoopApp {
+                    inner: &mut window_event_loop_inner,
+                    callback: |evt| initial_events.push(evt),
+                },
+            );
         if let Some(err) = window_event_loop_inner.window_create_error.take() {
             return Err(err);
         }

@@ -604,7 +604,9 @@ pub trait RenderElement<R: Renderer>: Element {
         cache: &UserDataMap,
     ) -> Result<(), R::Error> {
         let _ = (frame, src, dst, cache);
-        tracing::error!("is_framebuffer_effect without a capture_framebuffer implementation: nothing is captured");
+        tracing::error!(
+            "is_framebuffer_effect without a capture_framebuffer implementation: nothing is captured"
+        );
         Ok(())
     }
 }

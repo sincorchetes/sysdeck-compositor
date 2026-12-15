@@ -1097,8 +1097,14 @@ mod blob_tests {
 
     #[test]
     fn blobs_are_told_apart_by_their_kernel_id() {
-        assert_eq!(blob_id(property::Value::Blob(7)), blob_id(property::Value::Blob(7)));
-        assert_ne!(blob_id(property::Value::Blob(7)), blob_id(property::Value::Blob(8)));
+        assert_eq!(
+            blob_id(property::Value::Blob(7)),
+            blob_id(property::Value::Blob(7))
+        );
+        assert_ne!(
+            blob_id(property::Value::Blob(7)),
+            blob_id(property::Value::Blob(8))
+        );
     }
 }
 

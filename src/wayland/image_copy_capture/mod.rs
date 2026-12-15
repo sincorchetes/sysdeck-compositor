@@ -262,7 +262,11 @@ impl SessionRef {
             return;
         }
 
-        fail_active_frame_on_resize(inner.active_frame.as_ref(), inner.constraints.as_ref(), &constraints);
+        fail_active_frame_on_resize(
+            inner.active_frame.as_ref(),
+            inner.constraints.as_ref(),
+            &constraints,
+        );
 
         self.obj
             .buffer_size(constraints.size.w as u32, constraints.size.h as u32);
@@ -453,7 +457,11 @@ impl CursorSessionRef {
             return;
         }
 
-        fail_active_frame_on_resize(inner.active_frame.as_ref(), inner.constraints.as_ref(), &constraints);
+        fail_active_frame_on_resize(
+            inner.active_frame.as_ref(),
+            inner.constraints.as_ref(),
+            &constraints,
+        );
 
         if let Some(session_obj) = inner.session_obj.as_ref() {
             session_obj.buffer_size(constraints.size.w as u32, constraints.size.h as u32);

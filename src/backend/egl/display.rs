@@ -683,8 +683,8 @@ impl EGLDisplay {
         if !(1..=4).contains(&num_planes) {
             return Err(Error::DmabufExportFailed(EGLError::BadParameter));
         }
-        let fourcc = Fourcc::try_from(format as u32)
-            .map_err(|_| Error::DmabufExportFailed(EGLError::BadParameter))?;
+        let fourcc =
+            Fourcc::try_from(format as u32).map_err(|_| Error::DmabufExportFailed(EGLError::BadParameter))?;
 
         let mut fds: Vec<c_int> = Vec::with_capacity(num_planes as usize);
         let mut strides: Vec<ffi::egl::types::EGLint> = Vec::with_capacity(num_planes as usize);

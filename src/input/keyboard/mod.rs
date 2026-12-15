@@ -27,8 +27,8 @@ mod keymap_file;
 pub use keymap_file::{KeymapFile, KeymapFileId};
 
 mod modifiers_state;
-use modifiers_state::{carry_over_locks, layout_groups};
 pub use modifiers_state::{ModifiersState, SerializedMods};
+use modifiers_state::{carry_over_locks, layout_groups};
 
 mod xkb_config;
 pub use xkb_config::XkbConfig;
