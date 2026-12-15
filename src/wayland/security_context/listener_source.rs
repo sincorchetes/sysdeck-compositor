@@ -93,3 +93,79 @@ impl EventSource for SecurityContextListenerSource {
         self.listen_fd.unregister(poll)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::SecurityContextListenerSource;
+    use calloop::EventLoop;
+    use std::{
+        os::unix::net::{UnixListener, UnixStream},
+        path::PathBuf,
+        time::Duration,
+    };
+
+    /// A listening socket in a path of its own, which is removed with the guard
+    struct Listening(PathBuf);
+
+    impl Listening {
+        fn new(name: &str) -> (Self, UnixListener) {
+            let path = std::env::temp_dir().join(format!("sysdeck-listener-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_file(&path);
+            let listener = UnixListener::bind(&path).unwrap();
+            (Self(path), listener)
+        }
+    }
+
+    impl Drop for Listening {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    fn dispatch(event_loop: &mut EventLoop<'_, Vec<UnixStream>>, accepted: &mut Vec<UnixStream>) {
+        event_loop
+            .dispatch(Some(Duration::from_millis(50)), accepted)
+            .unwrap();
+    }
+
+    #[test]
+    fn a_connection_is_accepted_and_the_source_stays() {
+        let (path, listener) = Listening::new("accept");
+        let (close_fd, _keeps_open) = UnixStream::pair().unwrap();
+        let mut event_loop = EventLoop::<Vec<UnixStream>>::try_new().unwrap();
+        let source = SecurityContextListenerSource::new(listener, close_fd.into()).unwrap();
+        event_loop
+            .handle()
+            .insert_source(source, |stream, _, accepted| accepted.push(stream))
+            .unwrap();
+
+        let mut accepted = Vec::new();
+        let _first = UnixStream::connect(&path.0).unwrap();
+        dispatch(&mut event_loop, &mut accepted);
+        let _second = UnixStream::connect(&path.0).unwrap();
+        dispatch(&mut event_loop, &mut accepted);
+
+        assert_eq!(accepted.len(), 2);
+    }
+
+    #[test]
+    fn when_the_other_end_of_close_fd_goes_the_listener_is_closed() {
+        let (path, listener) = Listening::new("hangup");
+        let (close_fd, other_end) = UnixStream::pair().unwrap();
+        let mut event_loop = EventLoop::<Vec<UnixStream>>::try_new().unwrap();
+        let source = SecurityContextListenerSource::new(listener, close_fd.into()).unwrap();
+        event_loop
+            .handle()
+            .insert_source(source, |stream, _, accepted| accepted.push(stream))
+            .unwrap();
+        assert!(UnixStream::connect(&path.0).is_ok());
+
+        drop(other_end);
+        let mut accepted = Vec::new();
+        dispatch(&mut event_loop, &mut accepted);
+        dispatch(&mut event_loop, &mut accepted);
+
+        // The source was removed, so the listening socket was closed with it.
+        assert!(UnixStream::connect(&path.0).is_err());
+    }
+}

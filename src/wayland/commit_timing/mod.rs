@@ -284,12 +284,13 @@ where
                     return;
                 };
 
-                let tv_sec = ((tv_sec_hi as u64) << 32) | tv_sec_lo as u64;
-
-                let timestamp = Timestamp(Timespec {
-                    tv_sec: tv_sec as rustix::time::Secs,
-                    tv_nsec: tv_nsec as rustix::time::Nsecs,
-                });
+                let Some(timestamp) = timestamp_from_wire(tv_sec_hi, tv_sec_lo, tv_nsec) else {
+                    resource.post_error(
+                        wp_commit_timer_v1::Error::InvalidTimestamp,
+                        "the timestamp is out of range or its tv_nsec is not below one second",
+                    );
+                    return;
+                };
 
                 let already_has_timestamp = with_states(&surface, move |states| {
                     let mut commit_timer_state = states
@@ -326,6 +327,46 @@ where
             }
             _ => unreachable!(),
         }
+    }
+}
+
+/// The timestamp a client asked for, or `None` when the seconds do not fit in a signed 64-bit
+/// number (they would turn negative, and the commit would be applied at once) or `tv_nsec` is not
+/// below one second.
+fn timestamp_from_wire(tv_sec_hi: u32, tv_sec_lo: u32, tv_nsec: u32) -> Option<Timestamp> {
+    let tv_sec = (u64::from(tv_sec_hi) << 32) | u64::from(tv_sec_lo);
+    let tv_sec = rustix::time::Secs::try_from(tv_sec).ok()?;
+    if tv_nsec >= 1_000_000_000 {
+        return None;
+    }
+    Some(Timestamp(Timespec {
+        tv_sec,
+        tv_nsec: rustix::time::Nsecs::from(tv_nsec),
+    }))
+}
+
+#[cfg(test)]
+mod wire_tests {
+    use super::timestamp_from_wire;
+
+    #[test]
+    fn a_timestamp_inside_the_range_is_kept() {
+        let timestamp = timestamp_from_wire(0, 5, 999_999_999).unwrap();
+        assert_eq!(timestamp.0.tv_sec, 5);
+        assert_eq!(timestamp.0.tv_nsec, 999_999_999);
+    }
+
+    #[test]
+    fn seconds_above_i64_max_are_refused() {
+        assert!(timestamp_from_wire(0x8000_0000, 0, 0).is_none());
+        assert!(timestamp_from_wire(u32::MAX, u32::MAX, 0).is_none());
+        assert!(timestamp_from_wire(0x7FFF_FFFF, u32::MAX, 0).is_some());
+    }
+
+    #[test]
+    fn a_nanosecond_count_of_one_second_or_more_is_refused() {
+        assert!(timestamp_from_wire(0, 0, 1_000_000_000).is_none());
+        assert!(timestamp_from_wire(0, 0, u32::MAX).is_none());
     }
 }
 
