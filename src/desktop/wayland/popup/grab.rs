@@ -472,18 +472,6 @@ where
         handle.input(data, keycode, state, modifiers, serial, time)
     }
 
-    fn input_repeat(
-        &mut self,
-        data: &mut D,
-        handle: &mut KeyboardInnerHandle<'_, D>,
-        keycode: Keycode,
-        serial: Serial,
-        time: InputTime,
-    ) {
-        self.update_grab(data, handle, serial);
-        handle.input_repeat(data, keycode, serial, time)
-    }
-
     fn set_focus(
         &mut self,
         data: &mut D,

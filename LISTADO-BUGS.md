@@ -301,7 +301,10 @@ Step 3 removed R-002 (Tracy), R-005 (`use_system_lib`, with B-049 and B-053), R-
 eight constructors of R-009 (`new_shared*` and `new_with_config_and_priority`; `new`, `new_with_priority` and `new_with_config`
 stay because winit, gles and multigpu call them); it also fixes B-121 (a winit window that is not Wayland now gives an EGL
 error instead of `unreachable!`). **R-004 is deferred**: the dead branch is tied to the fields of `GpuSingleTexture::Mem` and the
-multi-GPU path is not tested here. Later steps mark their items here too.
+multi-GPU path is not tested here. Step 4 removed R-022 (`KeyRepeat` and the compositor-side key repeat: `KeyboardTarget::key_repeat`,
+`KeyboardGrab::input_repeat`, `set_compositor_side_repeat` and friends). **R-013 is kept**: the nested mode (`winit`) is a
+way to try sysdeck-wm in a window, and its touch and gesture events cost about 300 lines but break nothing.
+Later steps mark their items here too.
 
 | ID | What | Size | Touches |
 | --- | --- | --- | --- |

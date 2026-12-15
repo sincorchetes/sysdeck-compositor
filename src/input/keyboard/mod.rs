@@ -32,8 +32,6 @@ pub use modifiers_state::{ModifiersState, SerializedMods};
 mod xkb_config;
 pub use xkb_config::XkbConfig;
 
-pub mod repeat;
-
 /// Trait representing object that can receive keyboard interactions
 pub trait KeyboardTarget<D>: IsAlive + fmt::Debug + Send
 where
@@ -50,15 +48,6 @@ where
         data: &mut D,
         key: KeysymHandle<'_>,
         state: KeyState,
-        serial: Serial,
-        time: InputTime,
-    );
-    /// A key held on a keyboard from a given seat is being repeated by the compositor
-    fn key_repeat(
-        &self,
-        seat: &Seat<D>,
-        data: &mut D,
-        key: KeysymHandle<'_>,
         serial: Serial,
         time: InputTime,
     );
@@ -258,7 +247,6 @@ pub(crate) struct KbdInternal<D: SeatHandler> {
     xkb: Arc<Mutex<Xkb>>,
     pub(crate) repeat_rate: i32,
     pub(crate) repeat_delay: i32,
-    compositor_side_repeat: bool,
     led_mapping: LedMapping,
     pub(crate) led_state: LedState,
 }
@@ -276,7 +264,6 @@ impl<D: SeatHandler> fmt::Debug for KbdInternal<D> {
             .field("xkb", &self.xkb)
             .field("repeat_rate", &self.repeat_rate)
             .field("repeat_delay", &self.repeat_delay)
-            .field("compositor_side_repeat", &self.compositor_side_repeat)
             .finish()
     }
 }
@@ -314,22 +301,9 @@ impl<D: SeatHandler + 'static> KbdInternal<D> {
             })),
             repeat_rate,
             repeat_delay,
-            compositor_side_repeat: false,
             led_mapping,
             led_state,
         })
-    }
-
-    /// The repeat rate to advertise to a `wl_keyboard` of the given version
-    ///
-    /// Rate 0 tells `wl_keyboard` v10+ clients that the compositor repeats keys.
-    #[cfg(feature = "wayland_frontend")]
-    pub(crate) fn advertised_repeat_rate(&self, version: u32) -> i32 {
-        if self.compositor_side_repeat && version >= 10 {
-            0
-        } else {
-            self.repeat_rate
-        }
     }
 
     // Feed a key event from `source` into the shared seat state. Returns
@@ -724,20 +698,6 @@ pub trait KeyboardGrab<D: SeatHandler>: Send + Downcast {
         keycode: Keycode,
         state: KeyState,
         modifiers: Option<ModifiersState>,
-        serial: Serial,
-        time: InputTime,
-    );
-
-    /// A compositor-side key repeat was reported.
-    ///
-    /// Call [`KeyboardInnerHandle::input_repeat`] to forward it to the focused client.
-    /// A grab that swallows key presses in [`KeyboardGrab::input`] should likely swallow
-    /// their repeats too.
-    fn input_repeat(
-        &mut self,
-        data: &mut D,
-        handle: &mut KeyboardInnerHandle<'_, D>,
-        keycode: Keycode,
         serial: Serial,
         time: InputTime,
     );
@@ -1353,53 +1313,6 @@ impl<D: SeatHandler + 'static> KeyboardHandle<D> {
         });
     }
 
-    /// Handle a compositor-side key repeat
-    ///
-    /// Works like [`KeyboardHandle::input`], but does not change the keyboard state.
-    /// Does nothing unless [`KeyboardHandle::set_compositor_side_repeat`] is enabled.
-    /// The repeat is forwarded to the focused client via [`KeyboardTarget::key_repeat`].
-    ///
-    /// Usually called from the callback passed to [`repeat::KeyRepeat::key_event`].
-    #[instrument(level = "trace", parent = &self.arc.span, skip(self, data, filter))]
-    pub fn input_repeat<T, F>(
-        &self,
-        data: &mut D,
-        keycode: Keycode,
-        serial: Serial,
-        time: InputTime,
-        filter: F,
-    ) -> Option<T>
-    where
-        F: FnOnce(&mut D, &ModifiersState, KeysymHandle<'_>) -> FilterResult<T>,
-    {
-        trace!("Handling key repeat");
-
-        let guard = self.arc.internal.lock().unwrap();
-        if !guard.compositor_side_repeat {
-            tracing::warn!("Key repeat ignored, compositor-side repeat is not enabled on this keyboard");
-            return None;
-        }
-
-        if !guard.pressed_keys.contains(&keycode) {
-            debug!(?keycode, "Key repeat ignored, the key is not pressed");
-            return None;
-        }
-        let mods_state = guard.mods_state;
-        let xkb = guard.xkb.clone();
-        std::mem::drop(guard);
-
-        let key_handle = KeysymHandle { xkb: &xkb, keycode };
-        if let FilterResult::Intercept(val) = filter(data, &mods_state, key_handle) {
-            trace!("Key repeat was intercepted by filter");
-            return Some(val);
-        }
-
-        self.run_grab_with_inner_handle(data, |data, handle, grab| {
-            grab.input_repeat(data, handle, keycode, serial, time);
-        });
-        None
-    }
-
     /// Set the current focus of this keyboard
     ///
     /// If the new focus is different from the previous one, any previous focus
@@ -1539,12 +1452,6 @@ impl<D: SeatHandler + 'static> KeyboardHandle<D> {
         (guard.repeat_rate, guard.repeat_delay)
     }
 
-    /// Whether the given key should repeat when held, according to the current keymap
-    pub fn key_repeats(&self, keycode: Keycode) -> bool {
-        let guard = self.arc.internal.lock().unwrap();
-        guard.xkb.lock().unwrap().keymap.key_repeats(keycode)
-    }
-
     /// Change the repeat info configured for this keyboard
     #[instrument(parent = &self.arc.span, skip(self))]
     pub fn change_repeat_info(&self, rate: i32, delay: i32) {
@@ -1552,27 +1459,6 @@ impl<D: SeatHandler + 'static> KeyboardHandle<D> {
         guard.repeat_delay = delay;
         guard.repeat_rate = rate;
         self.send_repeat_info(&guard);
-    }
-
-    /// Enable or disable compositor-side key repeat
-    ///
-    /// Disabled by default
-    ///
-    /// When enabled the compositor has to drive repeats by calling [`KeyboardHandle::input_repeat`],
-    /// for example with [`repeat::KeyRepeat`] helper.
-    #[instrument(parent = &self.arc.span, skip(self))]
-    pub fn set_compositor_side_repeat(&self, enabled: bool) {
-        let mut guard = self.arc.internal.lock().unwrap();
-        if guard.compositor_side_repeat == enabled {
-            return;
-        }
-        guard.compositor_side_repeat = enabled;
-        self.send_repeat_info(&guard);
-    }
-
-    /// Whether compositor-side key repeat is enabled
-    pub fn is_compositor_side_repeat_on(&self) -> bool {
-        self.arc.internal.lock().unwrap().compositor_side_repeat
     }
 
     /// Send the current repeat info to all bound `wl_keyboard`s
@@ -1583,10 +1469,7 @@ impl<D: SeatHandler + 'static> KeyboardHandle<D> {
                 continue;
             };
             if kbd.version() >= 4 {
-                kbd.repeat_info(
-                    internal.advertised_repeat_rate(kbd.version()),
-                    internal.repeat_delay,
-                );
+                kbd.repeat_info(internal.repeat_rate, internal.repeat_delay);
             }
         }
         #[cfg(not(feature = "wayland_frontend"))]
@@ -1923,29 +1806,6 @@ impl<D: SeatHandler + 'static> KeyboardInnerHandle<'_, D> {
     }
 }
 
-impl<D: SeatHandler> KeyboardInnerHandle<'_, D> {
-    /// Send a compositor-side key repeat to the focused keyboards
-    pub fn input_repeat(&mut self, data: &mut D, keycode: Keycode, serial: Serial, time: InputTime) {
-        let inner = self.inner.lock().unwrap();
-        let Some((focus, _)) = inner.focus.as_ref() else {
-            return;
-        };
-
-        // The spec says:
-        // The key may only enter the repeated state after entering the pressed state and before entering the released state
-        if !inner.delivered_pressed_keys.contains(&keycode) {
-            debug!(?keycode, "Key repeat ignored, the key press was not delivered");
-            return;
-        }
-
-        let key = KeysymHandle {
-            xkb: &inner.xkb,
-            keycode,
-        };
-        focus.key_repeat(self.seat, data, key, serial, time);
-    }
-}
-
 // The default grab, the behavior when no particular grab is in progress
 struct DefaultGrab;
 
@@ -1961,17 +1821,6 @@ impl<D: SeatHandler + 'static> KeyboardGrab<D> for DefaultGrab {
         time: InputTime,
     ) {
         handle.input(data, keycode, state, modifiers, serial, time)
-    }
-
-    fn input_repeat(
-        &mut self,
-        data: &mut D,
-        handle: &mut KeyboardInnerHandle<'_, D>,
-        keycode: Keycode,
-        serial: Serial,
-        time: InputTime,
-    ) {
-        handle.input_repeat(data, keycode, serial, time)
     }
 
     fn set_focus(
