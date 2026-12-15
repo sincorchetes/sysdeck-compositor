@@ -44,6 +44,30 @@ sysdeck-wm avoids the trigger), or never does (**no**: code sysdeck-wm does not 
 | B-012 | S4 | `wayland/viewporter/mod.rs` `ensure_viewport_valid` | Its result is ignored by `SurfaceView::from_states`; the view of that frame uses the invalid source. | yes | Open |
 | B-013 | S2 | `renderer/gles/mod.rs` `import_shm_buffer` | The cached texture was reused when the size matched, whatever the format: a format change with the same size uploaded with the wrong format and kept a stale `has_alpha`. | yes | **Fixed (#17)** (no test: needs a client buffer) |
 
+### 1.1 Found in the last reading pass (`AUDITORIA.md` section 15)
+
+| ID | Sev | Where | What | sysdeck | Status |
+| --- | --- | --- | --- | --- | --- |
+| B-100 | S1 | `wayland/idle_notify/mod.rs:216-218` | The timer of an idle notification is not removed when the notification is destroyed; when it fires, `idle_notification.data::<..>().unwrap()` runs on a dead resource and panics. Trigger: `get_idle_notification(timeout)` then destroy or disconnect before the timeout. | latent (sysdeck-wm has its own `idle.rs`; it matters if the global is ever exposed) | Verify (test with a client) |
+| B-101 | S2 | `wayland/output/handlers.rs` `get_xdg_output` | `Output::from_resource(&wl_output).unwrap()`: panics when the `Output` behind a wl_output the client still holds was dropped, which a request already on the wire at an unplug does. | yes (monitor hotplug, any client with xdg-output) | Open |
+| B-102 | S3 | `selection/{data_device,primary_selection,wlr_data_control,ext_data_control}/source.rs` | Mime types of a source are pushed with no cap and no dedupe; each selection change sends all of them to the focused client, and `receive` scans them linearly. Memory and CPU amplification by one client. | yes | Open (cap 1,024, dedupe) |
+| B-103 | S3 | `wayland/image_copy_capture/mod.rs` | `update_constraints` does not fail the active frame: a buffer sized for the old mode is accepted after a mode change. | yes (capture) | Open |
+| B-104 | S3 | `wayland/xdg_foreign/handlers.rs` `ExportToplevel` | No destruction hook on the exported surface (the compositor-side export has one): a stale entry with a dead surface can still be imported as a parent. | latent (portals) | Open |
+| B-105 | S3 | `wayland/input_method/*` | Two keyboard grabs of one input method (or one from an inert instance) share state; destroying either clears `grab` and unsets the seat grab while the other lives. | no | Open |
+| B-106 | S3 | `desktop/space/mod.rs` `map_element_above` | For an element that is already mapped the `location` argument is ignored. | yes (if used) | Open |
+| B-107 | S3 | `desktop/space/mod.rs` `space_render_elements` | Layer surfaces are split into upper and lower in mapping order, not by layer: an Overlay mapped before a Top surface is drawn below it. | latent (sysdeck-wm builds its own list) | Open |
+| B-108 | S4 | `desktop/space/mod.rs`, `desktop/wayland/layer.rs`, `output/xdg.rs` | The logical size of an output is rounded up in `Space::output_geometry`, to nearest in `LayerMap::arrange` and in xdg_output: one pixel apart at some fractional scales. | yes | Verify |
+| B-109 | S4 | `desktop/wayland/popup/grab.rs` | The first grab of a popup whose parent is a popup without a grab is accepted; `cleanup` drops dead popups before `is_dismissed` can see them. | yes | Open |
+| B-110 | S4 | `wayland/tablet_manager/tablet_tool.rs:227` | `last_proximity_in.unwrap()` when a tool is bound while in proximity with a focused surface of that client. | no | Open |
+| B-111 | S4 | `wayland/{text_input,input_method,tablet_manager}/mod.rs` | `Seat::from_resource(&seat).unwrap()` panics on a stale `wl_seat`. | no | Open |
+| B-112 | S4 | `wayland/selection/data_device/mod.rs` | A `wl_data_offer` below version 3 is validated whatever the target did (`accepted` starts true). `set_actions` with unknown bits logs `error!` per request. | yes | Open |
+| B-113 | S4 | `backend/winit/mod.rs` | On X11 the surface creation panics instead of returning an error; the window creation loop pumps with no timeout; `pump_events_ext().unwrap()`. | yes (nested mode) | Open |
+| B-114 | S4 | `wayland/foreign_toplevel_list/mod.rs` | `toplevels` only shrinks at a bind or `cleanup_closed_handles`; `new_toplevel_with_identifier` panics on a bad identifier. | yes | Open |
+| B-115 | S4 | `wayland/idle_inhibit/inhibitor.rs` | `uninhibit` is only called by an explicit `Destroy`; one that dies with its client is never reported (the compositor has to ignore dead surfaces, as the doc says). | yes (`screen/idle.rs` must do it) | Verify in sysdeck-wm |
+| B-116 | S4 | `input/pointer/grab.rs` `ClickGrab` | Ends with `restore_focus = false`: after a drag that left the surface, the old surface keeps the focus until the next motion. | yes | Verify |
+| B-117 | S4 | `input/mod.rs` `add_keyboard` over an existing keyboard | `wl_keyboard`s of existing clients stay bound to the old handle until they recreate it. | latent | Open |
+| B-118 | S4 | `wayland/session_lock/lock.rs` | A lock whose client disconnects becomes `Defunct`; nobody can unlock until the compositor decides. | yes (lock screen) | Verify in sysdeck-wm |
+
 ## 2. Hardware, session and rendering defects
 
 | ID | Sev | Where | What | sysdeck | Status |
@@ -174,6 +198,8 @@ that list before the pull request that removes it. "Touches" is what else the re
 | R-013 | `winit::input` unused events (touch, tablet, gestures) | 38 functions | `backend/winit/input.rs`; check sysdeck's plans first. |
 | R-014 | Tablet protocol (`backend::input::tablet`, `wayland::tablet_manager`) | about 4,000 lines | **Keep**: planned in `docs/design/compositor-protocols.md` of sysdeck. |
 | R-015 | `#[deprecated] Window::new` | small | `desktop/wayland/window.rs`. |
+| R-016 | `wayland/idle_notify` (`ext-idle-notify`) | 366 lines | sysdeck-wm has its own `screen/idle.rs` and never names `IdleNotifierState`. Removes B-100. **Check `docs/design/compositor-protocols.md` first**: keep it if the protocol is planned. |
+| R-017 | `wayland/input_method`, `wayland/text_input` | about 1,400 lines | Not used by sysdeck-wm; removes B-105 and B-111. Same check against the design doc. |
 
 ## 8. Dependency map: what a fix touches
 
@@ -204,10 +230,10 @@ Order proposed, so that a removal never invalidates a fix that was just made.
 
 ## 9. Not read yet (so no item above says anything about it)
 
-`backend/winit/`; `input/{mod, pointer/grab, tablet, dnd}`; `wayland/{selection (except the DnD offer),
-output, foreign_toplevel_list, idle_*, text_input, input_method, tablet_manager, xdg_foreign,
-image_copy_capture (frame states), pointer_gestures, relative_pointer, pointer_constraints, presentation,
-session_lock beyond the unlock check, color_management (ICC), data_control}`;
-`desktop/{space, wayland/window, wayland/popup/grab, wayland/utils}`; `allocator/format.rs`;
-`egl/{device, surface, native, ffi}.rs`; the GLSL files and `render_elements!`; the "must" rules of the specs that
-carry no error code, and the order of events.
+After the last pass (`AUDITORIA.md` section 15) what is still unread or only skimmed: `backend/winit/input.rs`;
+`input/tablet/*` and `wayland/tablet_manager/*` (searched for panics only); `wayland/text_input/text_input_handle.rs`
+and `input_method/input_method_popup_surface.rs`; `primary_selection` and `ext_data_control` (same code shape as the
+ones read); `relative_pointer`, `pointer_constraints` details, `xdg_system_bell`, `single_pixel_buffer`,
+`color_management` creator, description and output; `allocator/format.rs`; `egl/{device, surface, native, ffi}.rs`;
+the GLSL files and the `render_elements!` macro; `gles/error.rs`; `test.rs`; `multigpu` wrappers for `Bind`, `Blit`;
+the "must" rules of the specs that carry no error code (only a sample was checked) and the order of events.

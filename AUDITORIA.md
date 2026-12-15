@@ -796,3 +796,116 @@ Read in full: `wayland/seat/{pointer,keyboard,touch}.rs`, `input/touch/{mod,grab
   frame and cancel markers (`TouchInternal::frame` and `cancel` skip slots already framed), `release_source`.
 
 The full list of defects, with severity and what each fix touches, is `LISTADO-BUGS.md`.
+
+## 15. The rest of `wayland/`, `input/`, `desktop/` and `backend/winit`, per file
+
+Method as before: each file was read, and what was found is written per file. IDs refer to `LISTADO-BUGS.md`.
+What sysdeck-wm uses was checked first (`grep` in its sources), because it sets the severity: sysdeck-wm has
+its own idle handling (`screen/idle.rs`) and does not use `IdleNotifierState`, `tablet_manager`, `text_input` or
+`input_method`.
+
+### `wayland/image_copy_capture/mod.rs` (1,409 lines, read in full)
+- `Capture` with no buffer sends `failed(buffer_constraints)` instead of the `no_buffer` error, a second `Capture`
+  is silently ignored (`already_captured`), `damage_buffer` with bad coordinates is dropped (`invalid_buffer_damage`).
+- `SessionRef::update_constraints` does not touch the active frame. A frame keeps the constraints it was created
+  with, so a buffer sized for the old mode is accepted after a mode change (B-103).
+- `damage` of a frame has no cap. `frame_aborted` is also called for frames that already finished.
+- Lock order checked (`Session::drop`: session, then frame): no inversion found. `FrameRef::buffer` panics before
+  `capture`. Already in the list: the `get_capture_session` panic (B-002).
+
+### `wayland/image_capture_source/mod.rs`
+- `CreateSource` for an invalid `wl_output` makes a source with no user data (the compositor handler has to
+  reject it); `instances` is never pruned.
+
+### `wayland/selection/*` (offer, source, seat_data, data_device mod, device, source; wlr data control device)
+- `wl_data_source.offer`, the primary selection source and both data control sources push mime types into a
+  `Vec` with no cap; every selection change sends all of them to the focused client and each `receive`
+  scans them linearly (B-102).
+- `wl_data_source.set_actions` with unknown bits logs `error!` per request; `offer` after the source was used still
+  changes the list, so `contains_mime_type` accepts types that were never advertised.
+- `SetSelection` from a client without keyboard focus is dropped and its source is not cancelled. `StartDrag`
+  inserts the source in `used_sources` before the serial is checked.
+- Data control clients get every selection regardless of focus (policy: the global is filtered by sysdeck-wm).
+- Fine: `SelectionOffer::new` skips dead clients before `create_object`, the used-source check of data control, the
+  `Receive` of an offer drops the fd when the mime type is wrong.
+
+### `wayland/output/{mod,handlers,xdg}.rs`
+- `zxdg_output_manager_v1.get_xdg_output` does `Output::from_resource(&wl_output).unwrap()`. The `Output` behind a
+  `wl_output` that a client still holds is gone after an unplug, so a request that was already on the wire when the
+  output was removed panics the compositor (B-101). Reachable by any client, on a monitor unplug.
+- `Output::cleanup` is the only caller of `cleanup_surfaces`; `Space::refresh` calls it. A compositor that does not use
+  `Space` has to call it.
+
+### `wayland/idle_notify/mod.rs`
+- `destroyed` of a notification does not remove its calloop timer. When the timer fires, its closure does
+  `idle_notification.data::<..>().unwrap()` on a dead resource (B-100). Not used by sysdeck-wm today.
+- Every input event removes and re-inserts one timer per notification (`reinsert_timer`).
+
+### `wayland/idle_inhibit/{mod,inhibitor}.rs`
+- `uninhibit` is only called by an explicit `Destroy`; an inhibitor that dies with its client is never reported.
+  The doc leaves it to the compositor to ignore dead surfaces, sysdeck-wm's `idle.rs` has to do it.
+
+### `wayland/foreign_toplevel_list/mod.rs`
+- `toplevels` only shrinks at a bind or at `cleanup_closed_handles`. `new_toplevel_with_identifier` panics on a bad
+  identifier. Fine otherwise (the unit test of `remove_toplevel`).
+
+### `wayland/xdg_foreign/{mod,handlers}.rs`
+- A client export (`export_toplevel`) registers no destruction hook, unlike the compositor-side `export_toplevel`: when
+  the exported surface dies and the `zxdg_exported_v2` stays, the entry keeps a dead surface and an importer can still
+  set it as the parent of a toplevel (B-104).
+
+### `wayland/input_method/*`, `wayland/text_input/*`
+- `GrabKeyboard` on a second call (or from an inert second instance) creates a grab object that shares the
+  `InputMethodKeyboardGrab`; when any of them is destroyed, `destroyed` sets `grab = None` and unsets the seat grab,
+  which breaks the one that is still alive (B-105). Not used by sysdeck-wm.
+- `Seat::from_resource(&seat).unwrap()` in `get_text_input`, `get_input_method`, `get_tablet_seat`.
+
+### `wayland/pointer_gestures.rs`
+- Fine: ongoing gestures are cancelled on leave and when the surface changes.
+
+### `wayland/color_management/surface.rs` (the code of this fork)
+- Fine: the render intent and not-ready checks return, destroying the object queues the unset for the next commit.
+
+### `wayland/session_lock/{lock,mod}.rs`
+- Fine: role and buffer checks, duplicate output per lock, invalid unlock and destroy while locked. A lock whose client
+  disconnects becomes `Defunct` and nobody can unlock until the compositor decides (policy).
+
+### `wayland/presentation/mod.rs`
+- Fine. Callbacks per surface are unbounded per commit (client bound).
+
+### `wayland/tablet_manager/*`, `input/tablet/*`
+- Skimmed with a search for panics only (planned feature of sysdeck, not built): `last_proximity_in.unwrap()` when a
+  tool is bound while in proximity (B-110).
+
+### `input/pointer/grab.rs`, `input/dnd/grab.rs`, `input/mod.rs`
+- A `ClickGrab` ends with `restore_focus = false`, so after a drag that left the surface the old surface keeps the
+  focus until the next motion. Offers of `wl_data_offer` version below 3 are validated whatever the target did
+  (`WlOfferState.accepted` starts `true`).
+- `Seat::add_keyboard` over an existing keyboard leaves the `wl_keyboard` of existing clients bound to the old handle
+  until they recreate it (the capability is sent twice to make them do it).
+
+### `desktop/wayland/popup/grab.rs`
+- The first grab of a popup whose parent is a popup without a grab is accepted (the spec asks for an error when the
+  popup is not the topmost), and `cleanup` drops dead popups before `is_dismissed` can see them.
+
+### `desktop/space/mod.rs`
+- `map_element_above` on an element that is already mapped ignores the `location` argument (`map_element` does not).
+- `space_render_elements` splits the layer surfaces into upper and lower in mapping order, not by layer; an overlay
+  mapped before a top surface is drawn below it (B-107). `Space::render_elements_for_output` sorts by `z_index`.
+- `output_geometry` rounds the logical size up (`to_i32_ceil`), `LayerMap::arrange` and xdg_output round to nearest;
+  at some fractional scales they differ by one pixel (B-108).
+
+### `desktop/wayland/{window,utils}.rs`
+- Fine: bounding box seeded with the location is harmless for a root surface; frame callbacks only for mapped
+  surfaces; presentation feedback discarded on a clock mismatch.
+
+### `backend/winit/mod.rs`
+- Running on X11 panics at the surface creation instead of returning an error; the window creation loop pumps events
+  with no timeout and `pump_events_ext().unwrap()` panics where it is not supported (B-113). The graphics half
+  (resize before bind, damage flip, 10 bit with an 8 bit fallback) is fine. `winit/input.rs` was not read in detail.
+
+### Rules of the specs without an error code
+Sampled, not exhaustive: `wl_surface.set_buffer_scale` (`invalid_scale` present), `wl_surface.attach` offsets
+(`invalid_offset` present), `wl_subsurface` placement (`bad_surface` present), `wl_shm_pool.resize` (shrinking is
+refused), `xdg_toplevel.set_min_size`/`set_max_size` (negative refused). Not checked: min larger than max at commit,
+event order rules, serial validity rules of `xdg_toplevel.move/resize` (done by the handler of the compositor).
