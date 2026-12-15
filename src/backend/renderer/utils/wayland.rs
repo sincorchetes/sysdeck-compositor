@@ -482,15 +482,19 @@ pub fn on_commit_buffer_handler<D: 'static>(surface: &WlSurface) {
     }
 }
 
+/// The part of the buffer a view shows: what the viewport asks for, or all of it. A source that
+/// the protocol refused (the client was told so) must not reach the renderer.
+fn view_source(requested: Option<Rectangle<f64, Logical>>, surface_size: Size<i32, Logical>) -> Rectangle<f64, Logical> {
+    requested.unwrap_or_else(|| Rectangle::from_size(surface_size.to_f64()))
+}
+
 impl SurfaceView {
     fn from_states(states: &SurfaceData, surface_size: Size<i32, Logical>, client_scale: f64) -> SurfaceView {
-        viewporter::ensure_viewport_valid(states, surface_size);
+        let viewport_valid = viewporter::ensure_viewport_valid(states, surface_size);
         let mut viewport_state = states.cached_state.get::<viewporter::ViewportCachedState>();
         let viewport = viewport_state.current();
 
-        let src = viewport
-            .src
-            .unwrap_or_else(|| Rectangle::from_size(surface_size.to_f64()));
+        let src = view_source(viewport_valid.then_some(viewport.src).flatten(), surface_size);
         let dst = viewport.size().unwrap_or(
             surface_size
                 .to_f64()
@@ -753,4 +757,26 @@ where
     }
 
     Ok(Some(render_damage))
+}
+
+#[cfg(test)]
+mod view_source_tests {
+    use super::view_source;
+    use crate::utils::{Logical, Rectangle, Size};
+
+    fn surface() -> Size<i32, Logical> {
+        Size::new(100, 50)
+    }
+
+    #[test]
+    fn a_source_the_viewport_asked_for_is_kept() {
+        let asked = Rectangle::new((10.0, 5.0).into(), (20.0, 10.0).into());
+        assert_eq!(view_source(Some(asked), surface()), asked);
+    }
+
+    #[test]
+    fn without_a_source_the_view_is_the_whole_buffer() {
+        let whole = Rectangle::from_size((100.0, 50.0).into());
+        assert_eq!(view_source(None, surface()), whole);
+    }
 }

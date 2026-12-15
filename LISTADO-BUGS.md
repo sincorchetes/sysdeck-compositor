@@ -41,7 +41,7 @@ sysdeck-wm avoids the trigger), or never does (**no**: code sysdeck-wm does not 
 | B-009 | S4 | `wayland/shell/xdg/handlers/surface.rs:247-252` | `xdg_surface.set_window_geometry` on a surface with another role posts the error and goes on. | yes | **Fixed (#40)** |
 | B-010 | S4 | 38 `post_error` sites (`AUDITORIA` 7.2) | The error is the last statement of an `if`; the handler keeps running with the refused request. 34 read: harmless except B-007 and B-009. | yes | Open (four to fix: B-007, B-009, dmabuf, `data_device`) |
 | B-011 | S4 | `wayland/commit_timing/mod.rs` | `tv_sec` built as `u64`, cast to `i64`; above `i64::MAX` it is negative and the commit is applied at once. `tv_nsec` is not checked (`invalid_timestamp`). | yes | Open |
-| B-012 | S4 | `wayland/viewporter/mod.rs` `ensure_viewport_valid` | Its result is ignored by `SurfaceView::from_states`; the view of that frame uses the invalid source. | yes | Open |
+| B-012 | S4 | `wayland/viewporter/mod.rs` `ensure_viewport_valid` | Its result is ignored by `SurfaceView::from_states`; the view of that frame uses the invalid source. | yes | **Fixed (#53)** |
 | B-013 | S2 | `renderer/gles/mod.rs` `import_shm_buffer` | The cached texture was reused when the size matched, whatever the format: a format change with the same size uploaded with the wrong format and kept a stale `has_alpha`. | yes | **Fixed (#17)** (no test: needs a client buffer) |
 
 ### 1.1 Found in the last reading pass (`AUDITORIA.md` section 15)
