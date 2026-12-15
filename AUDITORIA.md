@@ -267,8 +267,8 @@ Highest files: `renderer/multigpu/mod.rs` (72), `input/keyboard/mod.rs` (70), `d
   `foreign_toplevel_list`, `idle_*`, `output`.
 - What `PopupManager` does with a popup whose parent has no role (1.3.7 says it cannot panic in
   sysdeck-wm; the rest is not followed).
-- `backend/drm`: `surface/atomic.rs`, `device/atomic.rs`, `compositor/mod.rs` and part of `output.rs` are
-  read (section 9 lists the rest, about 3,000 lines).
+- `backend/drm`: read, except four files that sysdeck-wm does not use and that were only skimmed
+  (section 9, about 950 lines).
 - `backend/renderer` (gles 5,700, multigpu 4,300, element 4,900, damage 1,400), `backend/egl`,
   `backend/allocator`, `input/` (9,000) and `desktop/` (5,000) function by function, for errors,
   performance and security.
@@ -277,10 +277,10 @@ Highest files: `renderer/multigpu/mod.rs` (72), `input/keyboard/mod.rs` (70), `d
 
 ## 9. `backend/drm`, read function by function (in progress)
 
-Read so far, in full: `surface/atomic.rs` (1,696 lines), `device/atomic.rs` (346), `compositor/mod.rs`
-(4,305), and in `output.rs` (1,030) the lines 330-640. **Not read yet:** `compositor/frame_result.rs`,
-`compositor/elements.rs`, `output.rs` 1-330 and 640-1030, `surface/gbm.rs`, `gbm.rs`, `dumb.rs`,
-`exporter/*`, `device/mod.rs` events, `device/fd.rs`, `mod.rs` (about 3,000 lines).
+Read in full: `surface/atomic.rs` (1,696 lines), `device/atomic.rs` (346), `compositor/mod.rs` (4,305),
+`output.rs` (1,030), `compositor/frame_result.rs` and `elements.rs`, `gbm.rs`, `exporter/gbm.rs`,
+`device/fd.rs`, `device/mod.rs`, `mod.rs`. **Skimmed only:** `surface/gbm.rs`, `dumb.rs`,
+`exporter/mod.rs`, `exporter/dumb.rs` (about 950 lines; sysdeck-wm does not use them, see 9.6).
 
 Two facts about the consumer that set the severity: sysdeck-wm unwinds on panic (it does not use
 `panic = abort`; `crash.rs` reports it), and today it touches every `DrmSurface` from the main thread
@@ -388,6 +388,52 @@ every property of the device to restore it on drop).
 (primary, cursor, overlay), the underlay and overlap rules, `try_assign_plane`, `handle_flip` (marks the
 primary plane as failed only for `EINVAL`), `queue_frame`/`commit_frame`/`submit`, `set_format`,
 `use_mode`, `apply_output_transform` (an exhaustive table), `nvidia_drm_version`.
+
+### 9.6 The rest of `backend/drm`
+
+Read in full: `output.rs`, `compositor/elements.rs`, `compositor/frame_result.rs`, `gbm.rs`,
+`exporter/gbm.rs`, `device/fd.rs`, `device/mod.rs` (events and reset), `mod.rs`.
+**Only skimmed, not read in detail:** `surface/gbm.rs` (581 lines), `dumb.rs` (203), `exporter/mod.rs`
+(115) and `exporter/dumb.rs` (54). sysdeck-wm does not use any of them (see "Not used by sysdeck-wm").
+
+**Bugs**
+1. **`OverlayPlaneElement::from_render_element` starts its bounding box from `Rectangle::default()`**
+   (`compositor/elements.rs`). `Rectangle::merge` is the bounding box of the corners
+   (`utils/geometry.rs:1402`), so the seed at `(0, 0)` always pulls the origin of the element into the
+   box. For an element whose opaque region does not touch its corner (a window with a margin or a
+   rounded corner) the "opaque geometry" is bigger than its opaque region, which defeats what the
+   comment says it is for (less damage when the element moves). Seed the fold with the first region.
+2. **`plane_type` ends in `unreachable!()`** (`mod.rs:244`) when a plane has no `type` property. A
+   driver that does not expose it takes the compositor down; it should return an error.
+3. **The `IN_FORMATS` blob is parsed with `unsafe` and no bounds** (`mod.rs:349-382`). The header is
+   read through a reference made from `data.as_ptr()` (no alignment guarantee for a `Vec<u8>`, although
+   the comment above it says to use `read_unaligned`), and `formats_offset`, `modifiers_offset`,
+   `count_modifiers` and `mod_info.offset + j` are used without being compared with `data.len()`. The
+   source is the kernel, so this is a hardening point, not a remote one: a short or malformed blob is an
+   out-of-bounds read.
+4. **`plane_size_hints`** (`mod.rs:499-502`) builds a `&[drm_plane_size_hint]` (alignment 2) from a
+   `Vec<u8>`.
+5. **`Drop for DrmOutput` and `with_compositor` unwrap their locks** (`output.rs:797-798`, `:811`). A
+   poisoned lock turns a drop that happens while another panic unwinds into a double panic, which aborts
+   the process and skips sysdeck-wm's crash report.
+6. **`DrmDevice::reset_state` stops at the first surface that fails** (`device/mod.rs:426-436`, the `?`
+   inside the loop): the surfaces after it keep their old state.
+
+**Not used by sysdeck-wm** (candidates to remove; sysdeck-wm builds one `DrmCompositor` per monitor and
+never names these): `output.rs` (1,030 lines, `DrmOutputManager`), `surface/gbm.rs` (581,
+`GbmBufferedSurface`), `dumb.rs` (203) with `exporter/dumb.rs` (54) and `allocator/dumb.rs`, in
+`frame_result.rs` the `blit_frame_result` and `damage_from_age` methods (about 200 lines), and the
+`use_system_lib` branches of `gbm.rs` and `exporter/gbm.rs`. About 2,100 lines. One caution:
+`DrmOutputManager::initialize_output` and `use_mode` contain the fallbacks for the bandwidth of a new
+output (turn the overlay planes off, then use implicit modifiers). sysdeck wants several monitors that
+extend one desktop, and a driver can refuse the second one for that reason; that logic would have to be
+rewritten in sysdeck-wm if `output.rs` goes.
+
+**Read and fine**: `DrmDeviceFd` (master lock taken and released with the fd), the event source
+(`process_events` ignores what is not a page flip), `framebuffer_from_dmabuf` (client dmabufs are
+imported with `allow_legacy = false`, and a buffer with `DrmModifier::Invalid` is not scanned out, as
+Weston does; `Dmabuf` has at most `MAX_PLANES = 4` planes, which bounds the `offsets` and `pitches`
+arrays), `GbmFramebufferExporter`, `planes()`, `plane_zpos`, `plane_has_property`.
 
 ## 10. Checking sysdeck-wm against a local tree
 
