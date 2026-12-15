@@ -226,13 +226,80 @@ Highest files: `renderer/multigpu/mod.rs` (72), `input/keyboard/mod.rs` (70), `d
   `foreign_toplevel_list`, `idle_*`, `output`.
 - What `PopupManager` does with a popup whose parent has no role (1.3.7 says it cannot panic in
   sysdeck-wm; the rest is not followed).
-- `backend/drm` (12,000 lines), `backend/renderer` (gles 5,700, multigpu 4,300, element 4,900, damage
-  1,400), `backend/egl`, `backend/allocator`, `input/` (9,000) and `desktop/` (5,000) function by
-  function, for errors, performance and security.
+- `backend/drm`: only `surface/atomic.rs`, `device/atomic.rs` and part of `output.rs` are read (section
+  9 lists the rest, 8,000 lines).
+- `backend/renderer` (gles 5,700, multigpu 4,300, element 4,900, damage 1,400), `backend/egl`,
+  `backend/allocator`, `input/` (9,000) and `desktop/` (5,000) function by function, for errors,
+  performance and security.
 - Both heuristics (new_id arms and `post_error` blocks) read text, not the syntax tree: a form they do
   not recognize is missed.
 
-## 9. Checking sysdeck-wm against a local tree
+## 9. `backend/drm`, read function by function (in progress)
+
+Read so far, in full: `surface/atomic.rs` (1,696 lines), `device/atomic.rs` (346), and in
+`output.rs` (1,030) the lines 330-640. **Not read yet:** `compositor/mod.rs` (4,300), `compositor/frame_result.rs`,
+`compositor/elements.rs`, `output.rs` 1-330 and 640-1030, `surface/gbm.rs`, `gbm.rs`, `dumb.rs`,
+`exporter/*`, `device/mod.rs` events, `device/fd.rs`, `mod.rs`.
+
+Two facts about the consumer that set the severity: sysdeck-wm unwinds on panic (it does not use
+`panic = abort`; `crash.rs` reports it), and today it touches every `DrmSurface` from the main thread
+(its other threads are the watchdog, the capture and XWayland). Its design plans one drawing thread per
+monitor, so the lock findings below are **latent**, not live.
+
+### 9.1 Bugs
+1. **Lock-order inversion between `commit` and `page_flip`** (confirmed by reading, not run).
+   `AtomicDrmSurface::commit` (`surface/atomic.rs:780-782`) takes `state` (write), then `used_planes`,
+   then `pending` (read). `page_flip` (`:898-907`) takes `used_planes` first and then calls
+   `self.state.read()` to pass `vrr` to `build_request`. Two threads on the same surface, one in each
+   function, deadlock. Fix: read `vrr` before taking `used_planes`.
+2. **`vrr_supported` takes the same `RwLock` for reading twice** (`:584-590`: `props` and then
+   `self.prop_mapping.read()` again). A writer that arrives in between (`ensure_props_known`,
+   `reset_state`, both write `prop_mapping`) blocks the second read, which deadlocks. Fix: use `props`.
+3. **`AtomicDrmDevice::reset_state` panics on a property it did not read**
+   (`device/atomic.rs:186-223`: four `.expect("Unknown property ...")`). `map_props` ignores a failed
+   `get_property` (`if let Ok(info) = ...`, `:328`), so one transient ioctl failure leaves `CRTC_ID`,
+   `FB_ID`, `MODE_ID` or `ACTIVE` out of the map and the next `reset_state` (resume, VT switch,
+   `activate(true)`) takes the compositor down. It should return the error.
+4. **Mode property blobs are not kept consistent** (`surface/atomic.rs`). `use_mode` (`:573-574`)
+   overwrites `pending.blob` without destroying it when it differs from `current.blob`, which leaks a
+   kernel blob per repeated mode change before a commit. `commit` (`:835`) destroys `current.blob`
+   after the test commit and *before* the real commit; if the real one fails, `current` keeps a blob
+   id that no longer exists.
+5. **`initialize_output` can leave the other outputs degraded** (`output.rs:441`, `:468`): a `?` in the
+   fallback loops returns with some compositors already set to implicit modifiers and no restore.
+
+### 9.2 Code quality
+6. **Two implementations of `AtomicRequest`**, chosen by `#[cfg(debug_assertions)]`
+   (`surface/atomic.rs:1125-1626`, about 400 lines). The debug one stores properties in nested
+   `HashMap`s (deduplicated), the release one adds them to an `AtomicModeReq` directly. Debug builds and
+   the tests therefore run a different code path from the release build. One implementation would do.
+7. **`unsafe { std::mem::zeroed() }` for a `Mode`** (`:81`, `:161`). A `drm_mode_modeinfo` is plain
+   data and zero is valid, but sysdeck's rule is no new `unsafe`; a safe default constructor removes it.
+8. **`Mutex::get_mut().unwrap()` on every compositor in `output.rs`** (24 sites). A panic while a thread
+   holds one of these mutexes poisons it and every later output operation panics too. With unwinding
+   panics (as in sysdeck-wm) that turns one failure into a compositor-wide one.
+
+### 9.3 Performance (read, not measured)
+9. **`PropMapping` is `HashMap<handle, HashMap<String, handle>>`** and every request looks properties up
+   by name (`conn_prop_handle(conn, "CRTC_ID")`, `plane_prop_handle(plane, "FB_ID")`, ...). One
+   `page_flip` does about 15-20 string-keyed lookups per plane (two levels, SipHash), every frame, per
+   output. Resolving the property handles once per plane, crtc and connector, when the mapping is built,
+   removes all of them.
+10. **`test_state_internal` allocates on every call** (`:737-742`): it clones the two connector
+    `HashSet`s and collects the planes into a `Vec`. The compositor calls it during plane assignment, so
+    several times per frame. Borrowing instead of cloning avoids it. In release `AtomicRequest::build`
+    also clones the request (`:1623-1625`).
+11. **`create_test_buffer`** creates a dumb buffer of the full mode size plus a framebuffer for each
+    connector add or remove, mode change and VRR toggle. These are modeset-time paths, not per frame.
+
+### 9.4 Read and fine
+`State::current_state` and `State::clear`, `add_connector`, `remove_connector`, `set_connectors`
+(each does a test commit before changing `pending`), `commit`'s modeset path, `clear_plane`,
+`clear_state`, the `Drop` impls (`TestBuffer`, `AtomicDrmSurface`, `AtomicDrmDevice`: they restore or
+clear only while the device is active), `to_fixed`, `DrmRotation`, `AtomicDrmDevice::new` (it snapshots
+every property of the device to restore it on drop).
+
+## 10. Checking sysdeck-wm against a local tree
 
 `[patch]` only applies when the version of the patched package is compatible with the one in the lock
 file of sysdeck-wm. After a version change in this repository, unlock it first:
