@@ -95,6 +95,9 @@ pub mod xdg_activation;
 pub mod xdg_foreign;
 pub mod xdg_system_bell;
 
+#[cfg(test)]
+pub(crate) mod test_support;
+
 /// Empty user-data
 #[derive(Debug)]
 pub struct GlobalData;

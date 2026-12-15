@@ -133,6 +133,13 @@ use wayland_server::protocol::wl_subcompositor::WlSubcompositor;
 use wayland_server::protocol::{wl_buffer, wl_callback, wl_output, wl_region, wl_surface::WlSurface};
 use wayland_server::{Client, DisplayHandle, GlobalDispatch, Resource};
 
+/// Sets up the tree data of a surface the way `wl_compositor.create_surface` does (for the tests that
+/// make surfaces without a client request).
+#[cfg(test)]
+pub(crate) fn tree_init_for_tests(surface: &WlSurface) {
+    PrivateSurfaceData::init(surface);
+}
+
 /// The role of a subsurface surface.
 pub const SUBSURFACE_ROLE: &str = "subsurface";
 

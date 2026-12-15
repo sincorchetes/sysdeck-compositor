@@ -4,7 +4,10 @@ use crate::{
     wayland::{
         compositor::{get_role, with_states},
         seat::WaylandFocus,
-        shell::xdg::{PopupCachedState, XDG_POPUP_ROLE, XdgPopupSurfaceData, XdgPopupSurfaceRoleAttributes},
+        shell::xdg::{
+            MAX_POPUP_CHAIN, PopupCachedState, XDG_POPUP_ROLE, XdgPopupSurfaceData,
+            XdgPopupSurfaceRoleAttributes,
+        },
     },
 };
 use std::sync::{Arc, Mutex};
@@ -217,22 +220,27 @@ impl PopupManager {
 /// Either because the parent of this popup is said toplevel
 /// or because its parent popup belongs (indirectly) to said toplevel.
 pub fn find_popup_root_surface(popup: &PopupKind) -> Result<WlSurface, DeadResource> {
-    let mut parent = popup.parent().ok_or(DeadResource)?;
-    while get_role(&parent) == Some(XDG_POPUP_ROLE) {
+    root_surface_of(popup.parent().ok_or(DeadResource)?)
+}
+
+/// The surface at the top of a chain of popups that starts at `parent`
+///
+/// A chain that does not end within [`MAX_POPUP_CHAIN`] steps is a loop (a client can build one with
+/// requests that were not refused in the past) and is reported like a popup without a parent.
+fn root_surface_of(mut parent: WlSurface) -> Result<WlSurface, DeadResource> {
+    for _ in 0..MAX_POPUP_CHAIN {
+        if get_role(&parent) != Some(XDG_POPUP_ROLE) {
+            return Ok(parent);
+        }
         parent = with_states(&parent, |states| {
             states
                 .data_map
                 .get::<XdgPopupSurfaceData>()
-                .unwrap()
-                .lock()
-                .unwrap()
-                .parent
-                .as_ref()
-                .cloned()
+                .and_then(|data| data.lock().unwrap().parent.as_ref().cloned())
         })
         .ok_or(DeadResource)?;
     }
-    Ok(parent)
+    Err(DeadResource)
 }
 
 /// Computes this popup's location relative to its toplevel wl_surface's geometry.
@@ -246,7 +254,10 @@ pub fn get_popup_toplevel_coords(popup: &PopupKind) -> Point<i32, Logical> {
     };
 
     let mut offset = (0, 0).into();
-    while get_role(&parent) == Some(XDG_POPUP_ROLE) {
+    for _ in 0..MAX_POPUP_CHAIN {
+        if get_role(&parent) != Some(XDG_POPUP_ROLE) {
+            break;
+        }
         offset += with_states(&parent, |states| {
             states
                 .cached_state
@@ -256,18 +267,17 @@ pub fn get_popup_toplevel_coords(popup: &PopupKind) -> Point<i32, Logical> {
                 .map(|c| c.state.geometry.loc)
                 .unwrap_or_default()
         });
-        parent = with_states(&parent, |states| {
+        let next = with_states(&parent, |states| {
             states
                 .data_map
                 .get::<Mutex<XdgPopupSurfaceRoleAttributes>>()
-                .unwrap()
-                .lock()
-                .unwrap()
-                .parent
-                .as_ref()
-                .cloned()
-                .unwrap()
+                .and_then(|data| data.lock().unwrap().parent.as_ref().cloned())
         });
+        match next {
+            Some(next) => parent = next,
+            // A popup that lost its parent (it was unmapped) ends the chain
+            None => break,
+        }
     }
 
     offset
@@ -438,5 +448,58 @@ impl PopupNode {
             .retain_mut(|child| child.cleanup_and_get_alive(xdg_destroyed));
 
         alive
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::wayland::test_support::{TestServer, within_a_few_seconds};
+
+    #[test]
+    fn a_chain_of_popups_ends_at_its_toplevel() {
+        let server = TestServer::new();
+        let toplevel = server.toplevel();
+        let menu = server.popup(Some(&toplevel));
+        let submenu = server.popup(Some(&menu));
+
+        assert_eq!(root_surface_of(submenu).ok(), Some(toplevel));
+    }
+
+    #[test]
+    fn a_popup_without_a_parent_has_no_root() {
+        let server = TestServer::new();
+        let popup = server.popup(None);
+
+        assert!(root_surface_of(popup).is_err());
+    }
+
+    #[test]
+    fn a_popup_that_is_its_own_parent_does_not_make_the_walk_endless() {
+        let server = TestServer::new();
+        let popup = server.popup(None);
+        server.set_popup_parent(&popup, Some(&popup));
+
+        let outcome = within_a_few_seconds({
+            let popup = popup.clone();
+            move || root_surface_of(popup).is_err()
+        });
+
+        assert_eq!(outcome, Some(true), "the walk never ends");
+    }
+
+    #[test]
+    fn two_popups_that_are_each_others_parent_do_not_make_the_walk_endless() {
+        let server = TestServer::new();
+        let (first, second) = (server.popup(None), server.popup(None));
+        server.set_popup_parent(&first, Some(&second));
+        server.set_popup_parent(&second, Some(&first));
+
+        let outcome = within_a_few_seconds({
+            let first = first.clone();
+            move || root_surface_of(first).is_err()
+        });
+
+        assert_eq!(outcome, Some(true), "the walk never ends");
     }
 }

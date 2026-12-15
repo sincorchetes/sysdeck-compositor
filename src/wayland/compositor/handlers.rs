@@ -148,7 +148,7 @@ pub struct SurfaceUserData {
 }
 
 impl SurfaceUserData {
-    fn new<D: 'static>() -> Self {
+    pub(crate) fn new<D: 'static>() -> Self {
         Self {
             inner: PrivateSurfaceData::new(),
             alive_tracker: Default::default(),

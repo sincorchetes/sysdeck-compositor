@@ -172,6 +172,48 @@ where
     }
 }
 
+/// What `zxdg_imported_v2.set_parent_of` did to the surface it was asked about
+#[derive(Debug, PartialEq, Eq)]
+enum ParentAssignment {
+    /// The surface is not an xdg_toplevel; nothing was done
+    NotAToplevel,
+    /// The parent would be the surface itself or one of its descendants
+    Invalid,
+    /// The parent was set; `changed` says if it was a different one than before
+    Set { changed: bool },
+}
+
+/// Makes `parent` the parent of the toplevel `child`
+fn assign_parent(
+    child: &wayland_server::protocol::wl_surface::WlSurface,
+    parent: &wayland_server::protocol::wl_surface::WlSurface,
+) -> ParentAssignment {
+    if compositor::with_states(child, |states| {
+        states.data_map.get::<XdgToplevelSurfaceData>().is_none()
+    }) {
+        return ParentAssignment::NotAToplevel;
+    }
+
+    // `is_valid_parent` locks the states of the surfaces it looks at, `child` among them when the client
+    // asks for a surface to be its own parent: it must not run inside `with_states` of `child`, the
+    // lock is not re-entrant and the compositor would hang.
+    if !is_valid_parent(child, parent) {
+        return ParentAssignment::Invalid;
+    }
+
+    compositor::with_states(child, |states| {
+        let mut role = states
+            .data_map
+            .get::<XdgToplevelSurfaceData>()
+            .expect("checked above")
+            .lock()
+            .unwrap();
+        let changed = role.parent.as_ref() != Some(parent);
+        role.parent = Some(parent.clone());
+        ParentAssignment::Set { changed }
+    })
+}
+
 impl<D> Dispatch2<ZxdgImportedV2, D> for XdgImportedUserData
 where
     D: XdgForeignHandler + XdgShellHandler,
@@ -195,27 +237,17 @@ where
                 {
                     let parent = &exported_state.exported_surface;
 
-                    let mut invalid = false;
-                    let mut changed = false;
-                    compositor::with_states(&child, |states| {
-                        if let Some(data) = states.data_map.get::<XdgToplevelSurfaceData>() {
-                            if is_valid_parent(&child, parent) {
-                                let mut role = data.lock().unwrap();
-                                changed = role.parent.as_ref() != Some(parent);
-                                role.parent = Some(parent.clone());
-                            } else {
-                                invalid = true;
-                            }
+                    let changed = match assign_parent(&child, parent) {
+                        ParentAssignment::Invalid => {
+                            resource.post_error(
+                                zxdg_imported_v2::Error::InvalidSurface,
+                                "invalid parent relationship",
+                            );
+                            return;
                         }
-                    });
-
-                    if invalid {
-                        resource.post_error(
-                            zxdg_imported_v2::Error::InvalidSurface,
-                            "invalid parent relationship",
-                        );
-                        return;
-                    }
+                        ParentAssignment::NotAToplevel => false,
+                        ParentAssignment::Set { changed } => changed,
+                    };
 
                     exported_state.requested_child = Some((child.clone(), resource.clone()));
 
@@ -310,5 +342,63 @@ pub(super) fn invalidate_relationship_for<D>(
         {
             XdgShellHandler::parent_changed(state, toplevel);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::wayland::test_support::{TestServer, within_a_few_seconds};
+
+    #[test]
+    fn a_toplevel_cannot_be_made_its_own_parent() {
+        let server = TestServer::new();
+        let window = server.toplevel();
+
+        let outcome = within_a_few_seconds({
+            let window = window.clone();
+            move || assign_parent(&window, &window)
+        });
+
+        assert_eq!(
+            outcome,
+            Some(ParentAssignment::Invalid),
+            "it hangs or is accepted"
+        );
+    }
+
+    #[test]
+    fn a_child_cannot_become_the_parent_of_its_own_parent() {
+        let server = TestServer::new();
+        let (parent, child) = (server.toplevel(), server.toplevel());
+        assert_eq!(
+            assign_parent(&child, &parent),
+            ParentAssignment::Set { changed: true }
+        );
+
+        assert_eq!(assign_parent(&parent, &child), ParentAssignment::Invalid);
+    }
+
+    #[test]
+    fn setting_the_same_parent_again_changes_nothing() {
+        let server = TestServer::new();
+        let (parent, child) = (server.toplevel(), server.toplevel());
+        assert_eq!(
+            assign_parent(&child, &parent),
+            ParentAssignment::Set { changed: true }
+        );
+
+        assert_eq!(
+            assign_parent(&child, &parent),
+            ParentAssignment::Set { changed: false }
+        );
+    }
+
+    #[test]
+    fn a_surface_that_is_not_a_toplevel_is_left_alone() {
+        let server = TestServer::new();
+        let (parent, plain) = (server.toplevel(), server.surface());
+
+        assert_eq!(assign_parent(&plain, &parent), ParentAssignment::NotAToplevel);
     }
 }

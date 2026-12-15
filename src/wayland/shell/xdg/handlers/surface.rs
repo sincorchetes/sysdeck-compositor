@@ -10,7 +10,7 @@ use crate::{
     utils::{Rectangle, Serial},
     wayland::{
         Dispatch2, compositor,
-        shell::xdg::{PopupState, XDG_POPUP_ROLE, XDG_TOPLEVEL_ROLE},
+        shell::xdg::{PopupState, XDG_POPUP_ROLE, XDG_TOPLEVEL_ROLE, is_valid_popup_parent},
     },
 };
 
@@ -166,6 +166,17 @@ where
                     let parent_data = parent.data::<XdgSurfaceUserData>().unwrap();
                     parent_data.wl_surface.clone()
                 });
+
+                // A popup that is its own ancestor makes every walk up its chain of parents endless
+                if let Some(parent_surface) = &parent_surface {
+                    if !is_valid_popup_parent(&self.wl_surface, parent_surface) {
+                        self.wm_base.post_error(
+                            xdg_wm_base::Error::InvalidPopupParent,
+                            "the parent of a popup cannot be the popup or one of its own popups",
+                        );
+                        return;
+                    }
+                }
 
                 // We now can assign a role to the surface
                 let surface = &self.wl_surface;
