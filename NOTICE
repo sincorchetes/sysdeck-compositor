@@ -27,9 +27,9 @@ Licensing
 
 * The combined work is distributed under the terms of the
   GPL-3.0-or-later. Files taken from Smithay and not modified here are still
-  available under MIT from the original project. New files carry
-  `SPDX-License-Identifier: GPL-3.0-or-later`. Files from Smithay that are
-  modified here carry `MIT AND GPL-3.0-or-later`.
+  available under MIT from the original project. A file that is not in
+  Smithay's history, or the part of a Smithay file changed after that commit,
+  is GPL-3.0-or-later; `git log` tells which is which.
 
 Third-party dependencies keep their own licenses, which must be compatible
 with the GPL-3.0-or-later.
