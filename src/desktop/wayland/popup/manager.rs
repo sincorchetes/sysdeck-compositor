@@ -71,10 +71,11 @@ impl PopupManager {
         <D as SeatHandler>::PointerFocus: From<<D as SeatHandler>::KeyboardFocus> + WaylandFocus,
     {
         let surface = popup.wl_surface();
-        assert_eq!(
-            root.wl_surface().as_deref(),
-            Some(&find_popup_root_surface(&popup)?)
-        );
+        // The caller computed the root; a root that is not the popup's is a refused grab, not a crash.
+        let root_surface = find_popup_root_surface(&popup)?;
+        if !root_matches(root.wl_surface().as_deref(), &root_surface) {
+            return Err(PopupGrabError::InvalidGrab);
+        }
 
         match popup {
             PopupKind::Xdg(ref _xdg) => (),
@@ -101,7 +102,7 @@ impl PopupManager {
             Err(err) => {
                 match err {
                     PopupGrabError::ParentDismissed => {
-                        let _ = PopupManager::dismiss_popup(&root.wl_surface().unwrap(), &popup);
+                        let _ = PopupManager::dismiss_popup(&root_surface, &popup);
                     }
                     PopupGrabError::NotTheTopmostPopup => {
                         surface.post_error(
@@ -451,10 +452,26 @@ impl PopupNode {
     }
 }
 
+/// Whether the root a caller gave is the one the popup really has
+fn root_matches(given: Option<&WlSurface>, found: &WlSurface) -> bool {
+    given == Some(found)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::wayland::test_support::{TestServer, within_a_few_seconds};
+
+    #[test]
+    fn a_root_that_is_not_the_one_of_the_popup_does_not_match() {
+        let server = TestServer::new();
+        let toplevel = server.toplevel();
+        let other = server.toplevel();
+
+        assert!(root_matches(Some(&toplevel), &toplevel));
+        assert!(!root_matches(Some(&other), &toplevel));
+        assert!(!root_matches(None, &toplevel));
+    }
 
     #[test]
     fn a_chain_of_popups_ends_at_its_toplevel() {
