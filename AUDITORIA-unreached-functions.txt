@@ -1,0 +1,943 @@
+<smithay::backend::allocator::dmabuf::DmabufBlocker as smithay::wayland::compositor::transaction::Blocker>::state
+<smithay::backend::allocator::dmabuf::Dmabuf>::flags
+<smithay::backend::allocator::dmabuf::DmabufFlags as bitflags::traits::Flags>::all_named
+<smithay::backend::allocator::dmabuf::DmabufFlags as bitflags::traits::Flags>::empty
+<smithay::backend::allocator::dmabuf::DmabufFlags as bitflags::traits::Flags>::from_name
+<smithay::backend::allocator::dmabuf::DmabufFlags as bitflags::traits::Flags>::insert
+<smithay::backend::allocator::dmabuf::DmabufFlags as bitflags::traits::Flags>::union
+<smithay::backend::allocator::dmabuf::DmabufFlags>::iter
+<smithay::backend::allocator::dmabuf::Dmabuf>::generate_blocker
+<smithay::backend::allocator::dmabuf::DmabufMapping>::length
+<smithay::backend::allocator::dmabuf::DmabufMappingMode as bitflags::traits::Flags>::all_named
+<smithay::backend::allocator::dmabuf::DmabufMappingMode as bitflags::traits::Flags>::bits
+<smithay::backend::allocator::dmabuf::DmabufMappingMode as bitflags::traits::Flags>::contains
+<smithay::backend::allocator::dmabuf::DmabufMappingMode as bitflags::traits::Flags>::difference
+<smithay::backend::allocator::dmabuf::DmabufMappingMode as bitflags::traits::Flags>::empty
+<smithay::backend::allocator::dmabuf::DmabufMappingMode as bitflags::traits::Flags>::from_bits_retain
+<smithay::backend::allocator::dmabuf::DmabufMappingMode as bitflags::traits::Flags>::from_name
+<smithay::backend::allocator::dmabuf::DmabufMappingMode as bitflags::traits::Flags>::insert
+<smithay::backend::allocator::dmabuf::DmabufMappingMode as bitflags::traits::Flags>::intersects
+<smithay::backend::allocator::dmabuf::DmabufMappingMode as bitflags::traits::Flags>::is_empty
+<smithay::backend::allocator::dmabuf::DmabufMappingMode as bitflags::traits::Flags>::iter_names
+<smithay::backend::allocator::dmabuf::DmabufMappingMode as bitflags::traits::Flags>::remove
+<smithay::backend::allocator::dmabuf::DmabufMappingMode as bitflags::traits::Flags>::union
+<smithay::backend::allocator::dmabuf::DmabufMappingMode>::bits
+<smithay::backend::allocator::dmabuf::DmabufMappingMode>::contains
+<smithay::backend::allocator::dmabuf::DmabufMappingMode>::from_bits_retain
+<smithay::backend::allocator::dmabuf::DmabufMappingMode>::iter
+<smithay::backend::allocator::dmabuf::DmabufMapping>::ptr
+<smithay::backend::allocator::dmabuf::Dmabuf>::map_plane
+<smithay::backend::allocator::dmabuf::DmabufSource as calloop::sources::EventSource>::register
+<smithay::backend::allocator::dmabuf::DmabufSource as calloop::sources::EventSource>::register::{closure#0}
+<smithay::backend::allocator::dmabuf::DmabufSource as calloop::sources::EventSource>::reregister
+<smithay::backend::allocator::dmabuf::DmabufSource as calloop::sources::EventSource>::unregister
+<smithay::backend::allocator::dmabuf::DmabufSource>::new
+<smithay::backend::allocator::dmabuf::DmabufSource>::new::{closure#0}
+<smithay::backend::allocator::dmabuf::DmabufSyncFlags as bitflags::traits::Flags>::all_named
+<smithay::backend::allocator::dmabuf::DmabufSyncFlags as bitflags::traits::Flags>::bits
+<smithay::backend::allocator::dmabuf::DmabufSyncFlags as bitflags::traits::Flags>::contains
+<smithay::backend::allocator::dmabuf::DmabufSyncFlags as bitflags::traits::Flags>::difference
+<smithay::backend::allocator::dmabuf::DmabufSyncFlags as bitflags::traits::Flags>::empty
+<smithay::backend::allocator::dmabuf::DmabufSyncFlags as bitflags::traits::Flags>::from_bits_retain
+<smithay::backend::allocator::dmabuf::DmabufSyncFlags as bitflags::traits::Flags>::from_name
+<smithay::backend::allocator::dmabuf::DmabufSyncFlags as bitflags::traits::Flags>::insert
+<smithay::backend::allocator::dmabuf::DmabufSyncFlags as bitflags::traits::Flags>::intersects
+<smithay::backend::allocator::dmabuf::DmabufSyncFlags as bitflags::traits::Flags>::is_empty
+<smithay::backend::allocator::dmabuf::DmabufSyncFlags as bitflags::traits::Flags>::iter_names
+<smithay::backend::allocator::dmabuf::DmabufSyncFlags as bitflags::traits::Flags>::remove
+<smithay::backend::allocator::dmabuf::DmabufSyncFlags as bitflags::traits::Flags>::union
+<smithay::backend::allocator::dmabuf::DmabufSyncFlags>::bits
+<smithay::backend::allocator::dmabuf::DmabufSyncFlags>::from_bits_retain
+<smithay::backend::allocator::dmabuf::DmabufSyncFlags>::iter
+<smithay::backend::allocator::dmabuf::Dmabuf>::sync_plane
+<smithay::backend::allocator::dmabuf::_::InternalBitFlags as core::str::traits::FromStr>::from_str
+<smithay::backend::allocator::dmabuf::_::InternalBitFlags as core::str::traits::FromStr>::from_str::{closure#0}
+<smithay::backend::allocator::dmabuf::_::InternalBitFlags>::iter
+<smithay::backend::allocator::dmabuf::Subsource>::done
+<smithay::backend::allocator::dumb::DumbAllocator as smithay::backend::allocator::Allocator>::create_buffer
+<smithay::backend::allocator::dumb::DumbAllocator as smithay::backend::allocator::Allocator>::create_buffer::{closure#0}
+<smithay::backend::allocator::dumb::DumbAllocator as smithay::backend::allocator::Allocator>::create_buffer::{closure#0}::{closure#0}
+<smithay::backend::allocator::dumb::DumbAllocator as smithay::backend::allocator::Allocator>::create_buffer::{closure#1}
+<smithay::backend::allocator::dumb::DumbAllocator>::new
+<smithay::backend::allocator::dumb::DumbBuffer as smithay::backend::allocator::Buffer>::format
+<smithay::backend::allocator::dumb::DumbBuffer as smithay::backend::allocator::Buffer>::size
+<smithay::backend::allocator::dumb::DumbBuffer as smithay::backend::allocator::dmabuf::AsDmabuf>::export
+<smithay::backend::allocator::dumb::DumbBuffer>::handle
+<smithay::backend::allocator::format::FormatSet>::indexset
+<smithay::backend::allocator::format::get_opaque as core::ops::function::FnOnce<(drm_fourcc::as_enum::DrmFourcc,)>>::call_once
+<smithay::backend::allocator::udmabuf::UdmabufAllocator as smithay::backend::allocator::Allocator>::create_buffer
+<smithay::backend::allocator::udmabuf::UdmabufAllocator>::create_buffer_from_memfd::<std::os::fd::owned::OwnedFd>
+<smithay::backend::allocator::udmabuf::UdmabufAllocator>::create_buffer_from_memfd::<std::os::fd::owned::OwnedFd>::{closure#0}
+<smithay::backend::allocator::udmabuf::UdmabufAllocator>::new
+smithay::backend::allocator::udmabuf::udmabuf_from_memfd
+smithay::backend::allocator::udmabuf::udmabuf_from_memfd::{closure#0}
+smithay::backend::allocator::udmabuf::udmabuf_from_memfd::{closure#1}
+<smithay::backend::allocator::udmabuf::udmabuf_from_memfd::udmabuf_create as rustix::ioctl::Ioctl>::as_ptr
+<smithay::backend::allocator::udmabuf::udmabuf_from_memfd::udmabuf_create as rustix::ioctl::Ioctl>::opcode
+<smithay::backend::allocator::udmabuf::udmabuf_from_memfd::udmabuf_create as rustix::ioctl::Ioctl>::output_from_ptr
+<smithay::backend::drm::compositor::FrameFlags as bitflags::traits::Flags>::all_named
+<smithay::backend::drm::compositor::FrameFlags as bitflags::traits::Flags>::bits
+<smithay::backend::drm::compositor::FrameFlags as bitflags::traits::Flags>::contains
+<smithay::backend::drm::compositor::FrameFlags as bitflags::traits::Flags>::difference
+<smithay::backend::drm::compositor::FrameFlags as bitflags::traits::Flags>::empty
+<smithay::backend::drm::compositor::FrameFlags as bitflags::traits::Flags>::from_bits_retain
+<smithay::backend::drm::compositor::FrameFlags as bitflags::traits::Flags>::from_name
+<smithay::backend::drm::compositor::FrameFlags as bitflags::traits::Flags>::insert
+<smithay::backend::drm::compositor::FrameFlags as bitflags::traits::Flags>::intersects
+<smithay::backend::drm::compositor::FrameFlags as bitflags::traits::Flags>::is_empty
+<smithay::backend::drm::compositor::FrameFlags as bitflags::traits::Flags>::iter_names
+<smithay::backend::drm::compositor::FrameFlags as bitflags::traits::Flags>::remove
+<smithay::backend::drm::compositor::FrameFlags as bitflags::traits::Flags>::union
+<smithay::backend::drm::compositor::FrameFlags>::bits
+<smithay::backend::drm::compositor::FrameFlags>::from_bits_retain
+<smithay::backend::drm::compositor::FrameFlags>::iter
+<smithay::backend::drm::compositor::_::InternalBitFlags as core::str::traits::FromStr>::from_str
+<smithay::backend::drm::compositor::_::InternalBitFlags as core::str::traits::FromStr>::from_str::{closure#0}
+<smithay::backend::drm::compositor::_::InternalBitFlags>::bits
+<smithay::backend::drm::compositor::_::InternalBitFlags>::from_bits_retain
+<smithay::backend::drm::compositor::_::InternalBitFlags>::is_empty
+<smithay::backend::drm::compositor::_::InternalBitFlags>::iter
+<smithay::backend::drm::device::DrmDevice>::crtcs
+<smithay::backend::drm::device::DrmDevice>::device_id
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::add_framebuffer::<drm::control::dumbbuffer::DumbBuffer>
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::add_planar_framebuffer::<smithay::backend::drm::dumb::OpaqueBufferWrapper<smithay::backend::drm::dumb::PlanarDumbBuffer>>
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::add_planar_framebuffer::<smithay::backend::drm::dumb::OpaqueBufferWrapper<smithay::backend::drm::dumb::PlanarDumbBuffer>>::{closure#0}
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::add_planar_framebuffer::<smithay::backend::drm::dumb::OpaqueBufferWrapper<smithay::backend::drm::dumb::PlanarDumbBuffer>>::{closure#1}
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::add_planar_framebuffer::<smithay::backend::drm::dumb::OpaqueBufferWrapper<smithay::backend::drm::dumb::PlanarDumbBuffer>>::{closure#2}
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::add_planar_framebuffer::<smithay::backend::drm::dumb::OpaqueBufferWrapper<smithay::backend::drm::dumb::PlanarDumbBuffer>>::{closure#3}
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::add_planar_framebuffer::<smithay::backend::drm::dumb::OpaqueBufferWrapper<smithay::backend::drm::dumb::PlanarDumbBuffer>>::{closure#4}
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::add_planar_framebuffer::<smithay::backend::drm::dumb::PlanarDumbBuffer>
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::add_planar_framebuffer::<smithay::backend::drm::dumb::PlanarDumbBuffer>::{closure#0}
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::add_planar_framebuffer::<smithay::backend::drm::dumb::PlanarDumbBuffer>::{closure#1}
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::add_planar_framebuffer::<smithay::backend::drm::dumb::PlanarDumbBuffer>::{closure#2}
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::add_planar_framebuffer::<smithay::backend::drm::dumb::PlanarDumbBuffer>::{closure#3}
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::add_planar_framebuffer::<smithay::backend::drm::dumb::PlanarDumbBuffer>::{closure#4}
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::buffer_to_prime_fd
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::create_dumb_buffer
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::create_syncobj
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::destroy_dumb_buffer
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::syncobj_timeline_query
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::syncobj_timeline_transfer
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::syncobj_timeline_wait
+<smithay::backend::drm::device::fd::DrmDeviceFd as drm::control::Device>::syncobj_to_fd
+<smithay::backend::drm::device::fd::DrmDeviceFd as smithay::backend::drm::exporter::ExportFramebuffer<smithay::backend::allocator::dumb::DumbBuffer>>::add_framebuffer
+<smithay::backend::drm::device::fd::DrmDeviceFd>::device_fd
+<smithay::backend::drm::device::fd::WeakDrmDeviceFd as core::cmp::PartialEq<smithay::backend::drm::device::fd::DrmDeviceFd>>::eq::{closure#0}
+<smithay::backend::drm::device::fd::WeakDrmDeviceFd>::new
+<smithay::backend::drm::dumb::DumbFramebuffer as core::ops::drop::Drop>::drop::{closure#0}
+<smithay::backend::drm::dumb::DumbFramebuffer as core::ops::drop::Drop>::drop::{closure#1}
+smithay::backend::drm::dumb::framebuffer_from_dumb_buffer
+smithay::backend::drm::dumb::framebuffer_from_dumb_buffer::{closure#0}
+smithay::backend::drm::dumb::framebuffer_from_dumb_buffer::{closure#1}
+smithay::backend::drm::dumb::framebuffer_from_dumb_buffer::{closure#2}
+smithay::backend::drm::dumb::framebuffer_from_dumb_buffer::{closure#3}
+<smithay::backend::drm::dumb::OpaqueBufferWrapper<smithay::backend::drm::dumb::PlanarDumbBuffer> as drm::buffer::PlanarBuffer>::format
+<smithay::backend::drm::dumb::OpaqueBufferWrapper<smithay::backend::drm::dumb::PlanarDumbBuffer> as drm::buffer::PlanarBuffer>::handles
+<smithay::backend::drm::dumb::OpaqueBufferWrapper<smithay::backend::drm::dumb::PlanarDumbBuffer> as drm::buffer::PlanarBuffer>::modifier
+<smithay::backend::drm::dumb::OpaqueBufferWrapper<smithay::backend::drm::dumb::PlanarDumbBuffer> as drm::buffer::PlanarBuffer>::offsets
+<smithay::backend::drm::dumb::OpaqueBufferWrapper<smithay::backend::drm::dumb::PlanarDumbBuffer> as drm::buffer::PlanarBuffer>::pitches
+<smithay::backend::drm::dumb::OpaqueBufferWrapper<smithay::backend::drm::dumb::PlanarDumbBuffer> as drm::buffer::PlanarBuffer>::size
+<smithay::backend::drm::dumb::PlanarDumbBuffer as drm::buffer::PlanarBuffer>::format
+<smithay::backend::drm::dumb::PlanarDumbBuffer as drm::buffer::PlanarBuffer>::handles
+<smithay::backend::drm::dumb::PlanarDumbBuffer as drm::buffer::PlanarBuffer>::modifier
+<smithay::backend::drm::dumb::PlanarDumbBuffer as drm::buffer::PlanarBuffer>::offsets
+<smithay::backend::drm::dumb::PlanarDumbBuffer as drm::buffer::PlanarBuffer>::pitches
+<smithay::backend::drm::dumb::PlanarDumbBuffer as drm::buffer::PlanarBuffer>::size
+<smithay::backend::drm::dumb::PlanarDumbBuffer as smithay::backend::allocator::Buffer>::format
+smithay::backend::drm::exporter::dumb::Error::Drm
+<smithay::backend::drm::exporter::dumb::Error::Drm as core::ops::function::FnOnce<(smithay::backend::drm::error::AccessError,)>>::call_once
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::add_connector
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::add_connector::{closure#0}
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::add_connector::{closure#1}
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::clear
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::clear_plane
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::clear_plane::{closure#0}
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::current_connectors
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::current_mode
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::ensure_props_known
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::ensure_props_known::{closure#0}
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::ensure_props_known::{closure#1}
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::pending_connectors
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::remove_connector
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::remove_connector::{closure#0}
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::set_connectors
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::set_connectors::{closure#0}
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::use_vrr
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::use_vrr::{closure#0}
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::vrr_enabled
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::vrr_supported
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::vrr_supported::{closure#0}
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::vrr_supported::{closure#1}
+<smithay::backend::drm::surface::atomic::AtomicDrmSurface>::vrr_supported::{closure#2}
+<smithay::backend::drm::surface::atomic::AtomicRequest>::build_request::<&std::collections::hash::set::HashSet<drm::control::connector::Handle>, &[drm::control::connector::Handle; 0], [&smithay::backend::drm::surface::PlaneState; 1]>
+<smithay::backend::drm::surface::atomic::AtomicRequest>::build_request::<&std::collections::hash::set::HashSet<drm::control::connector::Handle>, [&drm::control::connector::Handle; 0], [&smithay::backend::drm::surface::PlaneState; 1]>
+<smithay::backend::drm::surface::atomic::AtomicRequest>::build_request::<&std::collections::hash::set::HashSet<drm::control::connector::Handle>, [&drm::control::connector::Handle; 1], [&smithay::backend::drm::surface::PlaneState; 1]>
+<smithay::backend::drm::surface::atomic::AtomicRequest>::build_request::<&std::collections::hash::set::HashSet<drm::control::connector::Handle>, std::collections::hash::set::Difference<drm::control::connector::Handle, std::hash::random::RandomState>, [&smithay::backend::drm::surface::PlaneState; 1]>
+<smithay::backend::drm::surface::atomic::DrmRotation as bitflags::traits::Flags>::all_named
+<smithay::backend::drm::surface::atomic::DrmRotation as bitflags::traits::Flags>::bits
+<smithay::backend::drm::surface::atomic::DrmRotation as bitflags::traits::Flags>::contains
+<smithay::backend::drm::surface::atomic::DrmRotation as bitflags::traits::Flags>::difference
+<smithay::backend::drm::surface::atomic::DrmRotation as bitflags::traits::Flags>::empty
+<smithay::backend::drm::surface::atomic::DrmRotation as bitflags::traits::Flags>::from_bits_retain
+<smithay::backend::drm::surface::atomic::DrmRotation as bitflags::traits::Flags>::from_name
+<smithay::backend::drm::surface::atomic::DrmRotation as bitflags::traits::Flags>::insert
+<smithay::backend::drm::surface::atomic::DrmRotation as bitflags::traits::Flags>::intersects
+<smithay::backend::drm::surface::atomic::DrmRotation as bitflags::traits::Flags>::is_empty
+<smithay::backend::drm::surface::atomic::DrmRotation as bitflags::traits::Flags>::iter_names
+<smithay::backend::drm::surface::atomic::DrmRotation as bitflags::traits::Flags>::remove
+<smithay::backend::drm::surface::atomic::DrmRotation as bitflags::traits::Flags>::union
+<smithay::backend::drm::surface::atomic::DrmRotation>::from_bits_retain
+<smithay::backend::drm::surface::atomic::DrmRotation>::iter
+<smithay::backend::drm::surface::atomic::_::InternalBitFlags as core::str::traits::FromStr>::from_str
+<smithay::backend::drm::surface::atomic::_::InternalBitFlags as core::str::traits::FromStr>::from_str::{closure#0}
+<smithay::backend::drm::surface::atomic::_::InternalBitFlags>::from_bits_retain
+<smithay::backend::drm::surface::atomic::_::InternalBitFlags>::is_empty
+<smithay::backend::drm::surface::atomic::_::InternalBitFlags>::iter
+<smithay::backend::drm::surface::DrmSurface>::add_connector
+<smithay::backend::drm::surface::DrmSurface>::async_page_flips
+<smithay::backend::drm::surface::DrmSurface>::clear
+<smithay::backend::drm::surface::DrmSurface>::clear_plane
+<smithay::backend::drm::surface::DrmSurface>::current_connectors
+<smithay::backend::drm::surface::DrmSurface>::current_mode
+<smithay::backend::drm::surface::DrmSurface>::pending_connectors
+<smithay::backend::drm::surface::DrmSurface>::remove_connector
+<smithay::backend::drm::surface::DrmSurface>::set_connectors
+<smithay::backend::drm::surface::DrmSurface>::span
+<smithay::backend::drm::surface::DrmSurface>::use_vrr
+<smithay::backend::drm::surface::DrmSurface>::vrr_enabled
+<smithay::backend::drm::surface::DrmSurface>::vrr_supported
+<smithay::backend::egl::context::EGLContext>::from_raw
+<smithay::backend::egl::context::EGLContext>::get_context_handle
+<smithay::backend::egl::context::EGLContext>::get_context_priority
+<smithay::backend::egl::context::EGLContext>::get_context_priority::{closure#0}
+<smithay::backend::egl::context::EGLContext>::new
+<smithay::backend::egl::context::EGLContext>::new_shared
+<smithay::backend::egl::context::EGLContext>::new_shared_with_config
+<smithay::backend::egl::context::EGLContext>::new_shared_with_config_and_priority
+<smithay::backend::egl::context::EGLContext>::new_shared_with_priority
+<smithay::backend::egl::context::EGLContext>::new_with_config_and_priority
+<smithay::backend::egl::context::PixelFormatRequirements>::_10f_bit
+<smithay::backend::egl::device::EGLDevice as smithay::backend::egl::native::EGLNativeDisplay>::identifier
+<smithay::backend::egl::device::EGLDevice as smithay::backend::egl::native::EGLNativeDisplay>::identifier::{closure#0}
+<smithay::backend::egl::device::EGLDevice as smithay::backend::egl::native::EGLNativeDisplay>::identifier::{closure#1}
+<smithay::backend::egl::device::EGLDevice as smithay::backend::egl::native::EGLNativeDisplay>::supported_platforms
+<smithay::backend::egl::device::EGLDevice as smithay::backend::egl::native::EGLNativeDisplay>::surface_type
+<smithay::backend::egl::device::EGLDevice>::drm_device_path
+<smithay::backend::egl::device::EGLDevice>::drm_device_path::{closure#0}
+<smithay::backend::egl::device::EGLDevice>::enumerate
+<smithay::backend::egl::device::EGLDevice>::enumerate::{closure#0}
+<smithay::backend::egl::device::EGLDevice>::enumerate::{closure#1}
+<smithay::backend::egl::device::EGLDevice>::enumerate::{closure#2}
+<smithay::backend::egl::device::EGLDevice>::enumerate::{closure#3}
+<smithay::backend::egl::device::EGLDevice>::enumerate::{closure#4}
+<smithay::backend::egl::device::EGLDevice>::enumerate::{closure#5}
+<smithay::backend::egl::device::EGLDevice>::get_device_handle
+<smithay::backend::egl::device::EGLDevice>::try_get_render_node
+<smithay::backend::egl::device::EGLDevice>::try_get_render_node::{closure#0}
+<smithay::backend::egl::device::EGLDevice>::try_get_render_node::{closure#1}
+<smithay::backend::egl::display::EGLDisplay>::create_dmabuf_from_image
+<smithay::backend::egl::display::EGLDisplay>::create_dmabuf_from_image::{closure#0}
+<smithay::backend::egl::display::EGLDisplay>::create_dmabuf_from_image::{closure#0}::{closure#0}
+<smithay::backend::egl::display::EGLDisplay>::create_dmabuf_from_image::{closure#0}::{closure#1}
+<smithay::backend::egl::display::EGLDisplay>::create_dmabuf_from_image::{closure#0}::{closure#2}
+<smithay::backend::egl::display::EGLDisplay>::create_dmabuf_from_image::{closure#1}
+<smithay::backend::egl::display::EGLDisplay>::from_raw
+<smithay::backend::egl::display::EGLDisplay>::from_raw::{closure#0}
+<smithay::backend::egl::display::EGLDisplay>::from_raw::{closure#1}
+<smithay::backend::egl::display::EGLDisplay>::from_raw::{closure#2}
+<smithay::backend::egl::display::EGLDisplay>::from_raw::{closure#3}
+<smithay::backend::egl::display::EGLDisplay>::from_raw::{closure#4}
+<smithay::backend::egl::display::EGLDisplay>::from_raw::{closure#5}
+<smithay::backend::egl::display::EGLDisplay>::from_raw::{closure#6}
+<smithay::backend::egl::display::EGLDisplay>::from_raw::{closure#7}
+<smithay::backend::egl::display::EGLDisplay>::from_raw::{closure#8}
+<smithay::backend::egl::display::EGLDisplay>::from_raw::{closure#9}
+<smithay::backend::egl::EglExtensionNotSupportedError as core::error::Error>::provide
+<smithay::backend::egl::EglExtensionNotSupportedError as thiserror::aserror::AsDynError>::as_dyn_error
+smithay::backend::egl::error::Error::DmabufExportFailed
+<smithay::backend::egl::error::Error::DmabufExportFailed as core::ops::function::FnOnce<(smithay::backend::egl::error::EGLError,)>>::call_once
+smithay::backend::egl::error::wrap_egl_call_bool::<<smithay::backend::egl::context::EGLContext>::get_context_priority::{closure#0}>
+smithay::backend::egl::error::wrap_egl_call_bool::<<smithay::backend::egl::device::EGLDevice>::enumerate::{closure#3}>
+smithay::backend::egl::error::wrap_egl_call_bool::<<smithay::backend::egl::device::EGLDevice>::enumerate::{closure#4}>
+smithay::backend::egl::error::wrap_egl_call_bool::<<smithay::backend::egl::display::EGLDisplay>::create_dmabuf_from_image::{closure#0}::{closure#0}>
+smithay::backend::egl::error::wrap_egl_call_bool::<<smithay::backend::egl::display::EGLDisplay>::create_dmabuf_from_image::{closure#0}::{closure#1}>
+smithay::backend::egl::error::wrap_egl_call_bool::<<smithay::backend::egl::display::EGLDisplay>::from_raw::{closure#5}>
+smithay::backend::egl::error::wrap_egl_call_bool::<<smithay::backend::egl::fence::EGLFence>::wait::{closure#0}>
+smithay::backend::egl::error::wrap_egl_call_ptr::<core::ffi::c_void, <smithay::backend::egl::fence::EGLFence>::import::{closure#0}>
+smithay::backend::egl::error::wrap_egl_call_ptr::<core::ffi::c_void, <smithay::backend::egl::fence::EGLFence>::import::{closure#0}>::{closure#0}
+smithay::backend::egl::error::wrap_egl_call_ptr::<core::ffi::c_void, <smithay::backend::egl::fence::EGLFence>::import::{closure#0}>::{closure#0}::{closure#0}
+smithay::backend::egl::error::wrap_egl_call_ptr::<i8, <smithay::backend::egl::device::EGLDevice>::drm_device_path::{closure#0}>
+smithay::backend::egl::error::wrap_egl_call_ptr::<i8, <smithay::backend::egl::device::EGLDevice>::drm_device_path::{closure#0}>::{closure#0}
+smithay::backend::egl::error::wrap_egl_call_ptr::<i8, <smithay::backend::egl::device::EGLDevice>::drm_device_path::{closure#0}>::{closure#0}::{closure#0}
+smithay::backend::egl::error::wrap_egl_call_ptr::<i8, <smithay::backend::egl::display::EGLDisplay>::from_raw::{closure#0}>
+smithay::backend::egl::error::wrap_egl_call_ptr::<i8, <smithay::backend::egl::display::EGLDisplay>::from_raw::{closure#0}>::{closure#0}
+smithay::backend::egl::error::wrap_egl_call_ptr::<i8, <smithay::backend::egl::display::EGLDisplay>::from_raw::{closure#0}>::{closure#0}::{closure#0}
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::context::EGLContext>::get_context_priority::{closure#0}>
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::context::EGLContext>::get_context_priority::{closure#0}>::{closure#0}
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::context::EGLContext>::get_context_priority::{closure#0}>::{closure#0}::{closure#0}
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::device::EGLDevice>::enumerate::{closure#3}>
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::device::EGLDevice>::enumerate::{closure#3}>::{closure#0}
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::device::EGLDevice>::enumerate::{closure#3}>::{closure#0}::{closure#0}
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::device::EGLDevice>::enumerate::{closure#4}>
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::device::EGLDevice>::enumerate::{closure#4}>::{closure#0}
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::device::EGLDevice>::enumerate::{closure#4}>::{closure#0}::{closure#0}
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::display::EGLDisplay>::create_dmabuf_from_image::{closure#0}::{closure#0}>
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::display::EGLDisplay>::create_dmabuf_from_image::{closure#0}::{closure#0}>::{closure#0}
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::display::EGLDisplay>::create_dmabuf_from_image::{closure#0}::{closure#0}>::{closure#0}::{closure#0}
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::display::EGLDisplay>::create_dmabuf_from_image::{closure#0}::{closure#1}>
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::display::EGLDisplay>::create_dmabuf_from_image::{closure#0}::{closure#1}>::{closure#0}
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::display::EGLDisplay>::create_dmabuf_from_image::{closure#0}::{closure#1}>::{closure#0}::{closure#0}
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::display::EGLDisplay>::from_raw::{closure#5}>
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::display::EGLDisplay>::from_raw::{closure#5}>::{closure#0}
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::display::EGLDisplay>::from_raw::{closure#5}>::{closure#0}::{closure#0}
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::fence::EGLFence>::wait::{closure#0}>
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::fence::EGLFence>::wait::{closure#0}>::{closure#0}
+smithay::backend::egl::error::wrap_egl_call::<u32, <smithay::backend::egl::fence::EGLFence>::wait::{closure#0}>::{closure#0}::{closure#0}
+<smithay::backend::egl::fence::EGLFence>::import
+<smithay::backend::egl::fence::EGLFence>::import::{closure#0}
+<smithay::backend::egl::fence::EGLFence>::supports_importing
+<smithay::backend::egl::fence::EGLFence>::wait
+<smithay::backend::egl::fence::EGLFence>::wait::{closure#0}
+smithay::backend::egl::ffi::egl::ExportDMABUFImageMESA
+smithay::backend::egl::ffi::egl::ExportDMABUFImageQueryMESA
+smithay::backend::egl::ffi::egl::GetCurrentSurface
+smithay::backend::egl::ffi::egl::QueryAPI
+smithay::backend::egl::ffi::egl::QueryDevicesEXT
+smithay::backend::egl::ffi::egl::QuerySurface
+smithay::backend::egl::ffi::egl::WaitSync
+<smithay::backend::egl::native::EGLSurfacelessDisplay as smithay::backend::egl::native::EGLNativeDisplay>::supported_platforms
+<smithay::backend::egl::native::X11DefaultDisplay as smithay::backend::egl::native::EGLNativeDisplay>::supported_platforms
+<smithay::backend::egl::surface::EGLSurface>::buffer_age
+<smithay::backend::egl::surface::EGLSurface>::buffer_age::{closure#0}
+<smithay::backend::egl::surface::EGLSurface>::buffer_age::{closure#1}
+<smithay::backend::egl::surface::EGLSurface>::buffer_age::{closure#1}::{closure#0}
+<smithay::backend::egl::surface::EGLSurface>::buffer_age::{closure#2}
+<smithay::backend::egl::surface::EGLSurface>::buffer_age::{closure#2}::{closure#0}
+<smithay::backend::egl::surface::EGLSurface>::config_id
+<smithay::backend::egl::surface::EGLSurface>::get_size
+<smithay::backend::egl::surface::EGLSurface>::get_size::{closure#0}
+<smithay::backend::egl::surface::EGLSurface>::get_size::{closure#1}
+<smithay::backend::egl::surface::EGLSurface>::get_size::{closure#1}::{closure#0}
+<smithay::backend::egl::surface::EGLSurface>::get_size::{closure#2}
+<smithay::backend::egl::surface::EGLSurface>::get_size::{closure#2}::{closure#0}
+<smithay::backend::egl::surface::EGLSurface>::get_surface_handle
+<smithay::backend::egl::surface::EGLSurface>::is_current
+<smithay::backend::input::tablet::_::InternalBitFlags as core::str::traits::FromStr>::from_str
+<smithay::backend::input::tablet::_::InternalBitFlags as core::str::traits::FromStr>::from_str::{closure#0}
+<smithay::backend::input::tablet::_::InternalBitFlags>::bits
+<smithay::backend::input::tablet::_::InternalBitFlags>::from_bits_retain
+<smithay::backend::input::tablet::_::InternalBitFlags>::is_empty
+<smithay::backend::input::tablet::_::InternalBitFlags>::iter
+<smithay::backend::input::tablet::TabletToolCapabilities as bitflags::traits::Flags>::all_named
+<smithay::backend::input::tablet::TabletToolCapabilities as bitflags::traits::Flags>::bits
+<smithay::backend::input::tablet::TabletToolCapabilities as bitflags::traits::Flags>::contains
+<smithay::backend::input::tablet::TabletToolCapabilities as bitflags::traits::Flags>::difference
+<smithay::backend::input::tablet::TabletToolCapabilities as bitflags::traits::Flags>::empty
+<smithay::backend::input::tablet::TabletToolCapabilities as bitflags::traits::Flags>::from_bits_retain
+<smithay::backend::input::tablet::TabletToolCapabilities as bitflags::traits::Flags>::from_name
+<smithay::backend::input::tablet::TabletToolCapabilities as bitflags::traits::Flags>::insert
+<smithay::backend::input::tablet::TabletToolCapabilities as bitflags::traits::Flags>::intersects
+<smithay::backend::input::tablet::TabletToolCapabilities as bitflags::traits::Flags>::is_empty
+<smithay::backend::input::tablet::TabletToolCapabilities as bitflags::traits::Flags>::iter_names
+<smithay::backend::input::tablet::TabletToolCapabilities as bitflags::traits::Flags>::remove
+<smithay::backend::input::tablet::TabletToolCapabilities as bitflags::traits::Flags>::union
+<smithay::backend::input::tablet::TabletToolCapabilities>::bits
+<smithay::backend::input::tablet::TabletToolCapabilities>::from_bits_retain
+<smithay::backend::input::tablet::TabletToolCapabilities>::iter
+<smithay::backend::input::UnusedEvent as smithay::backend::input::tablet::TabletPadEvent>::mode
+<smithay::backend::libinput::LibinputInputBackend>::context
+<smithay::backend::libinput::PointerScrollAxis as smithay::backend::input::Event<smithay::backend::libinput::LibinputInputBackend>>::device
+<smithay::backend::libinput::PointerScrollAxis as smithay::backend::input::PointerAxisEvent<smithay::backend::libinput::LibinputInputBackend>>::relative_direction
+smithay::backend::libinput::tablet::pad_axis_position
+<smithay::backend::renderer::damage::OutputDamageTracker>::mode
+<smithay::backend::renderer::DebugFlags as bitflags::traits::Flags>::all_named
+<smithay::backend::renderer::DebugFlags as bitflags::traits::Flags>::bits
+<smithay::backend::renderer::DebugFlags as bitflags::traits::Flags>::contains
+<smithay::backend::renderer::DebugFlags as bitflags::traits::Flags>::difference
+<smithay::backend::renderer::DebugFlags as bitflags::traits::Flags>::empty
+<smithay::backend::renderer::DebugFlags as bitflags::traits::Flags>::from_bits_retain
+<smithay::backend::renderer::DebugFlags as bitflags::traits::Flags>::from_name
+<smithay::backend::renderer::DebugFlags as bitflags::traits::Flags>::insert
+<smithay::backend::renderer::DebugFlags as bitflags::traits::Flags>::intersects
+<smithay::backend::renderer::DebugFlags as bitflags::traits::Flags>::is_empty
+<smithay::backend::renderer::DebugFlags as bitflags::traits::Flags>::iter_names
+<smithay::backend::renderer::DebugFlags as bitflags::traits::Flags>::remove
+<smithay::backend::renderer::DebugFlags as bitflags::traits::Flags>::union
+<smithay::backend::renderer::DebugFlags>::bits
+<smithay::backend::renderer::DebugFlags>::from_bits_retain
+<smithay::backend::renderer::DebugFlags>::iter
+<smithay::backend::renderer::element::Id>::downgrade
+<smithay::backend::renderer::element::Id>::unnamespaced
+<smithay::backend::renderer::element::memory::MemoryRenderBuffer>::from_memory
+<smithay::backend::renderer::element::memory::MemoryRenderBuffer>::render
+<smithay::backend::renderer::element::memory::RenderContext>::update_opaque_regions
+<smithay::backend::renderer::element::solid::SolidColorBuffer>::color
+<smithay::backend::renderer::element::solid::SolidColorRenderElement>::color
+<smithay::backend::renderer::element::surface::KindEvaluation>::from_fn
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::alpha
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::current_commit
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::damage_since
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::damage_since::{closure#0}
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::damage_since::{closure#0}::{closure#0}
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::damage_since::{closure#0}::{closure#1}
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::geometry
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::kind
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::location
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::opaque_regions
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::opaque_regions::{closure#0}
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::opaque_regions::{closure#0}::{closure#0}
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::opaque_regions::{closure#0}::{closure#0}::{closure#0}
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::opaque_regions::{closure#0}::{closure#0}::{closure#1}
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::src
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::transform
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture>>::damage_since
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture>>::damage_since::{closure#0}
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture>>::logical_size
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture>>::logical_size::{closure#0}
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture>>::logical_size::{closure#0}::{closure#0}
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture>>::logical_size::{closure#1}
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture>>::physical_size
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture>>::rect_to_global::<f64>
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture>>::rect_to_global::<f64>::{closure#0}
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture>>::scale
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture>>::src
+<smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture>>::src::{closure#0}
+<smithay::backend::renderer::element::utils::elements::ConstrainAlign as bitflags::traits::Flags>::all_named
+<smithay::backend::renderer::element::utils::elements::ConstrainAlign as bitflags::traits::Flags>::bits
+<smithay::backend::renderer::element::utils::elements::ConstrainAlign as bitflags::traits::Flags>::contains
+<smithay::backend::renderer::element::utils::elements::ConstrainAlign as bitflags::traits::Flags>::difference
+<smithay::backend::renderer::element::utils::elements::ConstrainAlign as bitflags::traits::Flags>::empty
+<smithay::backend::renderer::element::utils::elements::ConstrainAlign as bitflags::traits::Flags>::from_bits_retain
+<smithay::backend::renderer::element::utils::elements::ConstrainAlign as bitflags::traits::Flags>::from_name
+<smithay::backend::renderer::element::utils::elements::ConstrainAlign as bitflags::traits::Flags>::insert
+<smithay::backend::renderer::element::utils::elements::ConstrainAlign as bitflags::traits::Flags>::intersects
+<smithay::backend::renderer::element::utils::elements::ConstrainAlign as bitflags::traits::Flags>::is_empty
+<smithay::backend::renderer::element::utils::elements::ConstrainAlign as bitflags::traits::Flags>::iter_names
+<smithay::backend::renderer::element::utils::elements::ConstrainAlign as bitflags::traits::Flags>::remove
+<smithay::backend::renderer::element::utils::elements::ConstrainAlign as bitflags::traits::Flags>::union
+<smithay::backend::renderer::element::utils::elements::ConstrainAlign>::bits
+<smithay::backend::renderer::element::utils::elements::ConstrainAlign>::from_bits_retain
+<smithay::backend::renderer::element::utils::elements::ConstrainAlign>::iter
+<smithay::backend::renderer::element::utils::elements::_::InternalBitFlags as core::str::traits::FromStr>::from_str
+<smithay::backend::renderer::element::utils::elements::_::InternalBitFlags as core::str::traits::FromStr>::from_str::{closure#0}
+<smithay::backend::renderer::element::utils::elements::_::InternalBitFlags>::bits
+<smithay::backend::renderer::element::utils::elements::_::InternalBitFlags>::from_bits_retain
+<smithay::backend::renderer::element::utils::elements::_::InternalBitFlags>::is_empty
+<smithay::backend::renderer::element::utils::elements::_::InternalBitFlags>::iter
+<smithay::backend::renderer::element::WeakId>::upgrade
+<smithay::backend::renderer::gles::element::PixelShaderElement as smithay::backend::renderer::element::Element>::alpha
+<smithay::backend::renderer::gles::element::PixelShaderElement as smithay::backend::renderer::element::Element>::current_commit
+<smithay::backend::renderer::gles::element::PixelShaderElement as smithay::backend::renderer::element::Element>::geometry
+<smithay::backend::renderer::gles::element::PixelShaderElement as smithay::backend::renderer::element::Element>::id
+<smithay::backend::renderer::gles::element::PixelShaderElement as smithay::backend::renderer::element::Element>::kind
+<smithay::backend::renderer::gles::element::PixelShaderElement as smithay::backend::renderer::element::Element>::opaque_regions
+<smithay::backend::renderer::gles::element::PixelShaderElement as smithay::backend::renderer::element::Element>::opaque_regions::{closure#0}
+<smithay::backend::renderer::gles::element::PixelShaderElement as smithay::backend::renderer::element::Element>::src
+<smithay::backend::renderer::gles::element::PixelShaderElement as smithay::backend::renderer::element::RenderElement<smithay::backend::renderer::gles::GlesRenderer>>::draw
+<smithay::backend::renderer::gles::element::PixelShaderElement>::new
+<smithay::backend::renderer::gles::element::PixelShaderElement>::new::{closure#0}
+<smithay::backend::renderer::gles::element::PixelShaderElement>::resize
+<smithay::backend::renderer::gles::element::PixelShaderElement>::update_uniforms
+<smithay::backend::renderer::gles::element::PixelShaderElement>::update_uniforms::{closure#0}
+<smithay::backend::renderer::gles::element::TextureShaderElement as smithay::backend::renderer::element::Element>::alpha
+<smithay::backend::renderer::gles::element::TextureShaderElement as smithay::backend::renderer::element::Element>::current_commit
+<smithay::backend::renderer::gles::element::TextureShaderElement as smithay::backend::renderer::element::Element>::damage_since
+<smithay::backend::renderer::gles::element::TextureShaderElement as smithay::backend::renderer::element::Element>::geometry
+<smithay::backend::renderer::gles::element::TextureShaderElement as smithay::backend::renderer::element::Element>::id
+<smithay::backend::renderer::gles::element::TextureShaderElement as smithay::backend::renderer::element::Element>::kind
+<smithay::backend::renderer::gles::element::TextureShaderElement as smithay::backend::renderer::element::Element>::location
+<smithay::backend::renderer::gles::element::TextureShaderElement as smithay::backend::renderer::element::Element>::opaque_regions
+<smithay::backend::renderer::gles::element::TextureShaderElement as smithay::backend::renderer::element::Element>::src
+<smithay::backend::renderer::gles::element::TextureShaderElement as smithay::backend::renderer::element::Element>::transform
+<smithay::backend::renderer::gles::element::TextureShaderElement as smithay::backend::renderer::element::RenderElement<smithay::backend::renderer::gles::GlesRenderer>>::draw
+<smithay::backend::renderer::gles::element::TextureShaderElement>::new
+<smithay::backend::renderer::gles::element::TextureShaderElement>::new::{closure#0}
+<smithay::backend::renderer::gles::ffi::Gles2>::BlitFramebuffer
+<smithay::backend::renderer::gles::ffi::Gles2>::RenderbufferStorage
+smithay::backend::renderer::gles::format::gl_internal_format_to_fourcc
+smithay::backend::renderer::gles::format::gl_read_format_to_fourcc
+<smithay::backend::renderer::gles::GlesFrame as smithay::backend::renderer::BlitFrame<smithay::backend::renderer::gles::GlesTarget>>::blit_from
+<smithay::backend::renderer::gles::GlesFrame as smithay::backend::renderer::BlitFrame<smithay::backend::renderer::gles::GlesTarget>>::blit_to
+<smithay::backend::renderer::gles::GlesFrame as smithay::backend::renderer::Frame>::context_id
+<smithay::backend::renderer::gles::GlesFrame as smithay::backend::renderer::FrameContext<smithay::backend::renderer::gles::GlesRenderer>>::renderer
+<smithay::backend::renderer::gles::GlesFrame as smithay::backend::renderer::Frame>::output_size
+<smithay::backend::renderer::gles::GlesFrame as smithay::backend::renderer::Frame>::transformation
+<smithay::backend::renderer::gles::GlesFrame as smithay::backend::renderer::Frame>::wait
+<smithay::backend::renderer::gles::GlesFrame>::capabilities
+<smithay::backend::renderer::gles::GlesFrame>::clear_tex_program_override
+<smithay::backend::renderer::gles::GlesFrame>::debug_flags
+<smithay::backend::renderer::gles::GlesFrame>::egl_context
+<smithay::backend::renderer::gles::GlesFrameGuard as core::convert::AsMut<smithay::backend::renderer::gles::GlesRenderer>>::as_mut
+<smithay::backend::renderer::gles::GlesFrameGuard as core::ops::drop::Drop>::drop::{closure#0}
+<smithay::backend::renderer::gles::GlesFrame>::override_default_tex_program
+<smithay::backend::renderer::gles::GlesFrame>::projection
+<smithay::backend::renderer::gles::GlesFrame>::render_pixel_shader_to
+<smithay::backend::renderer::gles::GlesFrame>::render_pixel_shader_to::{closure#0}
+<smithay::backend::renderer::gles::GlesFrame>::render_pixel_shader_to::{closure#1}
+<smithay::backend::renderer::gles::GlesFrame>::render_pixel_shader_to::{closure#1}::{closure#0}
+<smithay::backend::renderer::gles::GlesFrame>::render_pixel_shader_to::{closure#2}
+<smithay::backend::renderer::gles::GlesRenderbuffer>::format
+<smithay::backend::renderer::gles::GlesRenderbuffer>::size
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::Bind<smithay::backend::allocator::dmabuf::Dmabuf>>::supported_formats
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::Bind<smithay::backend::renderer::gles::GlesRenderbuffer>>::bind
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::Bind<smithay::backend::renderer::gles::GlesRenderbuffer>>::bind::{closure#0}
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::Bind<smithay::backend::renderer::gles::GlesRenderbuffer>>::bind::{closure#1}
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::Bind<smithay::backend::renderer::gles::GlesRenderbuffer>>::bind::{closure#1}::{closure#0}
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::Bind<smithay::backend::renderer::gles::GlesRenderbuffer>>::bind::{closure#1}::{closure#0}::{closure#0}
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::Blit>::blit
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::ExportMem>::can_read_texture
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::ExportMem>::copy_texture
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::ImportDma>::has_dmabuf_format
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::ImportMem>::mem_formats
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::Offscreen<smithay::backend::renderer::gles::GlesRenderbuffer>>::create_buffer
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::Renderer>::downscale_filter
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::Renderer>::invalidate_caches
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::Renderer>::upscale_filter
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::Renderer>::wait
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::Renderer>::wait::{closure#0}
+<smithay::backend::renderer::gles::GlesRenderer as smithay::backend::renderer::Renderer>::wait::{closure#1}
+<smithay::backend::renderer::gles::GlesRenderer>::capabilities
+<smithay::backend::renderer::gles::GlesRenderer>::is_software
+<smithay::backend::renderer::gles::GlesTarget as smithay::backend::renderer::Texture>::format
+<smithay::backend::renderer::gles::GlesTarget as smithay::backend::renderer::Texture>::height
+<smithay::backend::renderer::gles::GlesTarget as smithay::backend::renderer::Texture>::size
+<smithay::backend::renderer::gles::GlesTarget as smithay::backend::renderer::Texture>::width
+<smithay::backend::renderer::gles::texture::GlesMapping as smithay::backend::renderer::Texture>::format
+<smithay::backend::renderer::gles::texture::GlesMapping as smithay::backend::renderer::Texture>::height
+<smithay::backend::renderer::gles::texture::GlesMapping as smithay::backend::renderer::TextureMapping>::flipped
+<smithay::backend::renderer::gles::texture::GlesMapping as smithay::backend::renderer::TextureMapping>::format
+<smithay::backend::renderer::gles::texture::GlesMapping as smithay::backend::renderer::Texture>::width
+<smithay::backend::renderer::gles::texture::GlesTexture as smithay::backend::renderer::Texture>::format
+<smithay::backend::renderer::gles::texture::GlesTexture as smithay::backend::renderer::Texture>::height
+<smithay::backend::renderer::gles::texture::GlesTexture as smithay::backend::renderer::Texture>::width
+<smithay::backend::renderer::gles::texture::GlesTexture>::is_unique_reference
+<smithay::backend::renderer::gles::texture::GlesTexture>::is_y_inverted
+<smithay::backend::renderer::gles::texture::GlesTexture>::tex_id
+<smithay::backend::renderer::gles::uniform::Uniform>::into_owned
+<smithay::backend::renderer::gles::uniform::UniformName>::into_owned
+<smithay::backend::renderer::_::InternalBitFlags as core::str::traits::FromStr>::from_str
+<smithay::backend::renderer::_::InternalBitFlags as core::str::traits::FromStr>::from_str::{closure#0}
+<smithay::backend::renderer::_::InternalBitFlags>::bits
+<smithay::backend::renderer::_::InternalBitFlags>::from_bits_retain
+<smithay::backend::renderer::_::InternalBitFlags>::iter
+<smithay::backend::renderer::multigpu::MultiTexture as smithay::backend::renderer::Texture>::format
+<smithay::backend::renderer::multigpu::MultiTexture as smithay::backend::renderer::Texture>::height
+<smithay::backend::renderer::multigpu::MultiTexture as smithay::backend::renderer::Texture>::size
+<smithay::backend::renderer::multigpu::MultiTexture as smithay::backend::renderer::Texture>::width
+<smithay::backend::renderer::multigpu::MultiTexture>::from_surface
+<smithay::backend::renderer::multigpu::MultiTexture>::from_surface::{closure#0}
+<smithay::backend::renderer::multigpu::MultiTexture>::from_surface::{closure#1}
+<smithay::backend::renderer::multigpu::MultiTexture>::new
+<smithay::backend::renderer::sync::SyncPoint>::contains_fence
+<smithay::backend::renderer::sync::SyncPoint>::get::<smithay::backend::egl::fence::EGLFence>
+<smithay::backend::renderer::sync::SyncPoint>::get::<smithay::backend::egl::fence::EGLFence>::{closure#0}
+<smithay::backend::renderer::sync::SyncPoint>::is_reached
+<smithay::backend::renderer::sync::SyncPoint>::is_reached::{closure#0}
+<smithay::backend::renderer::utils::DamageBag<i32, smithay::utils::geometry::Buffer>>::add::<alloc::vec::Vec<smithay::utils::geometry::Rectangle<i32, smithay::utils::geometry::Buffer>>>
+<smithay::backend::renderer::utils::DamageSet<i32, smithay::utils::geometry::Physical> as core::iter::traits::collect::FromIterator<smithay::utils::geometry::Rectangle<i32, smithay::utils::geometry::Physical>>>::from_iter::<core::iter::adapters::filter_map::FilterMap<smithay::backend::renderer::utils::DamageSetIter<i32, smithay::utils::geometry::Buffer>, <smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::damage_since::{closure#0}>>
+<smithay::backend::renderer::utils::DamageSetIter<i32, smithay::utils::geometry::Buffer> as core::iter::traits::iterator::Iterator>::filter_map::<smithay::utils::geometry::Rectangle<i32, smithay::utils::geometry::Physical>, <smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::damage_since::{closure#0}>
+<smithay::backend::renderer::utils::DamageSetIter<i32, smithay::utils::geometry::Buffer> as core::iter::traits::iterator::Iterator>::find_map::<smithay::utils::geometry::Rectangle<i32, smithay::utils::geometry::Physical>, &mut <smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::damage_since::{closure#0}>
+<smithay::backend::renderer::utils::DamageSetIter<i32, smithay::utils::geometry::Buffer> as core::iter::traits::iterator::Iterator>::try_fold::<(), core::iter::traits::iterator::Iterator::find_map::check<smithay::utils::geometry::Rectangle<i32, smithay::utils::geometry::Buffer>, smithay::utils::geometry::Rectangle<i32, smithay::utils::geometry::Physical>, &mut <smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::damage_since::{closure#0}>::{closure#0}, core::ops::control_flow::ControlFlow<smithay::utils::geometry::Rectangle<i32, smithay::utils::geometry::Physical>>>
+<smithay::backend::renderer::utils::DamageSnapshot<i32, smithay::utils::geometry::Buffer>>::add::<alloc::vec::Vec<smithay::utils::geometry::Rectangle<i32, smithay::utils::geometry::Buffer>>>
+<smithay::backend::renderer::utils::DamageSnapshot<i32, smithay::utils::geometry::Buffer>>::add::<alloc::vec::Vec<smithay::utils::geometry::Rectangle<i32, smithay::utils::geometry::Buffer>>>::{closure#0}
+<smithay::backend::renderer::utils::OpaqueRegions<i32, smithay::utils::geometry::Physical> as core::iter::traits::collect::FromIterator<smithay::utils::geometry::Rectangle<i32, smithay::utils::geometry::Physical>>>::from_iter::<core::iter::adapters::filter_map::FilterMap<core::slice::iter::Iter<smithay::utils::geometry::Rectangle<i32, smithay::utils::geometry::Logical>>, <smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::texture::GlesTexture> as smithay::backend::renderer::element::Element>::opaque_regions::{closure#0}::{closure#0}>>
+<smithay::backend::renderer::utils::OpaqueRegions<i32, smithay::utils::geometry::Physical> as core::iter::traits::collect::FromIterator<smithay::utils::geometry::Rectangle<i32, smithay::utils::geometry::Physical>>>::from_iter::<core::iter::adapters::map::Map<core::slice::iter::Iter<smithay::utils::geometry::Rectangle<i32, smithay::utils::geometry::Logical>>, <smithay::backend::renderer::gles::element::PixelShaderElement as smithay::backend::renderer::element::Element>::opaque_regions::{closure#0}>>
+<smithay::backend::renderer::utils::wayland::Buffer>::with_explicit
+<smithay::backend::renderer::utils::wayland::Buffer>::with_implicit
+<smithay::backend::renderer::utils::wayland::RendererSurfaceState>::buffer_size
+<smithay::backend::renderer::utils::wayland::RendererSurfaceState>::buffer_size::{closure#0}
+<smithay::backend::renderer::utils::wayland::RendererSurfaceState>::damage
+<smithay::backend::session::libseat::LibSeatSession as smithay::backend::session::Session>::is_active
+<smithay::backend::session::libseat::LibSeatSessionNotifier>::session
+smithay::backend::udev::driver
+smithay::backend::udev::driver::{closure#0}
+smithay::backend::udev::driver::{closure#1}
+<smithay::backend::udev::UdevBackend>::device_list
+<smithay::backend::udev::UdevDevices>::device_list
+<smithay::backend::winit::input::WinitGestureHoldBeginEvent as smithay::backend::input::Event<smithay::backend::winit::input::WinitInput>>::device
+<smithay::backend::winit::input::WinitGestureHoldEndEvent as smithay::backend::input::Event<smithay::backend::winit::input::WinitInput>>::device
+<smithay::backend::winit::input::WinitGesturePinchBeginEvent as smithay::backend::input::Event<smithay::backend::winit::input::WinitInput>>::device
+<smithay::backend::winit::input::WinitGesturePinchEndEvent as smithay::backend::input::Event<smithay::backend::winit::input::WinitInput>>::device
+<smithay::backend::winit::input::WinitGesturePinchUpdateEvent as smithay::backend::input::Event<smithay::backend::winit::input::WinitInput>>::device
+<smithay::backend::winit::input::WinitKeyboardInputEvent as smithay::backend::input::Event<smithay::backend::winit::input::WinitInput>>::device
+<smithay::backend::winit::input::WinitKeyboardInputEvent as smithay::backend::input::KeyboardKeyEvent<smithay::backend::winit::input::WinitInput>>::count
+<smithay::backend::winit::input::WinitMouseInputEvent as smithay::backend::input::Event<smithay::backend::winit::input::WinitInput>>::device
+<smithay::backend::winit::input::WinitMouseMovedEvent as smithay::backend::input::AbsolutePositionEvent<smithay::backend::winit::input::WinitInput>>::x
+<smithay::backend::winit::input::WinitMouseMovedEvent as smithay::backend::input::AbsolutePositionEvent<smithay::backend::winit::input::WinitInput>>::y
+<smithay::backend::winit::input::WinitMouseMovedEvent as smithay::backend::input::Event<smithay::backend::winit::input::WinitInput>>::device
+<smithay::backend::winit::input::WinitMouseWheelEvent as smithay::backend::input::Event<smithay::backend::winit::input::WinitInput>>::device
+<smithay::backend::winit::input::WinitMouseWheelEvent as smithay::backend::input::PointerAxisEvent<smithay::backend::winit::input::WinitInput>>::relative_direction
+<smithay::backend::winit::input::WinitTouchCancelledEvent as smithay::backend::input::Event<smithay::backend::winit::input::WinitInput>>::device
+<smithay::backend::winit::input::WinitTouchCancelledEvent as smithay::backend::input::Event<smithay::backend::winit::input::WinitInput>>::time
+<smithay::backend::winit::input::WinitTouchCancelledEvent as smithay::backend::input::TouchEvent<smithay::backend::winit::input::WinitInput>>::slot
+<smithay::backend::winit::input::WinitTouchEndedEvent as smithay::backend::input::Event<smithay::backend::winit::input::WinitInput>>::device
+<smithay::backend::winit::input::WinitTouchEndedEvent as smithay::backend::input::Event<smithay::backend::winit::input::WinitInput>>::time
+<smithay::backend::winit::input::WinitTouchEndedEvent as smithay::backend::input::TouchEvent<smithay::backend::winit::input::WinitInput>>::slot
+<smithay::backend::winit::input::WinitTouchMovedEvent as smithay::backend::input::AbsolutePositionEvent<smithay::backend::winit::input::WinitInput>>::x
+<smithay::backend::winit::input::WinitTouchMovedEvent as smithay::backend::input::AbsolutePositionEvent<smithay::backend::winit::input::WinitInput>>::x_transformed
+<smithay::backend::winit::input::WinitTouchMovedEvent as smithay::backend::input::AbsolutePositionEvent<smithay::backend::winit::input::WinitInput>>::y
+<smithay::backend::winit::input::WinitTouchMovedEvent as smithay::backend::input::AbsolutePositionEvent<smithay::backend::winit::input::WinitInput>>::y_transformed
+<smithay::backend::winit::input::WinitTouchMovedEvent as smithay::backend::input::Event<smithay::backend::winit::input::WinitInput>>::device
+<smithay::backend::winit::input::WinitTouchMovedEvent as smithay::backend::input::Event<smithay::backend::winit::input::WinitInput>>::time
+<smithay::backend::winit::input::WinitTouchMovedEvent as smithay::backend::input::TouchEvent<smithay::backend::winit::input::WinitInput>>::slot
+<smithay::backend::winit::input::WinitTouchStartedEvent as smithay::backend::input::AbsolutePositionEvent<smithay::backend::winit::input::WinitInput>>::x
+<smithay::backend::winit::input::WinitTouchStartedEvent as smithay::backend::input::AbsolutePositionEvent<smithay::backend::winit::input::WinitInput>>::x_transformed
+<smithay::backend::winit::input::WinitTouchStartedEvent as smithay::backend::input::AbsolutePositionEvent<smithay::backend::winit::input::WinitInput>>::y
+<smithay::backend::winit::input::WinitTouchStartedEvent as smithay::backend::input::AbsolutePositionEvent<smithay::backend::winit::input::WinitInput>>::y_transformed
+<smithay::backend::winit::input::WinitTouchStartedEvent as smithay::backend::input::Event<smithay::backend::winit::input::WinitInput>>::device
+<smithay::backend::winit::input::WinitTouchStartedEvent as smithay::backend::input::Event<smithay::backend::winit::input::WinitInput>>::time
+<smithay::backend::winit::input::WinitTouchStartedEvent as smithay::backend::input::TouchEvent<smithay::backend::winit::input::WinitInput>>::slot
+<smithay::backend::winit::input::WinitVirtualDevice as smithay::backend::input::Device>::has_capability
+<smithay::backend::winit::input::WinitVirtualDevice as smithay::backend::input::Device>::id
+<smithay::backend::winit::input::WinitVirtualDevice as smithay::backend::input::Device>::name
+<smithay::backend::winit::input::WinitVirtualDevice as smithay::backend::input::Device>::syspath
+<smithay::backend::winit::input::WinitVirtualDevice as smithay::backend::input::Device>::usb_id
+<smithay::desktop::space::element::wayland::SurfaceTree>::from_surface
+<smithay::desktop::wayland::layer::LayerMap>::cleanup
+<smithay::desktop::wayland::layer::LayerMap>::cleanup::{closure#0}
+<smithay::desktop::wayland::layer::LayerMap>::cleanup::{closure#1}
+<smithay::desktop::wayland::layer::LayerMap>::layers_on
+<smithay::desktop::wayland::layer::LayerMap>::len
+<smithay::desktop::wayland::layer::LayerSurface as smithay::utils::alive_tracker::IsAlive>::alive
+<smithay::desktop::wayland::layer::LayerSurface>::bbox
+<smithay::desktop::wayland::layer::LayerSurface>::bbox_with_popups
+<smithay::desktop::wayland::layer::LayerSurface>::can_receive_keyboard_focus
+<smithay::desktop::wayland::layer::LayerSurface>::can_receive_keyboard_focus::{closure#0}
+<smithay::desktop::wayland::layer::LayerSurface>::namespace
+<smithay::desktop::wayland::utils::OutputPresentationFeedback>::output
+smithay::desktop::wayland::utils::surface_presentation_feedback_flags_from_states
+smithay::desktop::wayland::utils::surface_presentation_feedback_flags_from_states::{closure#0}
+smithay::desktop::wayland::utils::surface_presentation_feedback_flags_from_states::{closure#1}
+<smithay::desktop::wayland::window::_::InternalBitFlags as core::str::traits::FromStr>::from_str
+<smithay::desktop::wayland::window::_::InternalBitFlags as core::str::traits::FromStr>::from_str::{closure#0}
+<smithay::desktop::wayland::window::_::InternalBitFlags>::bits
+<smithay::desktop::wayland::window::_::InternalBitFlags>::from_bits_retain
+<smithay::desktop::wayland::window::_::InternalBitFlags>::is_empty
+<smithay::desktop::wayland::window::_::InternalBitFlags>::iter
+<smithay::desktop::wayland::window::WeakWindow>::upgrade
+smithay::desktop::wayland::window::Window
+<smithay::desktop::wayland::window::Window as core::ops::function::FnOnce<(alloc::sync::Arc<smithay::desktop::wayland::window::WindowInner>,)>>::call_once
+<smithay::desktop::wayland::window::Window>::downgrade
+<smithay::desktop::wayland::window::Window>::id
+<smithay::desktop::wayland::window::Window>::new
+<smithay::desktop::wayland::window::Window>::override_z_index
+<smithay::desktop::wayland::window::Window>::send_ping
+<smithay::desktop::wayland::window::WindowSurfaceType as bitflags::traits::Flags>::all_named
+<smithay::desktop::wayland::window::WindowSurfaceType as bitflags::traits::Flags>::bits
+<smithay::desktop::wayland::window::WindowSurfaceType as bitflags::traits::Flags>::contains
+<smithay::desktop::wayland::window::WindowSurfaceType as bitflags::traits::Flags>::difference
+<smithay::desktop::wayland::window::WindowSurfaceType as bitflags::traits::Flags>::empty
+<smithay::desktop::wayland::window::WindowSurfaceType as bitflags::traits::Flags>::from_bits_retain
+<smithay::desktop::wayland::window::WindowSurfaceType as bitflags::traits::Flags>::from_name
+<smithay::desktop::wayland::window::WindowSurfaceType as bitflags::traits::Flags>::insert
+<smithay::desktop::wayland::window::WindowSurfaceType as bitflags::traits::Flags>::intersects
+<smithay::desktop::wayland::window::WindowSurfaceType as bitflags::traits::Flags>::is_empty
+<smithay::desktop::wayland::window::WindowSurfaceType as bitflags::traits::Flags>::iter_names
+<smithay::desktop::wayland::window::WindowSurfaceType as bitflags::traits::Flags>::remove
+<smithay::desktop::wayland::window::WindowSurfaceType as bitflags::traits::Flags>::union
+<smithay::desktop::wayland::window::WindowSurfaceType>::bits
+<smithay::desktop::wayland::window::WindowSurfaceType>::from_bits_retain
+<smithay::desktop::wayland::window::WindowSurfaceType>::iter
+<smithay::input::keyboard::KeysymHandle>::modified_syms
+<smithay::input::keyboard::KeysymHandle>::new
+<smithay::input::keyboard::KeysymHandle>::raw_syms
+<smithay::input::keyboard::KeysymHandle>::xkb
+<smithay::input::keyboard::Layout as core::ops::function::FnOnce<(u32,)>>::call_once
+<smithay::input::keyboard::modifiers_state::ModifiersState>::serialize_back
+<smithay::input::keyboard::Xkb>::active_layout
+<smithay::input::keyboard::Xkb>::active_layout::{closure#0}
+<smithay::input::keyboard::Xkb>::context
+<smithay::input::keyboard::XkbContext>::cycle_next_layout
+<smithay::input::keyboard::XkbContext>::cycle_prev_layout
+<smithay::input::keyboard::XkbContext>::set_layout
+<smithay::input::keyboard::XkbContext>::xkb
+<smithay::input::keyboard::Xkb>::keymap
+<smithay::input::keyboard::Xkb>::keymap_as_string
+<smithay::input::keyboard::Xkb>::layout_name
+<smithay::input::keyboard::Xkb>::state
+<smithay::input::pointer::AxisFrame>::relative_direction
+<smithay::input::tablet::Tablet>::descriptor
+<smithay::input::tablet::Tablet>::downgrade
+<smithay::input::tablet::Tablet>::new
+<smithay::input::tablet::Tablet>::new_bound
+<smithay::input::tablet::tool::AxisFrame>::distance
+<smithay::input::tablet::tool::AxisFrame>::new
+<smithay::input::tablet::tool::AxisFrame>::pressure
+<smithay::input::tablet::tool::AxisFrame>::rotation
+<smithay::input::tablet::tool::AxisFrame>::slider
+<smithay::input::tablet::tool::AxisFrame>::tilt
+<smithay::input::tablet::tool::AxisFrame>::wheel
+<smithay::input::tablet::WeakTablet>::is_alive
+<smithay::input::tablet::WeakTablet>::upgrade
+<smithay::input::tablet::WeakTablet>::upgrade::{closure#0}
+<smithay::output::Mode as <[_]>::to_vec_in::ConvertVec>::to_vec::<alloc::alloc::Global>
+<smithay::output::Output>::add_mode
+<smithay::output::Output>::add_mode::{closure#0}
+<smithay::output::Output>::current_location
+<smithay::output::Output>::delete_mode
+<smithay::output::Output>::delete_mode::{closure#0}
+<smithay::output::Output>::modes
+<smithay::output::Output>::owns
+<smithay::output::Output>::owns::{closure#0}
+<smithay::output::Output>::owns_xdg_output
+<smithay::output::Output>::owns_xdg_output::{closure#0}
+<smithay::output::Output>::owns_xdg_output::{closure#0}::{closure#0}
+<smithay::output::Output>::physical_properties
+<smithay::output::Output>::preferred_mode
+smithay::utils::clock::saturating_sub_timespec
+<smithay::utils::DeadResource as core::error::Error>::provide
+<smithay::utils::DeadResource as thiserror::aserror::AsDynError>::as_dyn_error
+<smithay::utils::geometry::Rectangle<f64, smithay::utils::geometry::Buffer>>::from_size
+<smithay::utils::geometry::Rectangle<i32, smithay::utils::geometry::Logical> as core::slice::cmp::SlicePartialEq<smithay::utils::geometry::Rectangle<i32, smithay::utils::geometry::Logical>>>::equal_same_length
+<smithay::utils::geometry::Rectangle<i32, smithay::utils::geometry::Logical>>::to_physical_precise_round::<f64, i32, smithay::utils::geometry::Scale<f64>>
+<smithay::utils::geometry::Size<f64, smithay::utils::geometry::Logical>>::to_buffer::<f64>
+<smithay::utils::geometry::Transform>::flipped
+<smithay::utils::serial::SerialCounter>::new
+<smithay::utils::signaling::SignalToken>::leak
+<smithay::utils::user_data::UserData>::get::<core::cell::RefCell<smithay::wayland::compositor::tree::SuggestedSurfaceState>>
+<smithay::utils::user_data::UserDataMap>::get::<core::cell::RefCell<smithay::wayland::compositor::tree::SuggestedSurfaceState>>
+<smithay::utils::user_data::UserDataMap>::get_or_insert::<core::cell::RefCell<smithay::wayland::compositor::tree::SuggestedSurfaceState>, smithay::wayland::compositor::send_surface_state::{closure#0}>
+<smithay::utils::user_data::UserDataMap>::get_or_insert::<core::cell::RefCell<smithay::wayland::compositor::tree::SuggestedSurfaceState>, smithay::wayland::compositor::send_surface_state::{closure#0}>::{closure#0}
+<smithay::utils::user_data::UserDataMap>::insert::<core::cell::RefCell<smithay::wayland::compositor::tree::SuggestedSurfaceState>, smithay::wayland::compositor::send_surface_state::{closure#0}>
+<smithay::utils::user_data::UserData>::set::<core::cell::RefCell<smithay::wayland::compositor::tree::SuggestedSurfaceState>, smithay::wayland::compositor::send_surface_state::{closure#0}>
+<smithay::utils::user_data::UserData>::set::<core::cell::RefCell<smithay::wayland::compositor::tree::SuggestedSurfaceState>, smithay::wayland::compositor::send_surface_state::{closure#0}>::{closure#0}
+<smithay::wayland::alpha_modifier::AlphaModifierState>::global
+<smithay::wayland::alpha_modifier::AlphaModifierSurfaceCachedState>::multiplier
+<smithay::wayland::alpha_modifier::AlphaModifierSurfaceCachedState>::multiplier_f64
+<smithay::wayland::alpha_modifier::AlphaModifierSurfaceCachedState>::multiplier_f64::{closure#0}
+<smithay::wayland::color_management::ColorManagementState>::global
+<smithay::wayland::color_management::ColorManagementState>::output_changed
+<smithay::wayland::color_management::ColorManagementState>::output_changed::{closure#0}
+<smithay::wayland::color_management::ColorManagementState>::output_changed::{closure#1}
+<smithay::wayland::color_management::ColorManagementState>::output_changed::{closure#2}
+<smithay::wayland::color_management::ColorManagementState>::preferred_changed
+<smithay::wayland::color_management::ColorManagementState>::preferred_changed::{closure#0}
+<smithay::wayland::color_management::ColorManagementState>::preferred_changed::{closure#1}
+<smithay::wayland::color_management::ColorManagementState>::preferred_changed::{closure#2}
+smithay::wayland::color_management::surface::send_preferred_changed
+<smithay::wayland::commit_timing::CommitTimingManagerState>::global
+<smithay::wayland::commit_timing::CommitTimingManagerState>::is_managed
+<smithay::wayland::compositor::CompositorClientState>::last_touch_frame
+<smithay::wayland::compositor::CompositorClientState>::set_client_scale
+<smithay::wayland::compositor::CompositorClientState>::set_last_touch_frame
+<smithay::wayland::compositor::CompositorState>::compositor_global
+<smithay::wayland::compositor::CompositorState>::subcompositor_global
+smithay::wayland::compositor::get_children
+<smithay::wayland::compositor::handlers::SubsurfaceUserData>::surface
+smithay::wayland::compositor::remove_post_commit_hook
+smithay::wayland::compositor::send_surface_state
+smithay::wayland::compositor::send_surface_state::{closure#0}
+<smithay::wayland::compositor::tree::PrivateSurfaceData>::remove_post_commit_hook
+<smithay::wayland::compositor::tree::PrivateSurfaceData>::remove_post_commit_hook::{closure#0}
+<smithay::wayland::compositor::tree::PrivateSurfaceData>::with_states::<bool, <smithay::wayland::shell::wlr_layer::LayerSurface>::with_cached_state<<smithay::desktop::wayland::layer::LayerSurface>::can_receive_keyboard_focus::{closure#0}, bool>::{closure#0}>
+<smithay::wayland::compositor::tree::PrivateSurfaceData>::with_states::<bool, <smithay::wayland::shell::xdg::PopupSurface>::has_pending_changes::{closure#0}>
+smithay::wayland::compositor::with_states::<<smithay::wayland::shell::wlr_layer::LayerSurface>::with_cached_state<<smithay::desktop::wayland::layer::LayerSurface>::can_receive_keyboard_focus::{closure#0}, bool>::{closure#0}, bool>
+smithay::wayland::compositor::with_states::<<smithay::wayland::shell::xdg::PopupSurface>::has_pending_changes::{closure#0}, bool>
+<smithay::wayland::content_type::ContentTypeState>::global
+<smithay::wayland::content_type::ContentTypeSurfaceCachedState>::content_type
+<smithay::wayland::cursor_shape::CursorShapeManagerState>::global
+<smithay::wayland::dmabuf::DmabufState>::set_default_feedback
+<smithay::wayland::dmabuf::DmabufState>::set_default_feedback::{closure#0}
+<smithay::wayland::dmabuf::DmabufState>::set_default_feedback::{closure#1}
+smithay::wayland::dmabuf::global_id::remove
+<smithay::wayland::dmabuf::ImportNotifier>::client
+<smithay::wayland::dmabuf::ImportNotifier>::incomplete
+<smithay::wayland::dmabuf::ImportNotifier>::invalid_dimensions
+<smithay::wayland::dmabuf::ImportNotifier>::invalid_format
+<smithay::wayland::drm_lease::DrmLeaseBuilder>::new
+<smithay::wayland::drm_lease::DrmLease>::connectors
+<smithay::wayland::drm_lease::DrmLease>::planes
+<smithay::wayland::drm_lease::DrmLeaseState>::node
+<smithay::wayland::drm_lease::DrmLeaseState>::suspend
+<smithay::wayland::drm_syncobj::CloseGuard>::update_device
+<smithay::wayland::drm_syncobj::DrmSyncobjState>::close_device
+<smithay::wayland::drm_syncobj::DrmSyncobjState>::into_global
+<smithay::wayland::drm_syncobj::DrmSyncobjState>::update_device
+<smithay::wayland::drm_syncobj::DrmSyncobjState>::update_device::{closure#0}
+<smithay::wayland::drm_syncobj::sync_point::DrmSyncPoint as smithay::backend::renderer::sync::Fence>::export
+<smithay::wayland::drm_syncobj::sync_point::DrmSyncPoint as smithay::backend::renderer::sync::Fence>::is_exportable
+<smithay::wayland::drm_syncobj::sync_point::DrmSyncPoint as smithay::backend::renderer::sync::Fence>::is_signaled
+<smithay::wayland::drm_syncobj::sync_point::DrmSyncPoint as smithay::backend::renderer::sync::Fence>::is_signaled::{closure#0}
+<smithay::wayland::drm_syncobj::sync_point::DrmSyncPoint as smithay::backend::renderer::sync::Fence>::wait
+<smithay::wayland::drm_syncobj::sync_point::DrmSyncPoint as smithay::backend::renderer::sync::Fence>::wait::{closure#0}
+<smithay::wayland::drm_syncobj::sync_point::DrmSyncPoint>::export_sync_file
+<smithay::wayland::drm_syncobj::sync_point::DrmSyncPoint>::import_sync_file
+<smithay::wayland::drm_syncobj::sync_point::DrmSyncPoint>::point
+<smithay::wayland::drm_syncobj::sync_point::DrmSyncPoint>::timeline
+<smithay::wayland::drm_syncobj::sync_point::DrmSyncPoint>::wait
+<smithay::wayland::drm_syncobj::sync_point::DrmTimelineDeviceSpecific>::invalidate
+<smithay::wayland::drm_syncobj::sync_point::DrmTimelineDeviceSpecific>::invalidate::{closure#0}
+<smithay::wayland::drm_syncobj::sync_point::DrmTimelineInner>::invalidate
+<smithay::wayland::drm_syncobj::sync_point::DrmTimelineInner>::update_device
+<smithay::wayland::drm_syncobj::sync_point::DrmTimelineInner>::update_device::{closure#0}
+<smithay::wayland::drm_syncobj::sync_point::DrmTimelineInner>::update_device::{closure#0}::{closure#0}
+<smithay::wayland::drm_syncobj::sync_point::DrmTimeline>::query_signalled_point
+<smithay::wayland::fifo::FifoManagerState>::global
+<smithay::wayland::fifo::FifoManagerState>::is_managed
+<smithay::wayland::fixes::FixesState>::global
+<smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle>::resources
+<smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle>::resources::{closure#0}
+<smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle>::resources_for_client
+<smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle>::resources_for_client::{closure#0}
+<smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle>::resources_for_client::{closure#0}::{closure#0}
+<smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle>::user_data
+<smithay::wayland::foreign_toplevel_list::ForeignToplevelListState>::cleanup_closed_handles
+<smithay::wayland::foreign_toplevel_list::ForeignToplevelListState>::cleanup_closed_handles::{closure#0}
+<smithay::wayland::foreign_toplevel_list::ForeignToplevelListState>::global
+<smithay::wayland::fractional_scale::FractionalScaleManagerState>::global
+<smithay::wayland::fractional_scale::FractionalScaleState>::preferred_scale
+<smithay::wayland::idle_inhibit::IdleInhibitManagerState>::global
+<smithay::wayland::idle_notify::IdleNotificationUserData>::is_idle
+<smithay::wayland::idle_notify::IdleNotificationUserData>::set_idle
+<smithay::wayland::idle_notify::IdleNotificationUserData>::set_timer_token
+<smithay::wayland::idle_notify::IdleNotificationUserData>::take_timer_token
+<smithay::wayland::image_capture_source::ImageCaptureSource>::alive
+<smithay::wayland::image_capture_source::ImageCaptureSource>::downgrade
+<smithay::wayland::image_capture_source::ImageCaptureSource>::id
+<smithay::wayland::image_capture_source::ImageCaptureSourceState>::new
+<smithay::wayland::image_capture_source::ImageCaptureSourceWeakHandle>::upgrade
+<smithay::wayland::image_capture_source::OutputCaptureSourceState>::global
+<smithay::wayland::image_capture_source::ToplevelCaptureSourceState>::global
+<smithay::wayland::image_copy_capture::CursorSessionRef as smithay::utils::alive_tracker::IsAlive>::alive
+<smithay::wayland::image_copy_capture::CursorSessionRef>::client
+<smithay::wayland::image_copy_capture::CursorSessionRef>::current_constraints
+<smithay::wayland::image_copy_capture::CursorSessionRef>::has_cursor
+<smithay::wayland::image_copy_capture::CursorSessionRef>::pointer
+<smithay::wayland::image_copy_capture::CursorSessionRef>::set_cursor_pos
+<smithay::wayland::image_copy_capture::CursorSessionRef>::user_data
+<smithay::wayland::image_copy_capture::CursorSession>::stop
+<smithay::wayland::image_copy_capture::FrameRef>::damage
+<smithay::wayland::image_copy_capture::FrameRef>::has_failed
+<smithay::wayland::image_copy_capture::ImageCopyCaptureState>::cleanup
+<smithay::wayland::image_copy_capture::ImageCopyCaptureState>::cleanup::{closure#0}
+<smithay::wayland::image_copy_capture::ImageCopyCaptureState>::cleanup::{closure#1}
+<smithay::wayland::image_copy_capture::ImageCopyCaptureState>::cursor_sessions
+<smithay::wayland::image_copy_capture::ImageCopyCaptureState>::global
+<smithay::wayland::image_copy_capture::ImageCopyCaptureState>::sessions
+<smithay::wayland::image_copy_capture::SessionRef as smithay::utils::alive_tracker::IsAlive>::alive
+<smithay::wayland::image_copy_capture::SessionRef>::client
+<smithay::wayland::image_copy_capture::Session>::stop
+<smithay::wayland::input_method::input_method_handle::InputMethodHandle>::client
+<smithay::wayland::input_method::input_method_handle::InputMethodHandle>::keyboard_grabbed
+<smithay::wayland::input_method::input_method_handle::InputMethodHandle>::keyboard_grab_client
+<smithay::wayland::input_method::InputMethodManagerState>::global
+<smithay::wayland::input_method::input_method_popup_surface::PopupSurface>::set_location
+<smithay::wayland::input_method::input_method_popup_surface::PopupSurface>::text_input_rectangle
+<smithay::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitor>::seat
+<smithay::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitor>::seat_id
+<smithay::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitState>::global
+<smithay::wayland::keyboard_shortcuts_inhibit::SeatData>::is_inhibited
+<smithay::wayland::keyboard_shortcuts_inhibit::SeatInhibitors>::is_inhibited
+<smithay::wayland::keyboard_shortcuts_inhibit::SeatInhibitors>::is_inhibited::{closure#0}
+<smithay::wayland::output::OutputManagerState>::new
+<smithay::wayland::output::OutputManagerState>::xdg_output_manager_global
+<smithay::wayland::pointer_constraints::LockedPointer>::cursor_position_hint
+<smithay::wayland::pointer_constraints::PointerConstraintsState>::global
+<smithay::wayland::pointer_gestures::PointerGesturesState>::global
+<smithay::wayland::presentation::PresentationState>::global
+<smithay::wayland::relative_pointer::RelativePointerManagerState>::global
+<smithay::wayland::security_context::SecurityContextState>::global
+<smithay::wayland::selection::data_device::DataDeviceState>::global
+<smithay::wayland::selection::ext_data_control::DataControlState>::global
+<smithay::wayland::selection::primary_selection::PrimarySelectionState>::global
+<smithay::wayland::selection::source::SelectionSource>::mime_types
+<smithay::wayland::selection::wlr_data_control::DataControlState>::global
+<smithay::wayland::session_lock::SessionLocker>::ext_session_lock
+<smithay::wayland::session_lock::surface::LockSurface>::ext_session_lock
+<smithay::wayland::shell::wlr_layer::LayerSurface>::alive
+<smithay::wayland::shell::wlr_layer::LayerSurface as <[_]>::to_vec_in::ConvertVec>::to_vec::<alloc::alloc::Global>
+<smithay::wayland::shell::wlr_layer::LayerSurface>::shell_surface
+<smithay::wayland::shell::wlr_layer::LayerSurface>::with_cached_state::<<smithay::desktop::wayland::layer::LayerSurface>::can_receive_keyboard_focus::{closure#0}, bool>
+<smithay::wayland::shell::wlr_layer::LayerSurface>::with_cached_state::<<smithay::desktop::wayland::layer::LayerSurface>::can_receive_keyboard_focus::{closure#0}, bool>::{closure#0}
+<smithay::wayland::shell::wlr_layer::types::Anchor as bitflags::traits::Flags>::all_named
+<smithay::wayland::shell::wlr_layer::types::Anchor as bitflags::traits::Flags>::bits
+<smithay::wayland::shell::wlr_layer::types::Anchor as bitflags::traits::Flags>::contains
+<smithay::wayland::shell::wlr_layer::types::Anchor as bitflags::traits::Flags>::difference
+<smithay::wayland::shell::wlr_layer::types::Anchor as bitflags::traits::Flags>::empty
+<smithay::wayland::shell::wlr_layer::types::Anchor as bitflags::traits::Flags>::from_bits_retain
+<smithay::wayland::shell::wlr_layer::types::Anchor as bitflags::traits::Flags>::from_name
+<smithay::wayland::shell::wlr_layer::types::Anchor as bitflags::traits::Flags>::insert
+<smithay::wayland::shell::wlr_layer::types::Anchor as bitflags::traits::Flags>::intersects
+<smithay::wayland::shell::wlr_layer::types::Anchor as bitflags::traits::Flags>::is_empty
+<smithay::wayland::shell::wlr_layer::types::Anchor as bitflags::traits::Flags>::iter_names
+<smithay::wayland::shell::wlr_layer::types::Anchor as bitflags::traits::Flags>::remove
+<smithay::wayland::shell::wlr_layer::types::Anchor as bitflags::traits::Flags>::union
+<smithay::wayland::shell::wlr_layer::types::Anchor>::from_bits_retain
+<smithay::wayland::shell::wlr_layer::types::Anchor>::iter
+<smithay::wayland::shell::wlr_layer::types::_::InternalBitFlags as core::str::traits::FromStr>::from_str
+<smithay::wayland::shell::wlr_layer::types::_::InternalBitFlags as core::str::traits::FromStr>::from_str::{closure#0}
+<smithay::wayland::shell::wlr_layer::types::_::InternalBitFlags>::from_bits_retain
+<smithay::wayland::shell::wlr_layer::types::_::InternalBitFlags>::iter
+<smithay::wayland::shell::wlr_layer::WlrLayerShellState>::layer_surfaces
+<smithay::wayland::shell::wlr_layer::WlrLayerShellState>::shell_global
+<smithay::wayland::shell::xdg::decoration::XdgDecorationState>::global
+<smithay::wayland::shell::xdg::dialog::XdgDialogState>::global
+<smithay::wayland::shell::xdg::handlers::surface::XdgShellSurfaceUserData>::xdg_surface
+<smithay::wayland::shell::xdg::PopupSurface>::client
+<smithay::wayland::shell::xdg::PopupSurface>::has_pending_changes
+<smithay::wayland::shell::xdg::PopupSurface>::has_pending_changes::{closure#0}
+<smithay::wayland::shell::xdg::PopupSurface>::send_pending_configure
+<smithay::wayland::shell::xdg::PopupSurface>::xdg_popup
+<smithay::wayland::shell::xdg::ShellClient>::alive
+<smithay::wayland::shell::xdg::ShellClient>::send_ping
+<smithay::wayland::shell::xdg::ShellClient>::unresponsive
+<smithay::wayland::shell::xdg::ToplevelSurface>::client
+<smithay::wayland::shell::xdg::ToplevelSurface>::version
+<smithay::wayland::shell::xdg::WmCapabilitySet>::contains
+<smithay::wayland::shell::xdg::WmCapabilitySet>::set
+<smithay::wayland::shell::xdg::WmCapabilitySet>::unset
+<smithay::wayland::shell::xdg::XdgPopupSurfaceRoleAttributes>::has_pending_changes
+<smithay::wayland::shell::xdg::XdgPopupSurfaceRoleAttributes>::has_pending_changes::{closure#0}
+<smithay::wayland::shell::xdg::XdgPopupSurfaceRoleAttributes>::pending_configures
+<smithay::wayland::shell::xdg::XdgShellState>::get_popup
+<smithay::wayland::shell::xdg::XdgShellState>::get_popup::{closure#0}
+<smithay::wayland::shell::xdg::XdgShellState>::global
+<smithay::wayland::shell::xdg::XdgShellState>::popup_surfaces
+smithay::wayland::shm::fourcc_to_shm_format
+<smithay::wayland::shm::ShmState>::global
+<smithay::wayland::single_pixel_buffer::SinglePixelBufferState>::global
+<smithay::wayland::single_pixel_buffer::SinglePixelBufferUserData>::rgba8888
+<smithay::wayland::socket::ListeningSocketSource>::with_name
+<smithay::wayland::socket::ListeningSocketSource>::with_name::{closure#0}
+<smithay::wayland::tablet_manager::TabletManagerState>::global
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::axis
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::axis::{closure#0}
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::axis::{closure#0}::{closure#0}
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::axis::normalize
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::button
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::button::{closure#0}
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::down
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::down::{closure#0}
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::for_each_focused_tool::<<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::axis::{closure#0}>
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::for_each_focused_tool::<<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::button::{closure#0}>
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::for_each_focused_tool::<<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::down::{closure#0}>
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::for_each_focused_tool::<<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::frame::{closure#0}>
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::for_each_focused_tool::<<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::proximity_out::{closure#0}>
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::for_each_focused_tool::<<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::up::{closure#0}>
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::frame
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::frame::{closure#0}
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::proximity_out
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::proximity_out::{closure#0}
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::up
+<smithay::wayland::tablet_manager::tablet_tool::WpTabletToolHandle>::up::{closure#0}
+<smithay::wayland::tablet_manager::tablet::WpTabletHandle>::focused_tablet_for_seat
+<smithay::wayland::tablet_manager::tablet::WpTabletHandle>::focused_tablet_for_seat::{closure#0}
+<smithay::wayland::tablet_manager::tablet::WpTabletHandle>::focused_tablet_for_seat::{closure#0}::{closure#0}
+<smithay::wayland::text_input::text_input_handle::TextInputHandle>::set_compositor_input_method
+<smithay::wayland::text_input::TextInputManagerState>::global
+<smithay::wayland::viewporter::ViewporterState>::global
+<smithay::wayland::virtual_keyboard::input::VirtualKeyboardDevice as smithay::backend::input::Device>::has_capability
+<smithay::wayland::virtual_keyboard::input::VirtualKeyboardDevice as smithay::backend::input::Device>::id
+<smithay::wayland::virtual_keyboard::input::VirtualKeyboardDevice as smithay::backend::input::Device>::name
+<smithay::wayland::virtual_keyboard::input::VirtualKeyboardDevice as smithay::backend::input::Device>::syspath
+<smithay::wayland::virtual_keyboard::input::VirtualKeyboardDevice as smithay::backend::input::Device>::usb_id
+<smithay::wayland::virtual_keyboard::input::VirtualKeyboardDevice>::client
+<smithay::wayland::virtual_keyboard::input::VirtualKeyboardDevice>::wl_seat
+<smithay::wayland::virtual_keyboard::input::VirtualKeyboardKeyEvent as smithay::backend::input::KeyboardKeyEvent<smithay::wayland::virtual_keyboard::input::VirtualKeyboardBackend>>::count
+<smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState>::global
+<smithay::wayland::xdg_activation::XdgActivationState>::data_for_token
+<smithay::wayland::xdg_activation::XdgActivationState>::global
+<smithay::wayland::xdg_activation::XdgActivationState>::tokens
+<smithay::wayland::xdg_foreign::XdgForeignState>::exporter_global
+<smithay::wayland::xdg_foreign::XdgForeignState>::importer_global
+<smithay::wayland::xdg_system_bell::XdgSystemBellState>::global

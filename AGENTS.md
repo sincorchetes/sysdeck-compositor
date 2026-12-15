@@ -63,6 +63,7 @@
   devenv shell -- cargo test --manifest-path ../sysdeck-compositor/Cargo.toml --no-default-features --features "<the features above>"
   ```
 
+- To check `sysdeck-wm` against this tree, patch its dependency with `--config 'patch."https://github.com/sincorchetes/sysdeck-compositor".sysdeck-compositor.path="<path>"'`, after `cargo update -p sysdeck-compositor` with the same `--config` (a patch is ignored when the version in the lock file does not match). `AUDITORIA.md`, section 9, has the details.
 - The build script prints C warnings from its `gbm` probe in the Nix shell (`_FORTIFY_SOURCE`); the build still finishes.
 - `/tmp` is in memory: delete what our work leaves there (scratch clones and builds), and never what another program or session may be using.
 
