@@ -129,7 +129,8 @@ impl<E: SpaceElement + PartialEq> Space<E> {
         {
             let (inner, index) =
                 if let Some(pos) = self.elements.iter().position(|inner| inner.element == element) {
-                    let inner = self.elements.remove(pos);
+                    let mut inner = self.elements.remove(pos);
+                    inner.location = location.into();
                     let index = if pos > reference_pos {
                         reference_pos + 1
                     } else {
@@ -695,10 +696,13 @@ where
     let layer_map = layer_map_for_output(output);
     #[cfg(feature = "wayland_frontend")]
     let lower = {
-        let (lower, upper): (Vec<&LayerSurface>, Vec<&LayerSurface>) = layer_map
+        let (mut lower, mut upper): (Vec<&LayerSurface>, Vec<&LayerSurface>) = layer_map
             .layers()
             .rev()
             .partition(|s| matches!(s.layer(), Layer::Background | Layer::Bottom));
+        // topmost first; the sort is stable, so inside one layer the last mapped stays on top
+        upper.sort_by_key(|s| std::cmp::Reverse(super::wayland::layer::layer_rank(s.layer())));
+        lower.sort_by_key(|s| std::cmp::Reverse(super::wayland::layer::layer_rank(s.layer())));
 
         render_elements.extend(
             upper
