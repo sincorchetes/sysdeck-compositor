@@ -89,6 +89,16 @@ impl SecurityContextState {
     }
 }
 
+/// Whether `fd` is a unix socket that is listening for connections
+///
+/// A listening socket of another family (TCP, say) would pass the `SO_ACCEPTCONN` test alone, and
+/// its `accept` cannot be used as the one of a unix listener.
+fn is_listening_unix_socket(fd: &impl std::os::fd::AsFd) -> bool {
+    rustix::net::sockopt::socket_acceptconn(fd).unwrap_or(false)
+        && rustix::net::getsockname(fd)
+            .is_ok_and(|address| address.address_family() == rustix::net::AddressFamily::UNIX)
+}
+
 /// User data for a `WpSecurityContextManagerV1` global
 #[allow(missing_debug_implementations)]
 pub struct SecurityContextGlobalData {
@@ -136,10 +146,10 @@ where
                 listen_fd,
                 close_fd,
             } => {
-                if !rustix::net::sockopt::socket_acceptconn(&listen_fd).unwrap_or(false) {
+                if !is_listening_unix_socket(&listen_fd) {
                     manager.post_error(
                         wp_security_context_manager_v1::Error::InvalidListenFd,
-                        "listen_fd is not a listening socket",
+                        "listen_fd is not a listening unix socket",
                     );
                     return;
                 }
@@ -231,5 +241,43 @@ where
             }
             _ => unreachable!(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        net::TcpListener,
+        os::unix::net::{UnixListener, UnixStream},
+    };
+
+    use super::is_listening_unix_socket;
+
+    #[test]
+    fn a_listening_unix_socket_is_accepted() {
+        let directory = std::env::temp_dir().join(format!("sysdeck-sc-test-{}", std::process::id()));
+        let _ = std::fs::remove_file(&directory);
+        let listener = UnixListener::bind(&directory).unwrap();
+
+        let accepted = is_listening_unix_socket(&listener);
+        let _ = std::fs::remove_file(&directory);
+
+        assert!(accepted);
+    }
+
+    #[test]
+    fn a_tcp_listener_is_refused() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        // the test the code used to make alone says yes to it, and `accept` of a unix listener then fails
+        assert!(rustix::net::sockopt::socket_acceptconn(&listener).unwrap());
+
+        assert!(!is_listening_unix_socket(&listener));
+    }
+
+    #[test]
+    fn a_connected_unix_socket_is_refused() {
+        let (one, _other) = UnixStream::pair().unwrap();
+
+        assert!(!is_listening_unix_socket(&one));
     }
 }

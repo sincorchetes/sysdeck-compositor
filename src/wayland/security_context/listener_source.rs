@@ -62,8 +62,12 @@ impl EventSource for SecurityContextListenerSource {
                     Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
                         break;
                     }
+                    Err(e) if crate::wayland::socket::accept_error_is_transient(&e) => continue,
                     Err(e) => {
-                        return Err(e);
+                        // A sandbox's listening socket failing to accept (out of descriptors, ...) must
+                        // not take the event loop of the whole compositor with it
+                        tracing::warn!(error = ?e, "Failed to accept a client of a security context, will try again");
+                        break;
                     }
                 }
             }

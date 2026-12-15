@@ -49,8 +49,19 @@ use std::{ffi::OsStr, io, os::unix::net::UnixStream};
 use calloop::{
     EventSource, Interest, Mode, Poll, PostAction, Readiness, Token, TokenFactory, generic::Generic,
 };
-use tracing::{debug, info};
+use tracing::{debug, info, warn};
 use wayland_server::{BindError, ListeningSocket};
+
+/// Whether an error of `accept` only concerns the one connection that was being accepted
+///
+/// A connection that the peer gave up on before it was accepted, or a call that a signal interrupted:
+/// the next `accept` is as good as the last one was going to be.
+pub(crate) fn accept_error_is_transient(err: &io::Error) -> bool {
+    matches!(
+        err.kind(),
+        io::ErrorKind::ConnectionAborted | io::ErrorKind::Interrupted
+    )
+}
 
 /// A Wayland listening socket event source.
 ///
@@ -112,9 +123,22 @@ impl EventSource for ListeningSocketSource {
         F: FnMut(Self::Event, &mut Self::Metadata) -> Self::Ret,
     {
         self.socket.process_events(readiness, token, |_, socket| {
-            while let Some(client) = socket.accept()? {
-                debug!(socket = ?socket.socket_name(), client = ?client, "New client connected");
-                callback(client, &mut ());
+            loop {
+                match socket.accept() {
+                    Ok(Some(client)) => {
+                        debug!(socket = ?socket.socket_name(), client = ?client, "New client connected");
+                        callback(client, &mut ());
+                    }
+                    Ok(None) => break,
+                    Err(err) if accept_error_is_transient(&err) => continue,
+                    Err(err) => {
+                        // Out of descriptors, out of memory...: no client can be taken now, but the
+                        // compositor must go on serving the ones it has. Returning the error would
+                        // take the whole event loop down with it.
+                        warn!(?err, "Failed to accept a client, will try again");
+                        break;
+                    }
+                }
             }
 
             Ok(PostAction::Continue)
@@ -131,5 +155,28 @@ impl EventSource for ListeningSocketSource {
 
     fn unregister(&mut self, poll: &mut Poll) -> calloop::Result<()> {
         self.socket.unregister(poll)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_connection_given_up_on_is_not_a_reason_to_stop() {
+        assert!(accept_error_is_transient(&io::Error::from(
+            io::ErrorKind::ConnectionAborted
+        )));
+        assert!(accept_error_is_transient(&io::Error::from(
+            io::ErrorKind::Interrupted
+        )));
+    }
+
+    #[test]
+    fn running_out_of_descriptors_is_not_transient_but_must_not_end_the_loop() {
+        // EMFILE: the connection stays queued, so retrying at once would spin
+        assert!(!accept_error_is_transient(&io::Error::from_raw_os_error(
+            rustix::io::Errno::MFILE.raw_os_error()
+        )));
     }
 }

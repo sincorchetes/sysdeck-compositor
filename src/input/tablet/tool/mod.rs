@@ -249,9 +249,10 @@ impl<D: TabletSeatHandler + 'static> TabletToolHandle<D> {
         event: &ProximityInEvent,
     ) {
         self.run_grab_with_inner_handle(data, &self.arc.descriptor, |data, handle, grab| {
-            let mut inner = handle.inner.lock().unwrap();
-
-            if inner.in_proximity() {
+            // The lock is not held across the proximity out: it takes the same lock, which is not
+            // re-entrant, and so do the grab methods it calls.
+            let already_in_proximity = handle.inner.lock().unwrap().in_proximity();
+            if already_in_proximity {
                 tracing::warn!(
                     "proximity_in was called, but the tool is already in proximity with a tablet."
                 );
@@ -265,6 +266,7 @@ impl<D: TabletSeatHandler + 'static> TabletToolHandle<D> {
                 );
             }
 
+            let mut inner = handle.inner.lock().unwrap();
             inner.tablet = Some(tablet);
             inner.location = Some(event.location);
             inner.pending_focus.clone_from(&focus);
@@ -811,7 +813,10 @@ impl<D: TabletSeatHandler + 'static> TabletToolInternal<D> {
         focus: Focus,
     ) {
         if matches!(focus, Focus::Clear) {
-            let location = self.location.unwrap();
+            // A tool that is not in proximity has no location and no focus to clear
+            let Some(location) = self.location else {
+                return;
+            };
 
             self.motion(
                 data,
@@ -1272,5 +1277,54 @@ impl AxisFrame {
             wheel: Some((degrees, clicks)),
             ..self
         }
+    }
+}
+
+#[cfg(all(test, feature = "wayland_frontend"))]
+mod tests {
+    use super::*;
+    use crate::{
+        backend::input::{TabletToolCapabilities, TabletToolType},
+        input::tablet::{TabletDescriptor, TabletSeatTrait},
+        utils::SERIAL_COUNTER,
+        wayland::test_support::{TestServer, within_a_few_seconds},
+    };
+
+    fn proximity_in_event() -> ProximityInEvent {
+        ProximityInEvent {
+            location: (10.0, 10.0).into(),
+            axis: None,
+            serial: SERIAL_COUNTER.next_serial(),
+            time: InputTime::from_millis(1),
+        }
+    }
+
+    #[test]
+    fn a_second_proximity_in_without_a_proximity_out_does_not_hang() {
+        let outcome = within_a_few_seconds(|| {
+            let mut server = TestServer::new();
+            let seat = server.state.seat_state.new_seat("seat0");
+            let tablet_seat = seat.tablet_seat();
+            let tablet = tablet_seat.add_tablet(&TabletDescriptor {
+                name: "tablet".into(),
+                usb_id: None,
+                syspath: None,
+            });
+            let tool = tablet_seat.add_tool(&TabletToolDescriptor {
+                tool_type: TabletToolType::Pen,
+                hardware_serial: 1,
+                hardware_id_wacom: 1,
+                capabilities: TabletToolCapabilities::empty(),
+            });
+
+            tool.proximity_in(&mut server.state, None, tablet.clone(), &proximity_in_event());
+            // the same tool reports it came close again with no report that it went away in between,
+            // which a device that is unplugged and plugged again can do
+            tool.proximity_in(&mut server.state, None, tablet.clone(), &proximity_in_event());
+
+            tool.current_tablet().is_some()
+        });
+
+        assert_eq!(outcome, Some(true), "the second proximity in never returns");
     }
 }

@@ -19,12 +19,14 @@ use wayland_server::{
 };
 
 use crate::{
+    input::{SeatHandler, SeatState, tablet::TabletSeatHandler},
     utils::Serial,
     wayland::{
         compositor::{
             self, CompositorClientState, CompositorHandler, CompositorState, SurfaceUserData,
             tree_init_for_tests,
         },
+        pointer_constraints::PointerConstraintsHandler,
         shell::xdg::{
             PopupState, PopupSurface, PositionerState, ToplevelSurface, XDG_POPUP_ROLE, XDG_TOPLEVEL_ROLE,
             XdgPopupSurfaceData, XdgPopupSurfaceRoleAttributes, XdgShellHandler, XdgShellState,
@@ -47,6 +49,7 @@ impl ClientData for TestClientData {
 pub(crate) struct TestState {
     compositor: CompositorState,
     xdg_shell: XdgShellState,
+    pub(crate) seat_state: SeatState<TestState>,
 }
 
 impl CompositorHandler for TestState {
@@ -81,6 +84,22 @@ impl XdgShellHandler for TestState {
     fn reposition_request(&mut self, _surface: PopupSurface, _positioner: PositionerState, _token: u32) {}
 }
 
+impl SeatHandler for TestState {
+    type KeyboardFocus = WlSurface;
+    type PointerFocus = WlSurface;
+    type TouchFocus = WlSurface;
+
+    fn seat_state(&mut self) -> &mut SeatState<Self> {
+        &mut self.seat_state
+    }
+}
+
+impl PointerConstraintsHandler for TestState {}
+
+impl TabletSeatHandler for TestState {
+    type ToolFocus = WlSurface;
+}
+
 crate::delegate_dispatch2!(TestState);
 
 /// Runs `f` on another thread and gives up on it after a few seconds
@@ -110,6 +129,7 @@ impl TestServer {
         let state = TestState {
             compositor: CompositorState::new::<TestState>(&dh),
             xdg_shell: XdgShellState::new::<TestState>(&dh),
+            seat_state: SeatState::new(),
         };
         let (server_end, peer) = UnixStream::pair().unwrap();
         let client = dh
