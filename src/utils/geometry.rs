@@ -85,7 +85,8 @@ macro_rules! unsigned_coordinate_impl {
 
             #[inline]
             fn downscale(self, scale: Self) -> Self {
-                self / scale
+                // a zero scale saturates instead of panicking
+                self.checked_div(scale).unwrap_or(Self::MAX)
             }
 
             #[inline]
@@ -152,7 +153,13 @@ macro_rules! signed_coordinate_impl {
 
             #[inline]
             fn downscale(self, scale: Self) -> Self {
-                self / scale
+                // a zero scale or MIN / -1 saturates instead of panicking
+                self.checked_div(scale).unwrap_or_else(|| match self {
+                    _ if scale != 0 => Self::MAX,
+                    0 => 0,
+                    n if n > 0 => Self::MAX,
+                    _ => Self::MIN,
+                })
             }
 
             #[inline]
@@ -2241,6 +2248,25 @@ mod tests {
         let right = Rectangle::<i32, Logical>::new((800, -24).into(), (4, 624).into());
         let main = Rectangle::<i32, Logical>::from_size((800, 600).into());
         assert!(!main.overlaps(right));
+    }
+
+    #[test]
+    fn downscale_by_zero_saturates_instead_of_panicking() {
+        use super::Coordinate;
+
+        assert_eq!(Coordinate::downscale(7u32, 0), u32::MAX);
+        assert_eq!(Coordinate::downscale(7i32, 0), i32::MAX);
+        assert_eq!(Coordinate::downscale(-7i32, 0), i32::MIN);
+        assert_eq!(Coordinate::downscale(0i32, 0), 0);
+    }
+
+    #[test]
+    fn downscale_of_the_minimum_by_minus_one_saturates() {
+        use super::Coordinate;
+
+        assert_eq!(Coordinate::downscale(i32::MIN, -1), i32::MAX);
+        assert_eq!(Coordinate::downscale(-8i32, -2), 4);
+        assert_eq!(Coordinate::downscale(9i32, 2), 4);
     }
 
     #[test]

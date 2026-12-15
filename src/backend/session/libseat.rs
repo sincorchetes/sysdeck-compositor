@@ -25,7 +25,9 @@ use calloop::{
 
 use crate::backend::session::{AsErrno, Event as SessionEvent, Session};
 
-use tracing::{debug, info_span, instrument};
+use tracing::{debug, info_span, instrument, warn};
+
+use super::seat_event::handle_seat_event;
 
 #[derive(Debug)]
 struct LibSeatSessionImpl {
@@ -65,49 +67,49 @@ impl LibSeatSession {
         let (tx, rx) = calloop::channel::channel();
 
         let seat = {
-            Seat::open(move |_seat, event| match event {
-                SeatEvent::Enable => {
-                    debug!("Enable callback called");
-                    tx.send(event).unwrap();
+            // This runs inside a C callback, where a panic aborts the process: a send that
+            // fails (the receiver is gone) is only logged.
+            Seat::open(move |_seat, event| {
+                match event {
+                    SeatEvent::Enable => debug!("Enable callback called"),
+                    SeatEvent::Disable => debug!("Disable callback called"),
                 }
-                SeatEvent::Disable => {
-                    debug!("Disable callback called");
-                    tx.send(event).unwrap();
+                if tx.send(event).is_err() {
+                    warn!("The session event channel is closed, the event is lost");
                 }
             })
         };
 
         drop(_guard);
-        seat.map(|mut seat| {
-            let seat_name = seat.name().to_owned();
+        let mut seat =
+            seat.map_err(|err| Error::FailedToOpenSession(Errno::from_raw_os_error(err.into())))?;
+        let seat_name = seat.name().to_owned();
 
-            // In some cases enable_seat event is available right after startup
-            // so, we can dispatch it
-            seat.dispatch(0).unwrap();
-            let active = matches!(rx.try_recv(), Ok(SeatEvent::Enable));
+        // In some cases enable_seat event is available right after startup
+        // so, we can dispatch it
+        seat.dispatch(0).map_err(|_| Error::SessionLost)?;
+        let active = matches!(rx.try_recv(), Ok(SeatEvent::Enable));
 
-            let internal = Rc::new(LibSeatSessionImpl {
-                seat: RefCell::new(seat),
-                active: Arc::new(AtomicBool::new(active)),
-                devices: RefCell::new(HashMap::new()),
-            });
+        let internal = Rc::new(LibSeatSessionImpl {
+            seat: RefCell::new(seat),
+            active: Arc::new(AtomicBool::new(active)),
+            devices: RefCell::new(HashMap::new()),
+        });
 
-            let session = LibSeatSession {
-                internal: Rc::downgrade(&internal),
-                seat_name,
-                span: span.clone(),
-            };
+        let session = LibSeatSession {
+            internal: Rc::downgrade(&internal),
+            seat_name,
+            span: span.clone(),
+        };
 
-            let notifier = LibSeatSessionNotifier {
-                internal,
-                rx,
-                token: None,
-                span,
-            };
+        let notifier = LibSeatSessionNotifier {
+            internal,
+            rx,
+            token: None,
+            span,
+        };
 
-            (session, notifier)
-        })
-        .map_err(|err| Error::FailedToOpenSession(Errno::from_raw_os_error(err.into())))
+        Ok((session, notifier))
     }
 }
 
@@ -119,19 +121,23 @@ impl Session for LibSeatSession {
         if let Some(session) = self.internal.upgrade() {
             debug!("Opening device: {:?}", path);
 
-            session
-                .seat
-                .borrow_mut()
-                .open_device(&path)
-                .map(|device| {
-                    let raw_fd = device.as_fd().as_raw_fd();
+            let opened = session.seat.borrow_mut().open_device(&path);
+            let device =
+                opened.map_err(|err| Error::FailedToOpenDevice(Errno::from_raw_os_error(err.into())))?;
+            let raw_fd = device.as_fd().as_raw_fd();
 
-                    session.devices.borrow_mut().insert(raw_fd, device);
+            // An fd number the kernel hands out again while its entry is still here belonged to a
+            // device that was dropped without `close`: give that one back to the seat now, or its
+            // id would never be released.
+            let stale = session.devices.borrow_mut().insert(raw_fd, device);
+            if let Some(stale) = stale {
+                if let Err(err) = session.seat.borrow_mut().close_device(stale) {
+                    warn!("Failed to release a device that was dropped without close: {err:?}");
+                }
+            }
 
-                    // SAFETY: `libseat::Device` does not close fd on drop
-                    unsafe { OwnedFd::from_raw_fd(raw_fd) }
-                })
-                .map_err(|err| Error::FailedToOpenDevice(Errno::from_raw_os_error(err.into())))
+            // SAFETY: `libseat::Device` does not close fd on drop
+            Ok(unsafe { OwnedFd::from_raw_fd(raw_fd) })
         } else {
             Err(Error::SessionLost)
         }
@@ -212,28 +218,34 @@ impl EventSource for LibSeatSessionNotifier {
         F: FnMut(SessionEvent, &mut ()),
     {
         if Some(token) == self.token {
-            self.internal.seat.borrow_mut().dispatch(0).unwrap();
+            // The connection to seatd or logind is gone: the session is lost, not a crash.
+            self.internal
+                .seat
+                .borrow_mut()
+                .dispatch(0)
+                .map_err(|_| Error::SessionLost)?;
         }
 
         let internal = &self.internal;
-        self.rx
-            .process_events(readiness, token, |event, _| match event {
-                channel::Event::Msg(event) => match event {
-                    SeatEvent::Enable => {
-                        internal.active.store(true, Ordering::SeqCst);
-                        callback(SessionEvent::ActivateSession, &mut ());
-                    }
-                    SeatEvent::Disable => {
-                        internal.active.store(false, Ordering::SeqCst);
-                        internal.seat.borrow_mut().disable().unwrap();
-                        callback(SessionEvent::PauseSession, &mut ());
-                    }
-                },
-                channel::Event::Closed => {
-                    // Tx is stored inside of Seat, and Rc<Seat> is stored in LibSeatSessionNotifier so this is unreachable
-                }
-            })
-            .map_err(|_| Error::SessionLost)
+        let mut lost = false;
+        let result = self.rx.process_events(readiness, token, |event, _| match event {
+            channel::Event::Msg(event) => {
+                let handled = handle_seat_event(
+                    event,
+                    &internal.active,
+                    |event| callback(event, &mut ()),
+                    || internal.seat.borrow_mut().disable().map_err(|_| Error::SessionLost),
+                );
+                lost |= handled.is_err();
+            }
+            channel::Event::Closed => {
+                // Tx is stored inside of Seat, and Rc<Seat> is stored in LibSeatSessionNotifier so this is unreachable
+            }
+        });
+        if lost {
+            return Err(Error::SessionLost);
+        }
+        result.map_err(|_| Error::SessionLost)
     }
 
     fn register(&mut self, poll: &mut Poll, factory: &mut TokenFactory) -> calloop::Result<()> {
