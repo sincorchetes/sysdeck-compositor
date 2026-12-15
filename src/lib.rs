@@ -22,9 +22,8 @@
 //! - [`wayland`] contains helpers for interacting with wayland clients
 //!   according to the wayland protocol.
 //!
-//!  In addition, the [`xwayland`] module contains helpers for managing an
-//!  XWayland instance if you want to support it. See the documentation of
-//!  these respective modules for information about their usage.
+//!  See the documentation of these respective modules for information about their usage.
+//!  There is no XWayland support here: X11 applications go through `xwayland-satellite`.
 //!
 //! ## General principles for using Smithay
 //!

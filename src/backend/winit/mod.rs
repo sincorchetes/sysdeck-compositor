@@ -1,7 +1,7 @@
 //! Implementation of backend traits for types provided by `winit`
 //!
 //! This module provides the appropriate implementations of the backend
-//! interfaces for running a compositor as a Wayland or X11 client using [`winit`].
+//! interfaces for running a compositor as a Wayland client using [`winit`].
 //!
 //! ## Usage
 //!

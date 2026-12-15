@@ -1,91 +1,25 @@
 # sysdeck-compositor
 
-Building blocks for Wayland compositors in Rust, developed for sysdeck.
+Building blocks for the Wayland compositor of [sysdeck](https://github.com/sincorchetes/sysdeck), in Rust. It is **based on [Smithay](https://github.com/Smithay/smithay)** and is not meant for other window managers: it keeps what `sysdeck-wm` uses and nothing else.
+
+## What it is
+
+- Wayland only. X11 applications run through `xwayland-satellite`, a separate process, so there is no XWM and no X11 backend here.
+- The backends and renderers `sysdeck-wm` uses: DRM/KMS with GBM and EGL, libinput, udev, libseat, winit (nested, on Wayland), GLES, multi-GPU.
+- The Wayland protocols `sysdeck-wm` offers, and the ones written here for it (color management, asynchronous page flips, client counts, DRM lease by descriptor).
+- The package is `sysdeck-compositor`; the library is still named `smithay`, so the code says `use smithay::…`.
+
+The rules of work (language, license, workflow, what goes in and what stays in `sysdeck-wm`) are in [`AGENTS.md`](AGENTS.md).
+
+## Build
+
+It needs the system libraries of the `sysdeck` devenv (`libwayland`, `libxkbcommon`, `libgbm`, `libinput`, `libseat`, `libudev`…). The features `sysdeck-wm` uses are `backend_drm backend_egl backend_gbm backend_libinput backend_session_libseat backend_udev backend_winit desktop renderer_gl renderer_multi wayland_frontend`; `AGENTS.md` has the commands.
 
 ## Origin and license
 
-sysdeck-compositor is **based on [Smithay](https://github.com/Smithay/smithay)**
-(MIT). It began as a copy of Smithay's `master` at commit `66ded2f1`
-(2026-12-04) and keeps the full history, so every original author stays
-credited. It is an independent project, not affiliated with or endorsed by
-Smithay.
+sysdeck-compositor began as a copy of Smithay's `master` at commit `66ded2f1` (2026-12-04) and keeps the full history, so every original author stays credited. It is not affiliated with or endorsed by Smithay.
 
 - Code that comes from Smithay stays under the MIT license ([`LICENSE-MIT`](LICENSE-MIT)).
 - Changes made here are licensed under the **GPL-3.0-or-later** ([`LICENSE`](LICENSE)).
-- The combined work is distributed under the GPL-3.0-or-later.
+- The combined work is distributed under the GPL-3.0-or-later, so a program that links against this crate must be GPL-compatible too.
 - [`NOTICE`](NOTICE) has the details and the exact point where the GPL starts.
-
-Because of the GPL, programs that link against this crate must be GPL-compatible too.
-
-> The rest of this README is Smithay's, kept until it is rewritten for this project.
-> Links below that point to `Smithay/smithay` refer to the upstream project.
-
-## Goals
-
-Smithay aims to provide building blocks to create Wayland compositors in Rust. While not
-being a full-blown compositor, it'll provide objects and interfaces implementing common
-functionalities that pretty much any compositor will need, in a generic fashion.
-
-It supports the [core Wayland protocols](https://gitlab.freedesktop.org/wayland/wayland), the official [protocol extensions](https://gitlab.freedesktop.org/wayland/wayland-protocols), and *some* external extensions, such as those made by and for [wlroots](https://gitlab.freedesktop.org/wlroots/wlr-protocols) and [KDE](https://invent.kde.org/libraries/plasma-wayland-protocols).
-<!-- https://github.com/Smithay/smithay/pull/779#discussion_r993640470 https://github.com/Smithay/smithay/issues/778 -->
-
-Also:
-
-- **Documented:** Smithay strives to maintain clear and detailed documentation of its API and 
-  functionalities. Compiled documentation is available on [docs.rs](https://docs.rs/smithay) for released
-  versions, and [here](https://smithay.github.io/smithay) for the master branch.
-- **Safety:** Smithay aims to be memory-safe and reliable, thanks to Rust.
-- **Modularity:** Smithay is not a framework and does not impose constraints. You are never required
-  to use components you don’t need.
-- **High-level:** You should not have to worry about gory low-level stuff (but Smithay won't
-  stop you if you really want to dive into it).
-
-## Getting started
-
-If you want to learn how to build a compositor with Smithay, the best place to start is the [getting started](https://github.com/Smithay/smithay/blob/master/GETTING_STARTED.md) guide.
-
-## Other compositors that use Smithay
-
-- [Cosmic](https://github.com/pop-os/cosmic-epoch): Next-generation Cosmic desktop environment
-- [Catacomb](https://git.sr.ht/~undeadleech/catacomb): A Wayland Mobile Compositor
-- [emskin](https://github.com/emskin/emskin): A nested Wayland compositor for embedding any app inside Emacs
-- [MagmaWM](https://github.com/MagmaWM/MagmaWM): A versatile and customizable Wayland Compositor
-- [Niri](https://github.com/YaLTeR/niri): A scrollable-tiling Wayland compositor
-- [Strata](https://github.com/StrataWM/strata): A cutting-edge, robust and sleek Wayland compositor
-- [Pinnacle](https://github.com/Ottatop/pinnacle): A WIP Wayland compositor, inspired by AwesomeWM 
-- [Sudbury](https://gitlab.freedesktop.org/bwidawsk/sudbury): Compositor designed for ChromeOS
-- [wprs](https://github.com/wayland-transpositor/wprs): Like [xpra](https://en.wikipedia.org/wiki/Xpra), but for Wayland, and written in
-Rust.
-- [Local Desktop](https://github.com/localdesktop/localdesktop): An Android app for running GUI Linux via PRoot and Wayland.
-- [Otto](https://github.com/nongio/otto): A gesture-driven stacking compositor.
-- [DriftWM](https://github.com/malbiruk/driftwm): A trackpad-first infinite canvas Wayland compositor.
-- [Denial](https://github.com/denialwm/denial): A stacking, tiling, and scrolling-tiling Wayland compositor with a Flutter-based shell.
-- [Slipstream](https://github.com/peterwalker78/slipstream-desktop): A keyboard-first Wayland desktop that holds your notifications until you pause.
-- [xfwl4](https://gitlab.xfce.org/xfce/xfwl4): [Xfce](https://xfce.org/)'s Wayland compositor
-- [swayward](https://github.com/swayward-wm/swayward): An i3/sway-compatible tiling Wayland compositor (forked from niri).
-- [Reprise](https://github.com/reprise-project/reprise-desktop): A Wayland desktop with three interfaces, in the style of Windows 98, XP and 7.
-
-## System Dependencies
-
-(This list can depend on the features you enable)
-
-- `libwayland`
-- `libxkbcommon`
-- `libudev`
-- `libinput`
-- `libgbm`
-- [`libseat`](https://git.sr.ht/~kennylevinsen/seatd)
-- `xwayland`
-- `libEGL`
-- `libpixman`
-- `libdisplay-info`
-
-## Contact us
-
-If you have questions or want to discuss the project with us, our main chatroom is on Matrix: [`#smithay:matrix.org`](https://matrix.to/#/#smithay:matrix.org).
-
-## Contributing
-
-General notes on contributing to Smithay can be found [here](https://github.com/Smithay/smithay/blob/master/CONTRIBUTING.md).
-
-Please note that to submit code to Smithay, you must agree to our [Developer Certificate of Origin](https://github.com/Smithay/smithay/blob/master/DCO.md).

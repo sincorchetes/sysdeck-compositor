@@ -657,8 +657,6 @@ impl CompositorClientState {
     /// surface.buffer_scale on every surface i.e a value of 2.0 will make
     /// the windows appear smaller on a regular DPI monitor.
     ///
-    /// Only the minimal set of protocols used by xwayland are guaranteed to be supported.
-    ///
     /// Buffer sizes are unaffected.
     pub fn set_client_scale(&self, new_scale: f64) {
         self.scale_override.store(new_scale, Ordering::Release);

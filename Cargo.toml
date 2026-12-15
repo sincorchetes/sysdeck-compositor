@@ -66,12 +66,6 @@ portable-atomic = { version = "1", features = ["float"] }
 tracy-client = { version = "0.18.4", default-features = false, optional = true }
 glam = { version = "0.34.0", default-features = false, features = ["std"] }
 
-[dev-dependencies]
-clap = { version = "4", features = ["derive"] }
-criterion = { version = "0.8" }
-image = "0.25"
-tracing-subscriber = { version = "0.3.16", features = ["env-filter"] }
-
 [build-dependencies]
 gl_generator = { version = "0.14", optional = true }
 pkg-config = { version = "0.3.17", optional = true }
@@ -99,25 +93,6 @@ use_bindgen = ["drm-ffi/use_bindgen", "gbm/use_bindgen", "input/use_bindgen"]
 wayland_frontend = ["wayland-server", "wayland-protocols", "wayland-protocols-wlr", "wayland-protocols-misc", "tempfile", "siphasher"]
 test_all_features = ["default", "use_system_lib", "renderer_test"]
 
-[[example]]
-name = "minimal"
-required-features = ["backend_winit", "renderer_gl", "wayland_frontend"]
-
-[[example]]
-name = "seat"
-required-features = ["wayland_frontend"]
-
-[[example]]
-name = "compositor"
-required-features = ["wayland_frontend"]
-
-[[bench]]
-name = "benchmark"
-harness = false
-
-[[bench]]
-name = "geometry"
-harness = false
 
 [profile.release-with-debug]
 inherits = "release"
