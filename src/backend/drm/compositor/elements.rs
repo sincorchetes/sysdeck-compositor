@@ -106,9 +106,7 @@ impl OverlayPlaneElement {
         // create a fake geometry that only includes the opaque regions.
         // If the element is not fully opaque this can save the renderer
         // from some damage when the element is moved.
-        let mut opaque_geometry = opaque_regions
-            .iter()
-            .fold(Rectangle::default(), |acc, item| acc.merge(*item));
+        let mut opaque_geometry = bounding_box_of(opaque_regions.iter().copied())?;
 
         if opaque_geometry.is_empty() {
             return None;
@@ -182,5 +180,36 @@ where
     ) -> Result<(), R::Error> {
         // We do not actually draw anything here
         Ok(())
+    }
+}
+
+/// The smallest rectangle that holds all of `rects`, or `None` if there is none
+///
+/// It starts from the first rectangle: starting from an empty one at the origin would make the
+/// box reach the origin, however far from it the rectangles are.
+fn bounding_box_of(
+    rects: impl IntoIterator<Item = Rectangle<i32, Physical>>,
+) -> Option<Rectangle<i32, Physical>> {
+    rects.into_iter().reduce(Rectangle::merge)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::bounding_box_of;
+    use crate::utils::{Physical, Rectangle};
+
+    fn rect(x: i32, y: i32, w: i32, h: i32) -> Rectangle<i32, Physical> {
+        Rectangle::new((x, y).into(), (w, h).into())
+    }
+
+    #[test]
+    fn the_box_of_rectangles_far_from_the_origin_does_not_reach_it() {
+        let boxed = bounding_box_of([rect(100, 200, 10, 10), rect(120, 210, 30, 40)]);
+        assert_eq!(boxed, Some(rect(100, 200, 50, 50)));
+    }
+
+    #[test]
+    fn no_rectangles_have_no_box() {
+        assert_eq!(bounding_box_of(std::iter::empty()), None);
     }
 }
