@@ -152,7 +152,7 @@ Nothing was run: all of it is from reading.
 | PB-N021 | S3 | `pointer_constraints`, sysdeck-wm `pointer.rs:123-129` | Activating a lock or confine does not test that the pointer is inside the requested region; the WM's confinement ignores the region. | yes | Open |
 | PC-C003 | S3 | `shell/xdg/mod.rs:2039` | An xdg_popup unmap resets the role to its default, dropping parent and positioner; the next initial commit kills the client with `not_constructed`. | yes | Open |
 | PC-C004 | S3 | `xdg_foreign` | `zxdg_imported_v2.destroyed` is never sent on revocation (C-004); `set_parent_of` with a non-toplevel child raises no `invalid_surface` (C-005); only the last child is tracked, earlier ones keep a stale parent (C-006). | yes | Open |
-| PC-C008 | S3 | `xdg_dialog` | The dialog is not inert once its `xdg_toplevel` is destroyed. | yes | Open |
+| PC-C008 | S3 | `xdg_dialog` | The dialog is not inert once its `xdg_toplevel` is destroyed. | yes | **Fixed (#57)** |
 | PC-C009 | S3 | `session_lock` | No initial configure is sent when `server_pending` is `None` (the output went away); the client is killed at its first commit. | yes | **Fixed (#49)** |
 | PC-C012 | S3 | `xdg_toplevel.set_parent` | Children are not re-parented on unmap, and an unmapped parent is not treated as null; it can kill a client with a spurious `invalid_parent`. | yes | Open |
 | PC-C022 | S3 | popup grab | A second grabbing popup whose parent is the toplevel (same client, first still alive) gets `not_the_topmost_popup`; the cross-client case reported is rarer. | yes | Open |
