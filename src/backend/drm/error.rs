@@ -28,6 +28,9 @@ pub enum Error {
     /// The `DrmDevice` encountered an access error
     #[error(transparent)]
     Access(#[from] AccessError),
+    /// The kernel driver does not do atomic modesetting, which is the only api used
+    #[error("The drm device does not support atomic modesetting")]
+    AtomicNotSupported(#[source] io::Error),
     /// Unable to determine device id of drm device
     #[error("Unable to determine device id of drm device")]
     UnableToGetDeviceId(#[source] rustix::io::Errno),
@@ -50,7 +53,7 @@ pub enum Error {
     #[error("No Plane has been specified which is not supported by the underlying implementation")]
     NoPlane,
     /// The given plane is not a primary plane and therefor not supported by the underlying implementation
-    #[error("Non-Primary Planes (provided was `{0:?}`) are not available for use with legacy devices")]
+    #[error("Non-Primary Planes (provided was `{0:?}`) are not available for use here")]
     NonPrimaryPlane(plane::Handle),
     /// The given plane does not allow to clear the framebuffer
     #[error("Clearing the framebuffer on plane `{0:?}` is not supported")]

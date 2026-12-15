@@ -13,14 +13,12 @@ use libc::dev_t;
 pub(super) mod atomic;
 mod fd;
 pub use self::fd::{DrmDeviceFd, WeakDrmDeviceFd};
-pub(super) mod legacy;
 use crate::utils::{Buffer, DevPath, Size};
 
 use super::error::AccessError;
-use super::surface::{DrmSurface, DrmSurfaceInternal, atomic::AtomicDrmSurface, legacy::LegacyDrmSurface};
+use super::surface::{DrmSurface, DrmSurfaceInternal, atomic::AtomicDrmSurface};
 use super::{Planes, error::Error, planes};
 use atomic::AtomicDrmDevice;
-use legacy::LegacyDrmDevice;
 
 use tracing::{debug_span, error, info, instrument, trace};
 
@@ -119,7 +117,6 @@ impl AsFd for DrmDevice {
     fn as_fd(&self) -> BorrowedFd<'_> {
         match &*self.internal {
             DrmDeviceInternal::Atomic(dev) => dev.fd.as_fd(),
-            DrmDeviceInternal::Legacy(dev) => dev.fd.as_fd(),
         }
     }
 }
@@ -131,21 +128,18 @@ impl ControlDevice for DrmDevice {}
 #[allow(clippy::large_enum_variant)]
 pub enum DrmDeviceInternal {
     Atomic(AtomicDrmDevice),
-    Legacy(LegacyDrmDevice),
 }
 
 impl DrmDeviceInternal {
     pub(crate) fn device_fd(&self) -> &DrmDeviceFd {
         match self {
             DrmDeviceInternal::Atomic(dev) => &dev.fd,
-            DrmDeviceInternal::Legacy(dev) => &dev.fd,
         }
     }
 
     fn span(&self) -> &tracing::Span {
         match self {
             DrmDeviceInternal::Atomic(internal) => &internal.span,
-            DrmDeviceInternal::Legacy(internal) => &internal.span,
         }
     }
 }
@@ -154,7 +148,6 @@ impl AsFd for DrmDeviceInternal {
     fn as_fd(&self) -> BorrowedFd<'_> {
         match self {
             DrmDeviceInternal::Atomic(dev) => dev.fd.as_fd(),
-            DrmDeviceInternal::Legacy(dev) => dev.fd.as_fd(),
         }
     }
 }
@@ -238,32 +231,13 @@ impl DrmDevice {
         active: Arc<AtomicBool>,
         disable_connectors: bool,
     ) -> Result<DrmDeviceInternal, Error> {
-        let force_legacy = std::env::var("SMITHAY_USE_LEGACY")
-            .map(|x| {
-                x == "1" || x.to_lowercase() == "true" || x.to_lowercase() == "yes" || x.to_lowercase() == "y"
-            })
-            .unwrap_or(false);
-
-        if force_legacy {
-            info!("SMITHAY_USE_LEGACY is set. Forcing LegacyDrmDevice.");
-        };
-
-        Ok(
-            if !force_legacy && fd.set_client_capability(ClientCapability::Atomic, true).is_ok() {
-                DrmDeviceInternal::Atomic(AtomicDrmDevice::new(fd, active, disable_connectors)?)
-            } else {
-                info!("Falling back to LegacyDrmDevice");
-                DrmDeviceInternal::Legacy(LegacyDrmDevice::new(fd, active, disable_connectors)?)
-            },
-        )
-    }
-
-    /// Returns if the underlying implementation uses atomic-modesetting or not.
-    pub fn is_atomic(&self) -> bool {
-        match *self.internal {
-            DrmDeviceInternal::Atomic(_) => true,
-            DrmDeviceInternal::Legacy(_) => false,
-        }
+        fd.set_client_capability(ClientCapability::Atomic, true)
+            .map_err(Error::AtomicNotSupported)?;
+        Ok(DrmDeviceInternal::Atomic(AtomicDrmDevice::new(
+            fd,
+            active,
+            disable_connectors,
+        )?))
     }
 
     /// Returns a list of crtcs for this device
@@ -356,34 +330,21 @@ impl DrmDevice {
 
         let active = match &*self.internal {
             DrmDeviceInternal::Atomic(dev) => dev.active.clone(),
-            DrmDeviceInternal::Legacy(dev) => dev.active.clone(),
         };
 
-        let internal = if self.is_atomic() {
-            let mapping = match &*self.internal {
-                DrmDeviceInternal::Atomic(dev) => dev.prop_mapping.clone(),
-                _ => unreachable!(),
-            };
-
-            DrmSurfaceInternal::Atomic(AtomicDrmSurface::new(
-                self.internal.clone(),
-                active,
-                crtc,
-                plane.handle,
-                mapping,
-                mode,
-                connectors,
-            )?)
-        } else {
-            DrmSurfaceInternal::Legacy(LegacyDrmSurface::new(
-                self.internal.clone(),
-                active,
-                crtc,
-                mode,
-                connectors,
-            )?)
+        let mapping = match &*self.internal {
+            DrmDeviceInternal::Atomic(dev) => dev.prop_mapping.clone(),
         };
-        let internal = Arc::new(internal);
+
+        let internal = Arc::new(DrmSurfaceInternal::Atomic(AtomicDrmSurface::new(
+            self.internal.clone(),
+            active,
+            crtc,
+            plane.handle,
+            mapping,
+            mode,
+            connectors,
+        )?));
         self.surfaces.push(Arc::downgrade(&internal));
 
         Ok(DrmSurface {
@@ -446,7 +407,6 @@ impl DrmDevice {
     pub fn is_active(&self) -> bool {
         match &*self.internal {
             DrmDeviceInternal::Atomic(internal) => internal.active.load(Ordering::SeqCst),
-            DrmDeviceInternal::Legacy(internal) => internal.active.load(Ordering::SeqCst),
         }
     }
 
@@ -461,7 +421,6 @@ impl DrmDevice {
 
         match &*self.internal {
             DrmDeviceInternal::Atomic(internal) => internal.reset_state(),
-            DrmDeviceInternal::Legacy(internal) => internal.reset_state(),
         }?;
 
         let mut i = 0;
@@ -469,7 +428,6 @@ impl DrmDevice {
             if let Some(surface) = self.surfaces[i].upgrade() {
                 match &*surface {
                     DrmSurfaceInternal::Atomic(surf) => surf.reset_state::<Self>(None),
-                    DrmSurfaceInternal::Legacy(surf) => surf.reset_state::<Self>(None),
                 }?;
                 i += 1;
             } else {
@@ -482,7 +440,6 @@ impl DrmDevice {
     fn set_active(&self, active: bool) -> bool {
         match &*self.internal {
             DrmDeviceInternal::Atomic(internal) => internal.active.swap(active, Ordering::SeqCst),
-            DrmDeviceInternal::Legacy(internal) => internal.active.swap(active, Ordering::SeqCst),
         }
     }
 }

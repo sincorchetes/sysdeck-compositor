@@ -15,15 +15,9 @@ use libc::dev_t;
 pub(super) mod atomic;
 #[cfg(feature = "backend_gbm")]
 pub(super) mod gbm;
-pub(super) mod legacy;
-use super::{
-    DrmDeviceFd, PlaneClaim, PlaneInfo, PlaneType, Planes, device::PlaneClaimStorage, error::Error,
-    plane_type,
-};
-use crate::utils::DevPath;
-use crate::utils::{Buffer, Physical, Point, Rectangle, Transform};
+use super::{DrmDeviceFd, PlaneClaim, PlaneInfo, Planes, device::PlaneClaimStorage, error::Error};
+use crate::utils::{Buffer, Physical, Rectangle, Transform};
 use atomic::AtomicDrmSurface;
-use legacy::LegacyDrmSurface;
 
 /// An open crtc + plane combination that can be used for scan-out
 #[derive(Debug)]
@@ -178,14 +172,12 @@ pub enum VrrSupport {
 #[allow(clippy::large_enum_variant)]
 pub enum DrmSurfaceInternal {
     Atomic(AtomicDrmSurface),
-    Legacy(LegacyDrmSurface),
 }
 
 impl AsFd for DrmSurface {
     fn as_fd(&self) -> BorrowedFd<'_> {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.fd.as_fd(),
-            DrmSurfaceInternal::Legacy(surf) => surf.fd.as_fd(),
         }
     }
 }
@@ -197,13 +189,7 @@ impl DrmSurface {
     pub fn device_fd(&self) -> &DrmDeviceFd {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.device_fd(),
-            DrmSurfaceInternal::Legacy(surf) => surf.device_fd(),
         }
-    }
-
-    /// Returns whether this surface is using the legacy api
-    pub fn is_legacy(&self) -> bool {
-        matches!(&*self.internal, DrmSurfaceInternal::Legacy(_))
     }
 
     /// Returns the underlying [`crtc`](drm::control::crtc) of this surface
@@ -225,7 +211,6 @@ impl DrmSurface {
     pub fn current_connectors(&self) -> impl IntoIterator<Item = connector::Handle> {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.current_connectors(),
-            DrmSurfaceInternal::Legacy(surf) => surf.current_connectors(),
         }
     }
 
@@ -234,7 +219,6 @@ impl DrmSurface {
     pub fn pending_connectors(&self) -> impl IntoIterator<Item = connector::Handle> {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.pending_connectors(),
-            DrmSurfaceInternal::Legacy(surf) => surf.pending_connectors(),
         }
     }
 
@@ -253,7 +237,6 @@ impl DrmSurface {
     pub fn add_connector(&self, connector: connector::Handle) -> Result<(), Error> {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.add_connector(connector),
-            DrmSurfaceInternal::Legacy(surf) => surf.add_connector(connector),
         }
     }
 
@@ -262,7 +245,6 @@ impl DrmSurface {
     pub fn remove_connector(&self, connector: connector::Handle) -> Result<(), Error> {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.remove_connector(connector),
-            DrmSurfaceInternal::Legacy(surf) => surf.remove_connector(connector),
         }
     }
 
@@ -275,7 +257,6 @@ impl DrmSurface {
     pub fn set_connectors(&self, connectors: &[connector::Handle]) -> Result<(), Error> {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.set_connectors(connectors),
-            DrmSurfaceInternal::Legacy(surf) => surf.set_connectors(connectors),
         }
     }
 
@@ -284,7 +265,6 @@ impl DrmSurface {
     pub fn current_mode(&self) -> Mode {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.current_mode(),
-            DrmSurfaceInternal::Legacy(surf) => surf.current_mode(),
         }
     }
 
@@ -293,7 +273,6 @@ impl DrmSurface {
     pub fn pending_mode(&self) -> Mode {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.pending_mode(),
-            DrmSurfaceInternal::Legacy(surf) => surf.pending_mode(),
         }
     }
 
@@ -306,29 +285,20 @@ impl DrmSurface {
     pub fn use_mode(&self, mode: Mode) -> Result<(), Error> {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.use_mode(mode),
-            DrmSurfaceInternal::Legacy(surf) => surf.use_mode(mode),
         }
     }
 
     /// Returns if Variable Refresh Rate is advertised as supported by the given connector.
-    ///
-    /// Note: This will always return [`VrrSupport::NotSupported`] if the underlying
-    /// implementation is using the legacy DRM api.
     pub fn vrr_supported(&self, conn: connector::Handle) -> Result<VrrSupport, Error> {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.vrr_supported(conn),
-            DrmSurfaceInternal::Legacy(_) => Ok(VrrSupport::NotSupported),
         }
     }
 
     /// Returns whether the next frame state would set Variable Refresh Rate as enabled.
-    ///
-    /// Note: This will always return `false` if the underlying implementation is using the
-    /// legacy DRM api.
     pub fn vrr_enabled(&self) -> bool {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.vrr_enabled(),
-            DrmSurfaceInternal::Legacy(_) => false,
         }
     }
 
@@ -337,21 +307,9 @@ impl DrmSurface {
     /// Doing so might cause [`DrmSurface::commit_pending`] to return `true`.
     /// Check [`DrmSurface::vrr_supported`], which indicates if VRR can be
     /// used without a modeset on the attached connectors.
-    ///
-    /// Disabling VRR on legacy DRM is a no-op. Enabling VRR returns [`Error::UnknownProperty`].
     pub fn use_vrr(&self, vrr: bool) -> Result<(), Error> {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.use_vrr(vrr),
-            DrmSurfaceInternal::Legacy(_) => {
-                if vrr {
-                    Err(Error::UnknownProperty {
-                        handle: self.crtc.into(),
-                        name: "VRR_ENABLED",
-                    })
-                } else {
-                    Ok(())
-                }
-            }
         }
     }
 
@@ -367,7 +325,6 @@ impl DrmSurface {
                 surf.set_async_page_flips(on);
                 true
             }
-            DrmSurfaceInternal::Legacy(_) => false,
         }
     }
 
@@ -375,7 +332,6 @@ impl DrmSurface {
     pub fn async_page_flips(&self) -> bool {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.async_page_flips(),
-            DrmSurfaceInternal::Legacy(_) => false,
         }
     }
 
@@ -386,7 +342,6 @@ impl DrmSurface {
     pub fn clear_plane(&self, plane: plane::Handle) -> Result<(), Error> {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.clear_plane(plane),
-            DrmSurfaceInternal::Legacy(_) => Err(Error::NonPrimaryPlane(plane)),
         }
     }
 
@@ -399,14 +354,10 @@ impl DrmSurface {
     pub fn commit_pending(&self) -> bool {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.commit_pending(),
-            DrmSurfaceInternal::Legacy(surf) => surf.commit_pending(),
         }
     }
 
     /// Test a state given a set of framebuffers.
-    ///
-    /// *Note*: This will always return `Ok` for legacy devices if `allow_modeset = false`.
-    /// The legacy drm api has no way to test a buffer without triggering a modeset.
     #[profiling::function]
     pub fn test_state<'a>(
         &self,
@@ -415,18 +366,6 @@ impl DrmSurface {
     ) -> Result<(), Error> {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.test_state(planes, allow_modeset),
-            DrmSurfaceInternal::Legacy(surf) => {
-                let fb = ensure_legacy_planes(self, planes)?;
-
-                if allow_modeset {
-                    surf.test_buffer(fb, &self.pending_mode())
-                } else {
-                    // Legacy can not test a buffer without triggering a modeset, so we can
-                    // only assume it works and hope for the best. A later call to commit or
-                    // page_flip will show the correct result
-                    Ok(())
-                }
-            }
         }
     }
 
@@ -448,10 +387,6 @@ impl DrmSurface {
     ) -> Result<(), Error> {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.commit(planes, event),
-            DrmSurfaceInternal::Legacy(surf) => {
-                let fb = ensure_legacy_planes(self, planes)?;
-                surf.commit(fb, event)
-            }
         }
     }
 
@@ -470,10 +405,6 @@ impl DrmSurface {
     ) -> Result<(), Error> {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.page_flip(planes, event),
-            DrmSurfaceInternal::Legacy(surf) => {
-                let fb = ensure_legacy_planes(self, planes)?;
-                surf.page_flip(fb, event)
-            }
         }
     }
 
@@ -508,7 +439,6 @@ impl DrmSurface {
     pub fn reset_state(&self) -> Result<(), Error> {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.reset_state::<Self>(None),
-            DrmSurfaceInternal::Legacy(surf) => surf.reset_state::<Self>(None),
         }
     }
 
@@ -516,7 +446,6 @@ impl DrmSurface {
     pub fn is_active(&self) -> bool {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.active.load(Ordering::SeqCst),
-            DrmSurfaceInternal::Legacy(surf) => surf.active.load(Ordering::SeqCst),
         }
     }
 
@@ -524,7 +453,6 @@ impl DrmSurface {
     pub(super) fn span(&self) -> &tracing::Span {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => &surf.span,
-            DrmSurfaceInternal::Legacy(surf) => &surf.span,
         }
     }
 
@@ -535,49 +463,6 @@ impl DrmSurface {
     pub fn clear(&self) -> Result<(), Error> {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.clear(),
-            DrmSurfaceInternal::Legacy(surf) => surf.clear(),
         }
     }
-}
-
-fn ensure_legacy_planes<'a>(
-    dev: &(impl ControlDevice + DevPath),
-    planes: impl IntoIterator<Item = PlaneState<'a>>,
-) -> Result<framebuffer::Handle, Error> {
-    let state = planes.into_iter().next().ok_or(Error::NoPlane)?;
-
-    if plane_type(dev, state.handle)? != PlaneType::Primary {
-        return Err(Error::NonPrimaryPlane(state.handle));
-    }
-
-    let Some(config) = state.config else {
-        // we need a config on the primary plane
-        return Err(Error::NoFramebuffer(state.handle));
-    };
-
-    if config.dst.loc != Point::default() {
-        // legacy does not support crtc position (technically we could do it,
-        // but the position can only be changed by commit, not by page-flip,
-        // so we just not allow it)
-        return Err(Error::UnsupportedPlaneConfiguration(state.handle));
-    }
-
-    if config.src.loc != Point::default()
-        || config
-            .src
-            .size
-            .to_logical(1.0, Transform::Normal)
-            .to_physical(1.0)
-            != config.dst.size.to_f64()
-    {
-        // legacy does not support crop nor scale
-        return Err(Error::UnsupportedPlaneConfiguration(state.handle));
-    }
-
-    if config.transform != Transform::Normal {
-        // legacy does not support transform
-        return Err(Error::UnsupportedPlaneConfiguration(state.handle));
-    }
-
-    Ok(config.fb)
 }
