@@ -1,0 +1,76 @@
+# AGENTS.md — sysdeck-compositor
+
+## Project
+
+- **sysdeck-compositor** is our fork of [Smithay](https://github.com/Smithay/smithay), a library to build Wayland compositors in Rust. It is **based on Smithay** (MIT) and keeps its whole git history.
+- It exists for **one consumer: `sysdeck-wm`**, the window manager of [sysdeck](https://github.com/sincorchetes/sysdeck). It is not a general library for other window managers, and nothing is sent back to Smithay.
+- The package is named `sysdeck-compositor`; the library is still named `smithay` (`[lib] name`), so the code says `use smithay::…`. Renaming the library is a separate, mechanical change.
+- What `sysdeck-wm` does not use is removed (`anvil`, the WLCS plugin, `smithay-drm-extras`, `smallvil`, `test_clients` went on 2026-12-15). They stay in the git history.
+
+## Language
+
+- **Official language: American English (en-US).** PRs, commit messages, code comments, docs, identifiers and issues are written in en-US.
+
+## License
+
+- Smithay's code is **MIT** (`LICENSE-MIT`). Everything we change or add is **GPL-3.0-or-later** (`LICENSE`), from the commit that introduced `NOTICE` (`ce9a4cb1`); the combined work is distributed under the GPL-3.0-or-later. `NOTICE` has the details and is the file to keep right.
+- **Headers:** a new file starts with `// SPDX-License-Identifier: GPL-3.0-or-later` and the copyright line of its author. A Smithay file that is changed in a real way starts with `// SPDX-License-Identifier: MIT AND GPL-3.0-or-later` and both copyright lines (see any file under `src/wayland/color_management/` and `src/wayland/shm/mod.rs`). Smithay files that are not changed keep no header, and a change that is only a comment or a rename does not need one.
+- The crate manifests say `license = "MIT AND GPL-3.0-or-later"`.
+- **Never copy code from a project whose license is not compatible with the GPL-3.0-or-later**, and do not rewrite Smithay code from memory to take its license off: if a part is derived from Smithay, it keeps the MIT notice.
+- Every new dependency is checked for license (it must be GPL-3-compatible: MIT, Apache-2.0 and BSD are fine) and for what it does before it is added.
+
+## What goes where
+
+- The **mechanism** is here: the state and the dispatch of a protocol, a call that needs what Smithay keeps private, a property of the kernel that only the `DrmCompositor` can set.
+- The **policy** is in `sysdeck-wm`: what to answer, what to show, how the windows are arranged.
+- Whatever stands in the way of `sysdeck-wm` is added here, not worked around there. Small commits, and new methods that do nothing unless they are used.
+- No code that only another window manager would need.
+
+## Workflow
+
+- **Branch, commit, pull request, merge into `main`.** Nothing is committed to `main` directly.
+- A change is merged with a **merge commit, not a squash**: the history is the record of what is Smithay's and what is ours, and the license commits must stay as they are.
+- There is **no CI** (removed on 2026-12-15, development is local). Before a PR, run the checks below in the devenv and say in the PR what was run and what was not.
+- Moving the pin of `sysdeck-wm` to a commit of this `main` is a PR in the `sysdeck` repository (`AGENTS.md` there, "Smithay").
+- Commit messages say what changed and why, in the imperative, in en-US.
+
+## The repository is the user's alone
+
+- **Nothing gets in that the user did not put there.** A pull request from anyone else is not merged.
+- GitHub's interaction limit is `collaborators_only` (set 2026-12-15). Its longest term is six months, so it **must be set again before 2027-06-15**: `gh api -X PUT repos/sincorchetes/sysdeck-compositor/interaction-limits -f limit=collaborators_only -f expiry=six_months`.
+- `main` is protected: changes come through a pull request, with no force push and no deletion. The wiki and the projects are off.
+
+## Code quality
+
+- **Clean Code:** names that say the intention, small functions that do one thing, no duplication, no dead code, comments only where the code cannot say it, errors handled explicitly.
+- **New code** is held to a stricter rule than Smithay's: a **file of ours should not pass 300 lines**. Smithay's own files are much bigger (`src/backend/drm/compositor/mod.rs` has over 4,000); they are split only as a planned refactor, not as a side effect of another change.
+- **No new `unsafe`** unless nothing else can do it; then it sits in the smallest block, with a `// SAFETY:` comment that says why it is sound.
+- **Everything that comes from outside** (a client's request, a buffer, a file descriptor, a kernel reply) is untrusted: sizes and counts are bounded before anything is allocated, and malformed input is an **error, never a panic**. A client must never be able to take the compositor down.
+- Do not add `unwrap`, `expect`, `panic!`, `unreachable!` or `unimplemented!` to a path that a client or the hardware can reach.
+
+## Tests
+
+- New code comes with **unit tests**. A protocol also gets a test with a fake client where the testing helpers allow it.
+- A bug fix comes with a test that fails without it.
+
+## Development environment
+
+- **devenv** (NixOS), the one of the `sysdeck` repository: the system libraries (`libwayland`, `libxkbcommon`, `libgbm`, `libinput`, `libseat`, `libudev`…) are there, and `cargo` is not in the plain shell.
+- The features `sysdeck-wm` uses are: `backend_drm backend_egl backend_gbm backend_libinput backend_session_libseat backend_udev backend_winit desktop renderer_gl renderer_multi wayland_frontend`. From the `sysdeck` folder, with this repository next to it:
+
+  ```
+  devenv shell -- cargo clippy --manifest-path ../sysdeck-compositor/Cargo.toml --no-default-features --features "<the features above>" -- -D warnings
+  devenv shell -- cargo test --manifest-path ../sysdeck-compositor/Cargo.toml --no-default-features --features "<the features above>"
+  ```
+
+- The build script prints C warnings from its `gbm` probe in the Nix shell (`_FORTIFY_SOURCE`); the build still finishes.
+- `/tmp` is in memory: delete what our work leaves there (scratch clones and builds), and never what another program or session may be using.
+
+## Known work
+
+From a read of the code on 2026-12-15, **not measured yet**:
+
+- `RenderElement::capture_framebuffer` ends in `unimplemented!()` by default (`src/backend/renderer/element/mod.rs`): an element that says it is a framebuffer effect without implementing it takes the compositor down. It should be an error.
+- `src/backend/drm/compositor/mod.rs`, `src/backend/renderer/multigpu/mod.rs` and `src/xwayland/xwm/` have many `unwrap`, `expect` and `panic!`; see which are reachable.
+- `wp_color_management_v1` is only the protocol (`src/wayland/color_management/`); the renderers do not apply a color transform yet.
+- Open TODOs in the vulkan allocator and in the winit input (tablet events, high-resolution scroll).
