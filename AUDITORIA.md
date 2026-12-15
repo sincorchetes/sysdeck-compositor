@@ -600,3 +600,33 @@ texture mappings of `multigpu/mod.rs` (lines 1741–2330 and 2977–3928).
 **Read and fine**: `SyncPoint` and the `Fence` trait, `SolidColorRenderElement`, `CropRenderElement`,
 `RelocateRenderElement`, the `GbmGlesBackend` enumeration (a device that fails to start is skipped with a
 warning), the gpu copy path of `MultiFrame`.
+
+### 11.5 Fourth part, and what can go from the renderer
+
+Read: the trait and id code of `element/mod.rs`, `gles/profiler.rs`, `MultiTexture` and the frame methods of
+`multigpu/mod.rs` (lines 1760–2113), and a search for `unwrap`, `unreachable!` and `unsafe` over the
+texture mappings of `multigpu/mod.rs` (2977–3928), `gles/error.rs` and `test.rs`. Not read in full: the
+`ExportMem`, `Bind` and `Blit` wrappers of `MultiRenderer` (about 900 lines), the `render_elements!` macro
+and the GLSL files.
+
+**Open**
+
+- `MultiTexture::insert_texture` drops the new texture and only logs when its format differs from the
+  one already stored. The surface then fails to render on that device ("Failed to render texture") until
+  the buffer size or format changes.
+- The `MultiRenderer` wrappers for `Bind`, `Blit` and `BlitFrame` (lines 3083–3306) change the type of a
+  framebuffer with `transmute` in six places, each justified by "target is `None` so `R == T`", and
+  have `unreachable!()` for the other case. Nothing in sysdeck-wm calls them.
+- `import_dma_buffer` has an `expect` on `get_dmabuf` in two places (`renderer/mod.rs`, `multigpu`); both
+  are only reached after `buffer_type` said dmabuf.
+
+**Candidates to remove** (none of them is used by sysdeck-wm; confirm each with the measurement of
+unreached functions before the pull request that removes it)
+
+| What | Where | Size | Notes |
+|---|---|---|---|
+| Framebuffer effects (`is_framebuffer_effect`, `capture_framebuffer`, `needs_capture`, `effects_cache`, `Id::namespaced`) | `element/mod.rs`, `element/utils/elements.rs`, `damage/mod.rs`, `drm/compositor/mod.rs` | about 150 lines | sysdeck-wm builds a `RenderElementState` with `needs_capture: false` in `screen/timings.rs`, one line to change. Removes the quadratic backdrop pass in `damage_output_internal`. |
+| Tracy GPU profiling | `gles/profiler.rs`, `GpuSpan`/`scope` calls in `gles/mod.rs`, feature `tracy_gpu_profiling`, dependency `tracy_client` | about 330 lines | Without the feature it is already a no-op, so there is no speed gain, only less code. The tracy path casts GL query names to `u16`. |
+| `renderer_glow`, `renderer_pixman` | `renderer/glow.rs`, `renderer/pixman/` | to count | sysdeck-wm only builds `GlesRenderer`. |
+| `use_system_lib` (`ImportEgl`, `BufferType::Egl`, `EGLBufferReader`) | 45 sites in 10 files | | Already planned. |
+| Dead branch of `multigpu::mem_copy` | `multigpu/mod.rs` 2626–2700 | about 70 lines | See 11.3: the mappings are never stored back. |
