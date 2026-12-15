@@ -220,11 +220,12 @@ impl WpTabletToolHandle {
         if let Some((focus, _location)) = &guard.focus {
             if focus.same_client_as(&wp_tool.id()) {
                 if let Some(surface) = focus.wl_surface() {
-                    let tablet = guard.tablet.as_ref().unwrap();
-                    if let Some(wp_tablet) =
-                        tablet.arc.wp_tablet.focused_tablet_for_seat(&surface, &seat.id())
-                    {
-                        let serial = self.last_proximity_in.lock().unwrap().unwrap();
+                    let last_proximity_in = *self.last_proximity_in.lock().unwrap();
+                    let wp_tablet = guard
+                        .tablet
+                        .as_ref()
+                        .and_then(|tablet| tablet.arc.wp_tablet.focused_tablet_for_seat(&surface, &seat.id()));
+                    if let (Some(serial), Some(wp_tablet)) = (last_proximity_in, wp_tablet) {
                         wp_tool.proximity_in(serial.into(), &wp_tablet, &surface);
 
                         if let Some(serial) = *self.last_down.lock().unwrap() {

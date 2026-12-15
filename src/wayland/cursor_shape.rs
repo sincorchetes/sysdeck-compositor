@@ -195,27 +195,23 @@ where
                 cursor_shape_device,
                 pointer,
             } => {
-                let handle = match PointerHandle::from_resource(&pointer) {
-                    Some(handle) => handle,
-                    None => return,
-                };
+                // A pointer that is gone leaves the device inert, as the protocol says.
+                let seat = PointerHandle::from_resource(&pointer).and_then(|handle| {
+                    state
+                        .seat_state()
+                        .seats
+                        .iter()
+                        .find(|seat| seat.get_pointer().is_some_and(|h| h == handle))
+                        .cloned()
+                });
 
-                let Some(seat) = state
-                    .seat_state()
-                    .seats
-                    .iter()
-                    .find(|seat| seat.get_pointer().map(|h| h == handle).unwrap_or(false))
-                    .cloned()
-                else {
-                    return;
-                };
-
-                data_init.init(
-                    cursor_shape_device,
-                    CursorShapeDeviceUserData(CursorShapeDeviceUserDataInner::Pointer {
+                let inner = match seat {
+                    Some(seat) => CursorShapeDeviceUserDataInner::Pointer {
                         seat: seat.downgrade(),
-                    }),
-                );
+                    },
+                    None => CursorShapeDeviceUserDataInner::Inert,
+                };
+                data_init.init(cursor_shape_device, CursorShapeDeviceUserData(inner));
             }
             ManagerRequest::GetTabletToolV2 {
                 cursor_shape_device,
@@ -244,6 +240,8 @@ pub(crate) enum CursorShapeDeviceUserDataInner<D: SeatHandler> {
     Pointer { seat: WeakSeat<D> },
     /// The device was created for the tablet tool.
     Tablet(Weak<ZwpTabletToolV2>),
+    /// The pointer was already gone when the device was requested.
+    Inert,
 }
 
 impl<D> Dispatch2<CursorShapeDevice, D> for CursorShapeDeviceUserData<D>
@@ -286,6 +284,7 @@ where
                         let cursor_icon = shape_to_cursor_icon(shape);
                         state.cursor_image(&seat, CursorImageStatus::Named(cursor_icon));
                     }
+                    CursorShapeDeviceUserDataInner::Inert => {}
                     CursorShapeDeviceUserDataInner::Tablet(tablet) => {
                         let Ok(tablet) = tablet.upgrade() else {
                             // When the zwp_tablet_tool_v2 is removed, the wp_cursor_shape_device_v1 object becomes inert.

@@ -186,9 +186,14 @@ where
     ) {
         match request {
             zwlr_layer_surface_v1::Request::SetSize { width, height } => {
-                let _ = with_surface_pending_state(layer_surface, |data| {
-                    data.size = (width as i32, height as i32).into();
-                });
+                let Some(size) = size_from_wire(width, height) else {
+                    layer_surface.post_error(
+                        zwlr_layer_surface_v1::Error::InvalidSize,
+                        "width and height must fit in a signed 32-bit integer",
+                    );
+                    return;
+                };
+                let _ = with_surface_pending_state(layer_surface, |data| data.size = size);
             }
             zwlr_layer_surface_v1::Request::SetAnchor { anchor } => {
                 match Anchor::try_from(anchor) {
@@ -278,15 +283,17 @@ where
                     .data::<crate::wayland::shell::xdg::XdgShellSurfaceUserData>()
                     .unwrap();
 
-                compositor::with_states(&data.wl_surface, move |states| {
-                    states
-                        .data_map
-                        .get::<XdgPopupSurfaceData>()
-                        .unwrap()
-                        .lock()
-                        .unwrap()
-                        .parent = Some(parent_surface);
+                let adopted = compositor::with_states(&data.wl_surface, move |states| {
+                    let mut popup_data = states.data_map.get::<XdgPopupSurfaceData>().unwrap().lock().unwrap();
+                    if popup_data.parent.is_some() {
+                        return false;
+                    }
+                    popup_data.parent = Some(parent_surface);
+                    true
                 });
+                if !adopted {
+                    return;
+                }
 
                 WlrLayerShellHandler::new_popup(
                     state,
@@ -389,4 +396,26 @@ pub fn make_surface_handle(
         wl_surface,
         shell_surface: resource.clone(),
     })
+}
+
+/// The size a client asked for, or `None` when a side does not fit in an `i32`
+fn size_from_wire(width: u32, height: u32) -> Option<crate::utils::Size<i32, crate::utils::Logical>> {
+    Some((i32::try_from(width).ok()?, i32::try_from(height).ok()?).into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::size_from_wire;
+
+    #[test]
+    fn size_that_fits_is_kept() {
+        assert_eq!(size_from_wire(0, 1080), Some((0, 1080).into()));
+        assert_eq!(size_from_wire(i32::MAX as u32, 1), Some((i32::MAX, 1).into()));
+    }
+
+    #[test]
+    fn size_with_a_side_above_i32_max_is_refused() {
+        assert_eq!(size_from_wire(1 << 31, 10), None);
+        assert_eq!(size_from_wire(10, u32::MAX), None);
+    }
 }

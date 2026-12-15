@@ -793,6 +793,22 @@ where
     }
 }
 
+impl DrmLeaseRequestData {
+    /// A protocol error kills the client, but the `new_id` of the request must still be initialized.
+    fn init_inert_lease<D>(&self, data_init: &mut DataInit<'_, D>, id: New<wp_drm_lease_v1::WpDrmLeaseV1>)
+    where
+        D: DrmLeaseHandler + Dispatch<wp_drm_lease_v1::WpDrmLeaseV1, DrmLeaseData> + 'static,
+    {
+        data_init.init(
+            id,
+            DrmLeaseData {
+                id: 0,
+                node: self.node,
+            },
+        );
+    }
+}
+
 impl<D> Dispatch2<wp_drm_lease_request_v1::WpDrmLeaseRequestV1, D> for DrmLeaseRequestData
 where
     D: DrmLeaseHandler + Dispatch<wp_drm_lease_v1::WpDrmLeaseV1, DrmLeaseData> + 'static,
@@ -825,6 +841,7 @@ where
                                 wp_drm_lease_request_v1::Error::DuplicateConnector,
                                 format!("Duplicate connector: {}", conn.name),
                             );
+                            self.init_inert_lease(data_init, id);
                             return;
                         } else {
                             connector_handles.push(conn.handle);
@@ -834,6 +851,7 @@ where
                             wp_drm_lease_request_v1::Error::WrongDevice,
                             "Requested lease for wrong device",
                         );
+                        self.init_inert_lease(data_init, id);
                         return;
                     }
                 }
@@ -843,6 +861,8 @@ where
                         wp_drm_lease_request_v1::Error::EmptyLease,
                         "Lease doesn't contain any connectors",
                     );
+                    self.init_inert_lease(data_init, id);
+                    return;
                 }
 
                 match state.lease_request(
