@@ -1,7 +1,5 @@
 #[cfg(feature = "wayland_frontend")]
 use crate::utils::Serial;
-#[cfg(feature = "xwayland")]
-use crate::{desktop::space::SpaceElement, xwayland::X11Surface};
 use crate::{
     desktop::{PopupManager, space::RenderZindex, utils::*},
     output::Output,
@@ -35,9 +33,6 @@ crate::utils::ids::id_gen!(window_id);
 pub enum WindowSurface {
     /// An xdg toplevel surface
     Wayland(ToplevelSurface),
-    /// An X11 surface
-    #[cfg(feature = "xwayland")]
-    X11(X11Surface),
 }
 
 #[derive(Debug)]
@@ -85,20 +80,6 @@ impl From<crate::wayland::shell::PingError> for PingError {
     }
 }
 
-#[cfg(feature = "xwayland")]
-impl From<crate::xwayland::xwm::PingError> for PingError {
-    fn from(value: crate::xwayland::xwm::PingError) -> Self {
-        use crate::xwayland::xwm::PingError;
-
-        match value {
-            PingError::NotSupported => Self::NotSupported,
-            PingError::InvalidTimestamp => Self::InvalidSerial,
-            PingError::PingAlreadyPending(timestamp) => Self::PingAlreadyPending(Serial(timestamp)),
-            PingError::Connection(_) => Self::DeadSurface,
-        }
-    }
-}
-
 /// Represents a single application window
 #[derive(Debug, Clone)]
 pub struct Window(pub(crate) Arc<WindowInner>);
@@ -124,8 +105,6 @@ impl IsAlive for Window {
     fn alive(&self) -> bool {
         match &self.0.surface {
             WindowSurface::Wayland(s) => s.alive(),
-            #[cfg(feature = "xwayland")]
-            WindowSurface::X11(s) => s.alive(),
         }
     }
 }
@@ -193,20 +172,6 @@ impl Window {
         }))
     }
 
-    /// Construct a new [`Window`] from an X11 surface
-    #[cfg(feature = "xwayland")]
-    pub fn new_x11_window(surface: X11Surface) -> Window {
-        let id = window_id::next();
-
-        Window(Arc::new(WindowInner {
-            id,
-            surface: WindowSurface::X11(surface),
-            bbox: Mutex::new(Rectangle::zero()),
-            z_index: AtomicU8::new(RenderZindex::Shell as u8),
-            user_data: UserDataMap::new(),
-        }))
-    }
-
     /// Returns the window ID
     pub fn id(&self) -> usize {
         self.0.id
@@ -216,13 +181,6 @@ impl Window {
     #[inline]
     pub fn is_wayland(&self) -> bool {
         matches!(self.0.surface, WindowSurface::Wayland(_))
-    }
-
-    /// Checks if the window is an X11 one.
-    #[cfg(feature = "xwayland")]
-    #[inline]
-    pub fn is_x11(&self) -> bool {
-        matches!(self.0.surface, WindowSurface::X11(_))
     }
 
     /// Returns the geometry of this window.
@@ -241,9 +199,6 @@ impl Window {
                 })
                 .unwrap_or(bbox)
             }
-
-            #[cfg(feature = "xwayland")]
-            WindowSurface::X11(s) => SpaceElement::geometry(s),
         }
     }
 
@@ -251,8 +206,6 @@ impl Window {
     pub fn bbox(&self) -> Rectangle<i32, Logical> {
         match &self.0.surface {
             WindowSurface::Wayland(_) => *self.0.bbox.lock().unwrap(),
-            #[cfg(feature = "xwayland")]
-            WindowSurface::X11(s) => s.bbox(),
         }
     }
 
@@ -283,15 +236,6 @@ impl Window {
                     state.states.unset(xdg_toplevel::State::Activated)
                 }
             }),
-            #[cfg(feature = "xwayland")]
-            WindowSurface::X11(s) => {
-                let already_activated = s.is_activated();
-                if s.set_activated(active).is_ok() {
-                    already_activated ^ active
-                } else {
-                    false
-                }
-            }
         }
     }
 
@@ -301,18 +245,12 @@ impl Window {
     /// [`XdgShellHandler::client_pong`](crate::wayland::shell::xdg::XdgShellHandler::client_pong)
     /// to be notified of replies.
     ///
-    /// For X11/XWayland surfaces, you can implement
-    /// [`XwmHandler::ping_acked`](crate::xwayland::XwmHandler::ping_acked) to be notified of
-    /// replies.
-    ///
     /// Fails if the window's underlying surface does not support a ping protocol, is dead, or
     /// already has a pending ping.
     #[cfg(feature = "wayland_frontend")]
     pub fn send_ping(&self, serial: Serial) -> Result<(), PingError> {
         match &self.0.surface {
             WindowSurface::Wayland(s) => s.client().send_ping(serial)?,
-            #[cfg(feature = "xwayland")]
-            WindowSurface::X11(s) => s.send_ping(serial.0)?,
         }
         Ok(())
     }
@@ -457,12 +395,6 @@ impl Window {
                     return under_from_surface_tree(surface, point, (0, 0), surface_type);
                 }
             }
-            #[cfg(feature = "xwayland")]
-            WindowSurface::X11(surface) => {
-                if surface_type.contains(WindowSurfaceType::TOPLEVEL) {
-                    return surface.surface_under(point, (0, 0), surface_type);
-                }
-            }
         }
 
         None
@@ -472,18 +404,6 @@ impl Window {
     pub fn toplevel(&self) -> Option<&ToplevelSurface> {
         match &self.0.surface {
             WindowSurface::Wayland(s) => Some(s),
-            #[cfg(feature = "xwayland")]
-            WindowSurface::X11(_) => None,
-        }
-    }
-
-    /// Returns the underlying X11 surface
-    #[cfg(feature = "xwayland")]
-    pub fn x11_surface(&self) -> Option<&X11Surface> {
-        match &self.0.surface {
-            WindowSurface::Wayland(_) => None,
-            #[cfg(feature = "xwayland")]
-            WindowSurface::X11(s) => Some(s),
         }
     }
 
@@ -509,8 +429,6 @@ impl WaylandFocus for Window {
     fn wl_surface(&self) -> Option<Cow<'_, wl_surface::WlSurface>> {
         match &self.0.surface {
             WindowSurface::Wayland(s) => Some(Cow::Borrowed(s.wl_surface())),
-            #[cfg(feature = "xwayland")]
-            WindowSurface::X11(s) => s.wl_surface().map(Cow::Owned),
         }
     }
 }

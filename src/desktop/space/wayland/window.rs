@@ -131,8 +131,6 @@ where
 
                 render_elements
             }
-            #[cfg(feature = "xwayland")]
-            WindowSurface::X11(s) => AsRenderElements::render_elements(s, renderer, location, scale, alpha),
         }
     }
 }

@@ -98,12 +98,6 @@ pub mod virtual_pointer;
 pub mod xdg_activation;
 pub mod xdg_foreign;
 pub mod xdg_system_bell;
-pub mod xdg_toplevel_icon;
-pub mod xdg_toplevel_tag;
-#[cfg(feature = "xwayland")]
-pub mod xwayland_keyboard_grab;
-#[cfg(feature = "xwayland")]
-pub mod xwayland_shell;
 
 /// Empty user-data
 #[derive(Debug)]

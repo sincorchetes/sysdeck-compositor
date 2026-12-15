@@ -143,11 +143,6 @@ use smallvec::SmallVec;
 use tracing::{debug, error, info, info_span, instrument, trace, warn};
 use wayland_server::{Resource, protocol::wl_buffer::WlBuffer};
 
-#[cfg(feature = "renderer_pixman")]
-use crate::backend::renderer::{
-    Frame as _, ImportAll,
-    pixman::{PixmanError, PixmanRenderer, PixmanTexture},
-};
 use crate::{
     backend::{
         SwapBuffersError,
@@ -850,8 +845,6 @@ struct CursorState<G: AsFd + 'static> {
     framebuffer_exporter: GbmFramebufferExporter<G>,
     previous_output_transform: Option<Transform>,
     previous_output_scale: Option<Scale<f64>>,
-    #[cfg(feature = "renderer_pixman")]
-    pixman_renderer: Option<PixmanRenderer>,
 }
 
 #[derive(Debug, thiserror::Error, Copy, Clone)]
@@ -1220,15 +1213,6 @@ where
             ) {
                 Ok((swapchain, is_opaque)) => {
                     let cursor_state = gbm.map(|gbm| {
-                        #[cfg(feature = "renderer_pixman")]
-                        let pixman_renderer = match PixmanRenderer::new() {
-                            Ok(pixman_renderer) => Some(pixman_renderer),
-                            Err(err) => {
-                                tracing::warn!(?err, "failed to initialize pixman renderer for cursor plane");
-                                None
-                            }
-                        };
-
                         let cursor_allocator =
                             GbmAllocator::new(gbm.clone(), GbmBufferFlags::CURSOR | GbmBufferFlags::WRITE);
                         let framebuffer_exporter = GbmFramebufferExporter::new(gbm.clone(), NodeFilter::None);
@@ -1237,8 +1221,6 @@ where
                             framebuffer_exporter,
                             previous_output_scale: None,
                             previous_output_transform: None,
-                            #[cfg(feature = "renderer_pixman")]
-                            pixman_renderer,
                         }
                     });
 
@@ -1402,15 +1384,6 @@ where
         .map_err(|(_, err)| err)?;
 
         let cursor_state = gbm.map(|gbm| {
-            #[cfg(feature = "renderer_pixman")]
-            let pixman_renderer = match PixmanRenderer::new() {
-                Ok(pixman_renderer) => Some(pixman_renderer),
-                Err(err) => {
-                    tracing::warn!(?err, "failed to initialize pixman renderer for cursor plane");
-                    None
-                }
-            };
-
             let cursor_allocator =
                 GbmAllocator::new(gbm.clone(), GbmBufferFlags::CURSOR | GbmBufferFlags::WRITE);
             let framebuffer_exporter = GbmFramebufferExporter::new(gbm.clone(), NodeFilter::None);
@@ -1419,8 +1392,6 @@ where
                 framebuffer_exporter,
                 previous_output_scale: None,
                 previous_output_transform: None,
-                #[cfg(feature = "renderer_pixman")]
-                pixman_renderer,
             }
         });
 
@@ -3262,7 +3233,6 @@ where
 
         let cursor_buffer_size = cursor_plane_size.to_logical(1).to_buffer(1, Transform::Normal);
 
-        #[cfg(not(feature = "renderer_pixman"))]
         if !copy_element_to_cursor_bo(
             renderer,
             element,
@@ -3274,107 +3244,6 @@ where
             tracing::trace!("failed to copy element to cursor bo, skipping element on cursor plane");
             return None;
         }
-
-        #[cfg(feature = "renderer_pixman")]
-        if !copy_element_to_cursor_bo(
-            renderer,
-            element,
-            element_size,
-            cursor_plane_size,
-            output_transform,
-            &mut cursor_buffer,
-        ) {
-            profiling::scope!("render cursor plane");
-            tracing::trace!("cursor fast-path copy failed, falling back to rendering using offscreen buffer");
-
-            let Some(storage) = element.underlying_storage(renderer) else {
-                trace!("Can't obtain cursor's underlying storage");
-                return None;
-            };
-
-            let pixman_renderer = cursor_state.pixman_renderer.as_mut()?;
-
-            // Create a pixman image from the source cursor data. This will either be set by the
-            // client, or the compositor's choice.
-            let cursor_texture = match storage {
-                UnderlyingStorage::Wayland(buffer) => pixman_renderer
-                    .import_buffer(buffer, None, &[element.src().to_i32_up()])
-                    .transpose()
-                    .ok()
-                    .flatten(),
-                UnderlyingStorage::Memory(memory) => {
-                    let format = memory.format();
-                    let size = memory.size();
-                    let Ok(pixman_format) = pixman::FormatCode::try_from(format) else {
-                        debug!("No pixman format for {format}");
-                        return None;
-                    };
-                    unsafe {
-                        match pixman::Image::from_raw_mut(
-                            pixman_format,
-                            size.w as usize,
-                            size.h as usize,
-                            memory.as_ptr() as *mut u32,
-                            memory.stride() as usize,
-                            false,
-                        ) {
-                            Ok(image) => Some(PixmanTexture::from(image)),
-                            Err(e) => {
-                                debug!("pixman cursor: {e}");
-                                None
-                            }
-                        }
-                    }
-                }
-                UnderlyingStorage::SolidColor(_) => None,
-            }?;
-
-            let ret = cursor_buffer
-                .map_mut::<_, Result<_, PixmanError>>(
-                    0,
-                    0,
-                    cursor_buffer_size.w as u32,
-                    cursor_buffer_size.h as u32,
-                    |mbo| {
-                        let plane_pixman_format = pixman::FormatCode::try_from(DrmFourcc::Argb8888).unwrap();
-                        let mut cursor_dst = unsafe {
-                            pixman::Image::from_raw_mut(
-                                plane_pixman_format,
-                                mbo.width() as usize,
-                                mbo.height() as usize,
-                                mbo.buffer_mut().as_mut_ptr() as *mut u32,
-                                mbo.stride() as usize,
-                                false,
-                            )
-                        }
-                        .map_err(|_| PixmanError::ImportFailed)?;
-                        let mut framebuffer = pixman_renderer.bind(&mut cursor_dst)?;
-                        let mut frame =
-                            pixman_renderer.render(&mut framebuffer, cursor_plane_size, output_transform)?;
-                        frame.clear(Color32F::TRANSPARENT, &[Rectangle::from_size(cursor_plane_size)])?;
-                        let src = element.src();
-                        let dst = Rectangle::from_size(element_geometry.size);
-                        frame.render_texture_from_to(
-                            &cursor_texture,
-                            src,
-                            dst,
-                            &[dst],
-                            &[],
-                            element.transform(),
-                            element.alpha(),
-                        )?;
-                        let _ = frame.finish()?.wait(); // what can we do?
-                        Ok(())
-                    },
-                )
-                .inspect_err(|err| debug!("Failed to map cursor buffer: {err}"))
-                .ok()?;
-
-            if let Err(err) = ret {
-                debug!("{err}");
-                return None;
-            }
-        };
 
         let src = Rectangle::from_size(cursor_buffer_size).to_f64();
         let dst = Rectangle::new(cursor_plane_location, cursor_plane_size);
