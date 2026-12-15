@@ -567,3 +567,36 @@ region-sized data to `update_memory`) is never reached. Nothing stores the mappi
 therefore only called with whole-texture data today. The branch is dead code and can be removed.
 
 Not covered by a test: the format check of the shm texture cache (it needs a client `wl_buffer`).
+
+### 11.4 Third part
+
+Read: `element/utils/elements.rs`, `element/memory.rs`, `element/texture.rs`, `element/solid.rs`,
+`sync/mod.rs`, `multigpu/gbm.rs`, and in `multigpu/mod.rs` `MultiFrame` (lines 1502–1740). Not read yet:
+the rest of `element/mod.rs`, `gles/{error,profiler}.rs`, the GLSL files, `test.rs`, `MultiTexture` and the
+texture mappings of `multigpu/mod.rs` (lines 1741–2330 and 2977–3928).
+
+**Fixed**
+
+- `MemoryBuffer::resize` only reported a change when the number of bytes changed. A buffer turned from 4x6
+  to 6x4 kept its old texture and damage, and the next `update_memory` ran with a region outside the
+  texture. It now reports any change of size. Tests: three in `element/memory.rs`.
+
+**Open**
+
+- The opaque regions of `MemoryRenderBufferRenderElement` and `TextureRenderElement` are rounded outward
+  (`to_i32_up`, `to_physical_precise_up`), those of `RescaleRenderElement` and of the surface element are
+  rounded to the nearest pixel. An opaque region has to be rounded inward: one pixel too many hides what is
+  below it. Only matters at fractional scales or with scaled elements (the mirror of sysdeck-wm uses
+  `RescaleRenderElement`).
+- `constrain_render_elements` divides by the size of `reference`; a zero size gives an infinite scale.
+- `MultiFrame` pushes the damage of every draw call into one vector and, in the cpu copy, merges it with a
+  `partition` per rectangle (quadratic in the number of draws times rectangles). With the cap of 64 per
+  surface it stays bounded, but it is the slow path of a second GPU.
+- `GbmGlesBackend::add_node` ignores a node it already has, so a device that is opened again with another
+  file descriptor keeps the old one. sysdeck-wm adds the node once and never removes it, so it is not hit.
+- `MemoryBuffer::new` and `from_slice` panic on a format without bits per pixel and compute
+  `stride * height` in `i32`.
+
+**Read and fine**: `SyncPoint` and the `Fence` trait, `SolidColorRenderElement`, `CropRenderElement`,
+`RelocateRenderElement`, the `GbmGlesBackend` enumeration (a device that fails to start is skipped with a
+warning), the gpu copy path of `MultiFrame`.

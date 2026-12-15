@@ -187,18 +187,21 @@ impl MemoryBuffer {
     }
 
     /// Resize this buffer to the size specified
+    ///
+    /// Returns whether the size changed. A buffer turned from 4x6 to 6x4 holds the same number of
+    /// bytes but is another picture, textures made from the old size must not be reused.
     pub fn resize(&mut self, size: impl Into<Size<i32, Buffer>>) -> bool {
-        self.size = size.into();
+        let size = size.into();
+        let changed = self.size != size;
+        self.size = size;
         self.stride =
             self.size.w * (get_bpp(self.format).expect("Format with unknown bits per pixel") / 8) as i32;
         let mem_size = (self.stride * self.size.h) as usize;
         if self.mem.len() != mem_size {
             let mem = Arc::make_mut(&mut self.mem);
             mem.resize(mem_size, 0);
-            true
-        } else {
-            false
         }
+        changed
     }
 }
 
@@ -658,5 +661,33 @@ where
     #[inline]
     fn underlying_storage(&self, _renderer: &mut R) -> Option<UnderlyingStorage<'_>> {
         Some(UnderlyingStorage::Memory(&self.buffer))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::MemoryBuffer;
+    use crate::backend::allocator::Fourcc;
+
+    #[test]
+    fn resize_to_the_same_number_of_bytes_is_a_change() {
+        let mut buffer = MemoryBuffer::new(Fourcc::Abgr8888, (4, 6));
+        assert!(buffer.resize((6, 4)));
+        assert_eq!(buffer.size(), (6, 4).into());
+        assert_eq!(buffer.stride(), 24);
+        assert_eq!(buffer.len(), 6 * 4 * 4);
+    }
+
+    #[test]
+    fn resize_to_the_same_size_is_not_a_change() {
+        let mut buffer = MemoryBuffer::new(Fourcc::Abgr8888, (4, 6));
+        assert!(!buffer.resize((4, 6)));
+    }
+
+    #[test]
+    fn resize_to_another_size_changes_the_length() {
+        let mut buffer = MemoryBuffer::new(Fourcc::Abgr8888, (4, 6));
+        assert!(buffer.resize((2, 2)));
+        assert_eq!(buffer.len(), 2 * 2 * 4);
     }
 }
