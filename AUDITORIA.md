@@ -1134,3 +1134,29 @@ virtual keyboard item B-138 and the tablet code are live, and `R-017` is withdra
 1210-1500, `utils/user_data.rs` 215-387 (the `AppendList`), the rest of `dmabuf/mod.rs` (`DmabufFeedbackBuilder`,
 `DmabufState` globals), `xdg/mod.rs` 1-540 (types of the positioner) and 1740-1880, `winit/input.rs` apart from the
 search, the rest of `backend/winit/mod.rs` if any.
+
+## 19. Fifth reading pass: input method, text input manager, tablet
+
+Read in full: `input_method/{input_method_handle, input_method_keyboard_grab, mod}.rs`, `text_input/mod.rs`,
+`tablet_manager/tablet_tool.rs` (148-209, 240-668), `input/tablet/mod.rs` 150-533. New items: B-149 to B-156.
+All of it is reached by sysdeck-wm (section 18.1); the input method and the virtual keyboard only by the clients
+`may_type` lets through, text input and tablet by any client.
+
+- `input_method`: one instance per seat; a second one is told `unavailable` and made inert, and still has to init the
+  child objects of `get_input_popup_surface` and `grab_keyboard` (it does). The inert grab shares the state of the
+  active one, so destroying it clears `grab` and unsets the seat grab (B-105, B-149). `popup_handle.surface` is never
+  cleared (B-151). `commit` compares the serial with the number of `done` events sent, as the protocol says.
+  `grab_keyboard` takes the input-method lock, then the grab lock, then the keyboard lock; the key path takes the
+  keyboard lock first. In the single thread of calloop this cannot deadlock; it would with a second thread.
+- `text_input/mod.rs`: `get_text_input` has no client filter, as the protocol allows. Duplicate `enter` (B-153).
+- `tablet_tool.rs`: `set_cursor` checks the serial against `last_proximity_in` and the focus, and lets a client with a
+  tool grab through; the role check uses the shared cursor role. Axis values are normalized with a saturating cast.
+  Events go to every instance of the client (B-154). `Drop for WpTabletToolHandle` sends `removed`.
+- `input/tablet/mod.rs`: `add_tablet` and `add_tool` replace an existing entry, so clients see a removal and a new
+  device; the doc says so. Key collisions in B-156.
+
+### Still unread after this pass
+`tablet_manager/{mod, tablet, tablet_seat}.rs` apart from the panic search, `input/tablet/tool.rs`,
+`backend/{input, libinput}/tablet.rs`, `wlr` data control, the `space_elements!` macro body, `utils/geometry.rs` outside
+1210-1500, `AppendList` in `user_data.rs`, `DmabufFeedbackBuilder` and the globals of `DmabufState`, `xdg/mod.rs` 1-540 and
+1740-1880, the rest of `winit/input.rs`.
