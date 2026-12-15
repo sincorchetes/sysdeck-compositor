@@ -1,15 +1,18 @@
 [package]
-name = "smithay"
+name = "sysdeck-compositor"
 version = "0.7.0"
-authors = ["Victor Berger <victor.berger@m4x.org>", "Drakulix (Victoria Brekenfeld)"]
+authors = ["Victor Berger <victor.berger@m4x.org>", "Drakulix (Victoria Brekenfeld)", "Álvaro Castillo"]
 license = "MIT AND GPL-3.0-or-later"
-description = "Smithay is a library for writing wayland compositors."
-repository = "https://github.com/Smithay/smithay"
+description = "Building blocks for Wayland compositors in Rust, based on Smithay."
+repository = "https://github.com/sincorchetes/sysdeck-compositor"
 edition = "2024"
 readme = "README.md"
-homepage = "https://smithay.github.io/"
+homepage = "https://github.com/sincorchetes/sysdeck-compositor"
 keywords = ["wayland", "compositor", "graphics", "server"]
 categories = ["gui"]
+
+[lib]
+name = "smithay"
 rust-version = "1.88"
 
 [package.metadata.docs.rs]
