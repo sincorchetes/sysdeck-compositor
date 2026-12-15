@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Álvaro Castillo
+
 //! `wp_color_management_output_v1`: the description of an output
 
 use wayland_protocols::wp::color_management::v1::server::{

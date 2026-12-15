@@ -44,12 +44,6 @@ Also:
 
 If you want to learn how to build a compositor with Smithay, the best place to start is the [getting started](https://github.com/Smithay/smithay/blob/master/GETTING_STARTED.md) guide.
 
-## Anvil
-
-Smithay as a compositor library has its own sample compositor: `anvil`.
-
-To get information about it and how you can run it, check out the [`anvil` README](https://github.com/Smithay/smithay/blob/master/anvil/README.md)
-
 ## Other compositors that use Smithay
 
 - [Cosmic](https://github.com/pop-os/cosmic-epoch): Next-generation Cosmic desktop environment
