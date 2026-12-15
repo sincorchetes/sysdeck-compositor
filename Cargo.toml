@@ -21,10 +21,6 @@ rustdoc-args = ["--cfg", "docsrs"]
 
 [workspace]
 resolver = "3"
-members = [
-    "smallvil",
-    "test_clients",
-]
 
 [dependencies]
 appendlist = "1.4"
