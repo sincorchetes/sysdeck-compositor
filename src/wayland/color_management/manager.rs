@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Álvaro Castillo
+
 //! The global, and the image description objects it hands out
 
 use std::sync::Arc;

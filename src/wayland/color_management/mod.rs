@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Álvaro Castillo
+
 //! Implementation of the `wp_color_management_v1` protocol
 //!
 //! The protocol lets a client learn the color properties of an output and of the

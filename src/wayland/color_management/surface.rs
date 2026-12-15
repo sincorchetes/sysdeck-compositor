@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Álvaro Castillo
+
 //! `wp_color_management_surface_v1` and its feedback object
 
 use std::sync::Mutex;

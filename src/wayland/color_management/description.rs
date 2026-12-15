@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Álvaro Castillo
+
 //! The image description a compositor gives to an output or a surface
 
 use std::hash::{Hash, Hasher};

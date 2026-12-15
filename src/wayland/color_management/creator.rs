@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Álvaro Castillo
+
 //! `wp_image_description_creator_params_v1`: a client builds a description of its own
 
 use std::sync::Mutex;
