@@ -10,6 +10,41 @@ the compositor, or the hardware, can get there.
 
 ## 1. Bugs
 
+### 1.0 Highest severity: a client crashes the compositor, or may corrupt its memory, through its cursor
+`copy_element_to_cursor_bo` (`src/backend/drm/compositor/mod.rs:4056-4142`) copies the shm buffer of the
+cursor surface of a client into the buffer of the hardware cursor plane (`ARGB8888`, normally 64x64,
+16 KiB). It takes the length of the **whole client buffer** (`data.stride * data.height`) and never
+compares it with the size of the cursor buffer. The element is only checked to be at most the cursor
+plane size (`:3018`), and the source rectangle to start at `(0, 0)` with scale 1 (`:4077-4083`).
+
+Path in sysdeck-wm: `wl_pointer.set_cursor` sets `CursorImageStatus::Surface`, `screen/cursor.rs`
+turns it into `render_elements_from_surface_tree(.., Kind::Cursor)` and the output is rendered with
+`FrameFlags::DEFAULT`, which allows the cursor plane. Any client can reach it, with its own cursor.
+Conditions: the output scale is 1 (the function returns `false` for any scaling), the buffer is
+`ARGB8888`, and the output has a hardware cursor plane and a GBM device. Nothing of this was run: it is
+read from the code.
+
+1. **Panic, by arithmetic** (`:4092-4102`, the branch `src_stride != bo_stride`). The loop runs over all
+   `src_height` rows of the client buffer and slices `dst[row * bo_stride .. row * bo_stride +
+   src_stride]` of the mapped cursor buffer. A `wl_shm` buffer only has to satisfy `stride >= width * 4`
+   (`shm/handlers.rs:129-148`), so a 24x24 cursor with `stride = 16384` already makes
+   `row * 256 + 16384` pass the 16384 bytes of the mapping at row 1: `slice index out of range`, panic.
+   No viewporter is needed. A viewporter source crop to a corner with a large buffer does the same.
+2. **Out-of-bounds write, if `gbm_bo_write` does not check the length** (`:4089-4091`, the branch
+   `src_stride == bo_stride`). `bo.write(src)` is the `gbm` crate's `write`, which calls
+   `gbm_bo_write(bo, ptr, buffer.len())` with no check (`gbm-0.18.0/src/buffer_object.rs:379-387`; its doc
+   leaves that to the caller). A buffer 64 pixels wide (stride 256, the stride of the cursor buffer) and
+   1000 high, with `wp_viewport.set_source(0, 0, 64, 32)`, gives `src.len() = 256,000` against a buffer of
+   16,384. **Not verified:** that Mesa's `gbm_bo_write` does not bound `count`; I believe it does not
+   (it is a `memcpy` into the mapping) but I did not read it nor run it.
+3. **Wrong picture, no crash.** Each row copies `src_stride` bytes (the padding too) to the place of
+   row `row * bo_stride`, so a cursor with `stride > 4 * width` overwrites the next rows of the cursor
+   buffer. The right length per row is `min(4 * width, bo_stride)`.
+
+Fix: copy `min(4 * width, bo_stride)` bytes per row, only the rows that fit in the cursor buffer, and
+never call `bo.write` with more than the size of the buffer; or refuse the plane when the client buffer is
+larger than the cursor plane. It needs a test that builds a buffer with a wide stride and a crop.
+
 ### 1.1 Panic that a client can trigger: an object that is never initialized
 `wayland-backend` (`rs/server_impl/common_poll.rs`) panics with "Callback creating object ... did not
 provide any object data" when a request that carries a `new_id` returns without calling
@@ -226,8 +261,8 @@ Highest files: `renderer/multigpu/mod.rs` (72), `input/keyboard/mod.rs` (70), `d
   `foreign_toplevel_list`, `idle_*`, `output`.
 - What `PopupManager` does with a popup whose parent has no role (1.3.7 says it cannot panic in
   sysdeck-wm; the rest is not followed).
-- `backend/drm`: only `surface/atomic.rs`, `device/atomic.rs` and part of `output.rs` are read (section
-  9 lists the rest, 8,000 lines).
+- `backend/drm`: `surface/atomic.rs`, `device/atomic.rs`, `compositor/mod.rs` and part of `output.rs` are
+  read (section 9 lists the rest, about 3,000 lines).
 - `backend/renderer` (gles 5,700, multigpu 4,300, element 4,900, damage 1,400), `backend/egl`,
   `backend/allocator`, `input/` (9,000) and `desktop/` (5,000) function by function, for errors,
   performance and security.
@@ -236,10 +271,10 @@ Highest files: `renderer/multigpu/mod.rs` (72), `input/keyboard/mod.rs` (70), `d
 
 ## 9. `backend/drm`, read function by function (in progress)
 
-Read so far, in full: `surface/atomic.rs` (1,696 lines), `device/atomic.rs` (346), and in
-`output.rs` (1,030) the lines 330-640. **Not read yet:** `compositor/mod.rs` (4,300), `compositor/frame_result.rs`,
+Read so far, in full: `surface/atomic.rs` (1,696 lines), `device/atomic.rs` (346), `compositor/mod.rs`
+(4,305), and in `output.rs` (1,030) the lines 330-640. **Not read yet:** `compositor/frame_result.rs`,
 `compositor/elements.rs`, `output.rs` 1-330 and 640-1030, `surface/gbm.rs`, `gbm.rs`, `dumb.rs`,
-`exporter/*`, `device/mod.rs` events, `device/fd.rs`, `mod.rs`.
+`exporter/*`, `device/mod.rs` events, `device/fd.rs`, `mod.rs` (about 3,000 lines).
 
 Two facts about the consumer that set the severity: sysdeck-wm unwinds on panic (it does not use
 `panic = abort`; `crash.rs` reports it), and today it touches every `DrmSurface` from the main thread
@@ -298,6 +333,55 @@ monitor, so the lock findings below are **latent**, not live.
 `clear_state`, the `Drop` impls (`TestBuffer`, `AtomicDrmSurface`, `AtomicDrmDevice`: they restore or
 clear only while the device is active), `to_fixed`, `DrmRotation`, `AtomicDrmDevice::new` (it snapshots
 every property of the device to restore it on drop).
+
+### 9.5 `compositor/mod.rs` (4,305 lines, read in full)
+
+**Bugs**
+1. **The cursor copy** is section 1.0 (`:4056-4142`).
+2. **`DrmCompositor::new` panics with an empty `color_formats`** (`:1257`): `Err(error.unwrap())` and
+   `error` is `None` when the loop never runs. It should return an error. `DrmOutputManager` passes
+   `self.color_formats`, so an empty list from the caller reaches it.
+3. **`render_frame` leaves the renderer's debug flags replaced when `bind` fails** (`:2150-2151` set them,
+   `:2199-2201` return with `?` before `:2207` restores them). The renderer is shared by every output.
+4. **`render_frame` loses state on an early error** (`:1726-1728`, `:1767-1770`): `opaque_regions` and
+   `element_states` have been taken out of `self` when `claim_plane` fails, so the framebuffer cache of
+   every element is rebuilt on the next frame. Performance, not correctness.
+5. **`frame_submitted` drops the `user_data` of the frame that did finish** (`:2576-2582`): the frame is
+   swapped into `current_frame`, then `self.submit()?` for the queued one can fail and return before
+   `Ok(Some(user_data))`. sysdeck-wm would not get the presentation feedback of that frame.
+6. **`1 << index` on a `u32`** for the overlay and cursor bitmasks (`:3452-3473`, `:3747`, `:3761`): a
+   device with 32 or more planes of a kind panics in debug and wraps in release. Latent: the usual
+   hardware has fewer than 10.
+
+**Code quality**
+7. **`new` and `with_format` repeat about 80 lines** (`:1111-1258` and `:1278-1413`): the signaled
+   syncobj, sorting the planes, the driver query, the NVIDIA check and `supports_fencing`.
+8. **4,305 lines in one file**; `lean-ctx` marks it as a hotspot. The natural parts are the plane
+   assignment (`try_assign_*`, `element_config`), the frame state (`FrameState`, `PlaneState`) and the
+   cursor plane.
+9. `unwrap`/`expect` points (27 of "other"): all read, and all but the ones above rest on an invariant
+   that the code sets a few lines earlier (the primary plane has a config after `set_state`; an element
+   state was just inserted in `element_states`).
+
+**Performance** (read, not measured; this is the per-frame path of every output)
+10. **Allocations in `render_frame`**: `output_elements`, `primary_plane_elements`,
+    `overlay_plane_elements` (an `IndexMap`), `render_element_states` (a `HashMap` with SipHash and a
+    cloned `Id` per element) and the `elements` `Vec` are created every frame; `opaque_regions` is the
+    only one that is reused. They can live in the compositor like `opaque_regions` does.
+11. **`FrameState` is cloned each frame** (a `SmallVec` of up to 10 planes; each `PlaneState::clone`
+    clones its `Arc`s: buffer, plane claim, sync point).
+12. **A cursor image is allocated again whenever it changes** (`:3181-3215`): one GBM buffer plus one
+    framebuffer per commit of the cursor surface. An animated cursor does it every frame. A ring of a few
+    cursor buffers would avoid the churn.
+13. **`build_planes` calls `SyncPoint::export` for every plane on every call** while the fence is not
+    set (`:767-771`), and it is called by each plane test and by commit and flip.
+14. The partial update is turned off on purpose (`:782-798`): every plane in use is sent in each flip.
+    Documented in the code as a workaround for driver issues.
+
+**Read and fine**: `FrameState::test_state` and `test_state_complete`, the plane assignment order
+(primary, cursor, overlay), the underlay and overlap rules, `try_assign_plane`, `handle_flip` (marks the
+primary plane as failed only for `EINVAL`), `queue_frame`/`commit_frame`/`submit`, `set_format`,
+`use_mode`, `apply_output_transform` (an exhaustive table), `nvidia_drm_version`.
 
 ## 10. Checking sysdeck-wm against a local tree
 
