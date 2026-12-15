@@ -679,6 +679,13 @@ impl EGLDisplay {
         })
         .map_err(Error::DmabufExportFailed)?;
 
+        // A dmabuf has at most four planes: do not size vectors from a driver's number.
+        if !(1..=4).contains(&num_planes) {
+            return Err(Error::DmabufExportFailed(EGLError::BadParameter));
+        }
+        let fourcc = Fourcc::try_from(format as u32)
+            .map_err(|_| Error::DmabufExportFailed(EGLError::BadParameter))?;
+
         let mut fds: Vec<c_int> = Vec::with_capacity(num_planes as usize);
         let mut strides: Vec<ffi::egl::types::EGLint> = Vec::with_capacity(num_planes as usize);
         let mut offsets: Vec<ffi::egl::types::EGLint> = Vec::with_capacity(num_planes as usize);
@@ -703,7 +710,7 @@ impl EGLDisplay {
 
         let mut dma = Dmabuf::builder(
             size,
-            Fourcc::try_from(format as u32).expect("Unknown format"),
+            fourcc,
             Modifier::from(modifier),
             if y_inverted {
                 DmabufFlags::Y_INVERT

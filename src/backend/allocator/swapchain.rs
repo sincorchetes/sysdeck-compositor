@@ -166,7 +166,11 @@ where
             .find(|s| !s.acquired.swap(true, Ordering::SeqCst))
         {
             if free_slot.buffer.is_none() {
-                let free_slot = Arc::get_mut(free_slot).expect("Acquired was false, but Arc is not unique?");
+                // A slot released on another thread can still hold its `Arc` for a moment.
+                let Some(free_slot) = Arc::get_mut(free_slot) else {
+                    free_slot.acquired.store(false, Ordering::SeqCst);
+                    return Ok(None);
+                };
                 match self
                     .allocator
                     .create_buffer(self.width, self.height, self.fourcc, &self.modifiers)

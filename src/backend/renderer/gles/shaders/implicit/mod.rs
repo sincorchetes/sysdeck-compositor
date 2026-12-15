@@ -48,8 +48,8 @@ impl GlesTexProgram {
         has_alpha: bool,
     ) -> &GlesTexProgramVariant {
         match format {
-            Some(ffi::BGRA_EXT) | Some(ffi::RGBA) | Some(ffi::RGBA8) | Some(ffi::RGB10_A2)
-            | Some(ffi::RGBA16F) => {
+            // Any internal format that is not external is sampled like the RGBA ones.
+            Some(_) => {
                 if has_alpha {
                     &self.0.variants[0]
                 } else {
@@ -57,7 +57,6 @@ impl GlesTexProgram {
                 }
             }
             None => &self.0.variants[2],
-            _ => panic!("Unknown texture type"),
         }
     }
 }

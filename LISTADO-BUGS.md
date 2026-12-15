@@ -73,7 +73,7 @@ sysdeck-wm avoids the trigger), or never does (**no**: code sysdeck-wm does not 
 | ID | Sev | Where | What | sysdeck | Status |
 | --- | --- | --- | --- | --- | --- |
 | B-120 | S4 | `backend/egl/surface.rs` `swap_buffers` | The new surface is created as an argument of `compare_exchange`; if the exchange fails it leaks the new surface and the `expect` panics. | yes (nested mode) | **Fixed (#42)** |
-| B-121 | S4 | `backend/egl/native.rs:195` | An X11 `winit` window reaches `unreachable!("No backends for winit other then Wayland and X11")` in `supported_platforms` (part of B-113; the message says X11 is supported, it is not). | yes (nested mode) | Open |
+| B-121 | S4 | `backend/egl/native.rs:195` | An X11 `winit` window reaches `unreachable!("No backends for winit other then Wayland and X11")` in `supported_platforms` (part of B-113; the message says X11 is supported, it is not). | yes (nested mode) | **Fixed**: `supported_platforms` returns an empty list for a window that is not Wayland (verified on 2026-12-15) |
 | B-122 | S4 | `backend/allocator/format.rs` | `Yuv420` and `Nv12` have `bpp: 12`; callers that do `bpp / 8` (`MemoryBuffer`, `udmabuf`, `multigpu` format search) get 1 byte per pixel. `FormatSet::into_iter` clones the whole set. | no | Open |
 | B-123 | S4 | `backend/egl/ffi.rs` | `LIB` is a `LazyLock` with `expect("Failed to load LibEGL")`: a missing `libEGL.so.1` panics at first use instead of returning an error. | yes | **Fixed (#42)** |
 | B-124 | S4 | `wayland/selection/{data_device,primary_selection}/device.rs` | `set_selection` checks the keyboard focus but not the serial: a focused client can replace the clipboard at any time without user input. | yes | Verify (design decision) |
@@ -194,7 +194,7 @@ the bound version, and leaks that the WM's own limits bound) are in the reports 
 | B-032 | S3 | `drm/surface/atomic.rs:573,835` | Mode blobs: `use_mode` overwrites `pending.blob` without destroying it (a kernel blob leaks per repeated mode change); `commit` destroys `current.blob` before the real commit, so a failed commit leaves a dangling id. | yes | Open |
 | B-033 | S3 | `drm/compositor/mod.rs:2150-2201` | `render_frame` leaves the shared renderer's debug flags replaced when `bind` fails. | yes | Open |
 | B-034 | S3 | `drm/compositor/mod.rs:2576-2582` | `frame_submitted` drops the `user_data` of the frame that finished when `submit()?` of the queued frame fails (no presentation feedback). | yes | Open |
-| B-035 | S4 | `drm/compositor/mod.rs:3452-3473` | `1 << index` on a `u32` for plane bitmasks: 32 or more planes of a kind panic (debug) or wrap. | no (real hardware has under 10) | Open |
+| B-035 | S4 | `drm/compositor/mod.rs:3452-3473` | `1 << index` on a `u32` for plane bitmasks: 32 or more planes of a kind panic (debug) or wrap. | no (real hardware has under 10) | **Fixed (#43)** |
 | B-036 | S3 | `drm/compositor/elements.rs` | `OverlayPlaneElement::from_render_element` seeds its bounding box at the origin, so the opaque geometry is bigger than the opaque region. | yes | Open |
 | B-037 | S3 | `drm/mod.rs:349-382, 499-502` | `IN_FORMATS` blob parsed with `unsafe` and no bounds, an unaligned reference, and `plane_size_hints` builds a slice of alignment 2 from a `Vec<u8>`. | yes (kernel data, not remote) | Open |
 | B-038 | S3 | `drm/output.rs:797-811` | `Drop for DrmOutput` and `with_compositor` unwrap locks: a drop during unwinding can double panic and skip `crash.rs`. | yes | Partly **fixed (#14)**; re-check the two drops |
@@ -204,18 +204,18 @@ the bound version, and leaks that the WM's own limits bound) are in the reports 
 | B-042 | S4 | `renderer/gles/mod.rs` `render_texture` | Without instancing, the pointer of the next batch of 10 rectangles is set on `solid_program.attrib_position`, not the texture program's attribute (locations are linker assigned). | latent (instancing is almost always present) | Open |
 | B-043 | S4 | `renderer/gles/mod.rs` | `import_egl_image` ignores the GL error of `EGLImageTargetTexture2DOES`; `blit` only treats `INVALID_OPERATION`; `create_buffer` leaves the texture bound and does not check allocation errors; `render_texture`/`render_pixel_shader_to` return `UnknownUniform` mid-draw with state left set. | yes | Open |
 | B-044 | S4 | `renderer/gles/shaders/mod.rs` | `link_program` / `texture_program` leak the shader or program objects already built when a later one fails. | no (only with a user shader) | Open |
-| B-045 | S4 | `renderer/gles/shaders/implicit/mod.rs` | `variant_for_format` panics (`"Unknown texture type"`) for an internal format outside five (for example a `from_raw` texture with `RGB8`). | latent | Open |
+| B-045 | S4 | `renderer/gles/shaders/implicit/mod.rs` | `variant_for_format` panics (`"Unknown texture type"`) for an internal format outside five (for example a `from_raw` texture with `RGB8`). | latent | **Fixed (#43)** |
 | B-046 | S4 | `renderer/element/{memory,texture}.rs`, `utils/elements.rs`, `surface.rs` | Opaque regions are rounded outward (`to_i32_up`) or to nearest, never inward: one pixel too many hides what is below. Only at fractional scale or with `RescaleRenderElement` (the sysdeck-wm mirror). | latent | Verify at fractional scale |
 | B-047 | S4 | `renderer/element/utils/elements.rs` | `constrain_render_elements` divides by the size of `reference`; zero size gives an infinite scale. | latent | Open |
 | B-048 | S4 | `renderer/multigpu/mod.rs` | `MultiTexture::insert_texture` drops the new texture and only logs when its format differs; the surface stops rendering on that device. `dma_shadow_copy` transmutes `&[Rectangle<_, Buffer>]` to `Physical` (fine in practice: `Rectangle`, `Point` and `Size` are `#[repr(C)]`, but a `map` would not need `unsafe`); `MultiRenderer::render` keeps a raw pointer to `self.render` while a frame borrows the same field; six `transmute`s in the `Bind`/`Blit` wrappers. | latent (second GPU) | Open |
 | B-049 | S4 | `backend/egl/mod.rs:254` | `EGLBuffer::image(plane)` checks `plane > num_planes()` instead of `>=`. | no (`use_system_lib`) | Open (goes with R-005) |
-| B-050 | S4 | `backend/egl/display.rs:714` | `create_dmabuf_from_image` panics on a fourcc it does not know and sizes its vectors from the driver's plane count. | latent | Open |
+| B-050 | S4 | `backend/egl/display.rs:714` | `create_dmabuf_from_image` panics on a fourcc it does not know and sizes its vectors from the driver's plane count. | latent | **Fixed (#43)** |
 | B-051 | S4 | `backend/egl/context.rs:227-246` | The configless check accepts `EGL_KHR_surfaceless_context` alone, which does not imply configless contexts. | latent | Open |
 | B-052 | S4 | `backend/egl/fence.rs`, `sync/egl.rs` | `Fence::wait` turns every EGL error into `Interrupted` ("try again"); a lost context is retried by a looping caller. | yes | Open |
 | B-053 | S4 | `backend/allocator/dmabuf.rs`, `udmabuf.rs` | `map_plane` computes `size - offset` unchecked and moves the shared file offset; `create_buffer_from_memfd` computes `height * stride` in `u32`. Nothing calls them. | no | Open (goes with R-006) |
-| B-054 | S4 | `backend/allocator/swapchain.rs` | `acquire` asserts with `expect` that a free slot's `Arc` is unique; a slot dropped on another thread between the flag store and the `Arc` drop panics. | latent (single thread) | Open |
+| B-054 | S4 | `backend/allocator/swapchain.rs` | `acquire` asserts with `expect` that a free slot's `Arc` is unique; a slot dropped on another thread between the flag store and the `Arc` drop panics. | latent (single thread) | **Fixed (#43)** |
 | B-055 | S4 | `backend/udev.rs` | The monitor is not filtered like `all_gpus`: render nodes and devices of other seats arrive as `Added`. | latent (only `Changed` is read) | Open |
-| B-056 | S4 | `renderer/mod.rs`, `multigpu` | Two `expect`s on `get_dmabuf` in `import_dma_buffer`, reached only after `buffer_type` said dmabuf. | latent | Open |
+| B-056 | S4 | `renderer/mod.rs`, `multigpu` | Two `expect`s on `get_dmabuf` in `import_dma_buffer`, reached only after `buffer_type` said dmabuf. | latent | **Fixed (#43)** |
 
 ## 3. Keyboard, pointer, touch and seat
 
@@ -243,7 +243,7 @@ the bound version, and leaks that the WM's own limits bound) are in the reports 
 | B-081 | S4 | `desktop/wayland/popup/manager.rs` | `PopupManager::grab_popup` has an `assert_eq!` and `root.wl_surface().unwrap()` on what the caller computed; `commit` drops a popup with no parent at its first commit (no error is raised). | latent | Open |
 | B-082 | S4 | `wayland/selection/data_device/mod.rs:367` | `.expect("We have selected a single value at this point.")` depends on `DataDeviceHandler::action_choice` returning one action. | latent (default chooser does) | **Fixed (#41)** |
 | B-083 | S4 | `desktop/wayland/layer.rs` `arrange` | All exclusive surfaces are handled first in insertion order, not by layer from the top as wlroots does; two bars on different layers claim the zone in the order they were mapped. `layer_under` tests the bounding box with popups, not the surface. | yes (bar) | Verify |
-| B-084 | S4 | `renderer/element/mod.rs:607` | `RenderElement::capture_framebuffer` ends in `unimplemented!()` by default. | no (framebuffer effects unused) | Open (goes with R-001) |
+| B-084 | S4 | `renderer/element/mod.rs:607` | `RenderElement::capture_framebuffer` ends in `unimplemented!()` by default. | no (framebuffer effects unused) | **Fixed (#43)** |
 
 ## 5. Spec deviations (the code does what the spec forbids or skips what it demands)
 
