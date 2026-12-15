@@ -466,6 +466,7 @@ impl DrmLeaseState {
                     lease_connector.name(name.clone());
                     lease_connector.description(description.clone());
                     lease_connector.connector_id(connector.into());
+                    lease_connector.done();
                     instances.push(lease_connector);
                     instance.done();
                 }
