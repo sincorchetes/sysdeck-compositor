@@ -520,6 +520,8 @@ impl AtomicDrmSurface {
             return Err(Error::DeviceInactive);
         }
 
+        // same order as `commit`: the committed state first, then the pending one
+        let current = self.state.read().unwrap();
         let mut pending = self.pending.write().unwrap();
 
         // check if new config is supported
@@ -569,7 +571,12 @@ impl AtomicDrmSurface {
 
         // seems to be, lets change the mode
         pending.mode = mode;
-        pending.blob = new_blob;
+        let old_blob = std::mem::replace(&mut pending.blob, new_blob);
+        // A blob that an earlier `use_mode` made and no commit used would leak; the committed one is
+        // destroyed by `commit` once the new mode is in.
+        if blob_id(old_blob) != blob_id(current.blob) {
+            let _ = self.fd.destroy_property_blob(old_blob.into());
+        }
 
         Ok(())
     }
@@ -825,12 +832,6 @@ impl AtomicDrmSurface {
 
                 return Err(Error::TestFailed(self.crtc));
             } else {
-                if current.mode != pending.mode {
-                    if let Err(err) = self.fd.destroy_property_blob(current.blob.into()) {
-                        warn!("Failed to destroy old mode property blob: {}", err);
-                    }
-                }
-
                 // new config
                 req
             }
@@ -865,6 +866,12 @@ impl AtomicDrmSurface {
             });
 
         if result.is_ok() {
+            // The old mode blob is only dangling once the kernel has taken the new one.
+            if blob_id(current.blob) != blob_id(pending.blob) {
+                if let Err(err) = self.fd.destroy_property_blob(current.blob.into()) {
+                    warn!("Failed to destroy old mode property blob: {}", err);
+                }
+            }
             *current = pending.clone();
             for plane in planes.iter() {
                 if plane.config.is_some() {
@@ -1079,6 +1086,22 @@ impl Drop for AtomicDrmSurface {
 }
 
 #[inline]
+/// The kernel id of a mode property blob
+fn blob_id(blob: property::Value<'_>) -> u64 {
+    blob.into()
+}
+
+#[cfg(test)]
+mod blob_tests {
+    use super::{blob_id, property};
+
+    #[test]
+    fn blobs_are_told_apart_by_their_kernel_id() {
+        assert_eq!(blob_id(property::Value::Blob(7)), blob_id(property::Value::Blob(7)));
+        assert_ne!(blob_id(property::Value::Blob(7)), blob_id(property::Value::Blob(8)));
+    }
+}
+
 fn to_fixed<N: Coordinate>(n: N) -> u32 {
     f64::round(n.to_f64() * (1 << 16) as f64) as u32
 }

@@ -67,6 +67,9 @@ pub enum GlesError {
     /// An error occurred while creating the shader object.
     #[error("An error occurred while creating the shader object.")]
     CreateShaderObject,
+    /// An OpenGL call failed with this error code
+    #[error("OpenGL error {0:#x}")]
+    GlError(u32),
     /// Uniform was not declared when compiling shader
     #[error("Uniform {0:?} was not declared when compiling the provided shader")]
     UnknownUniform(String),
@@ -106,6 +109,7 @@ impl From<GlesError> for SwapBuffersError {
             | x @ GlesError::UnexpectedSize
             | x @ GlesError::UnknownSize
             | x @ GlesError::CreateShaderObject
+            | x @ GlesError::GlError(_)
             | x @ GlesError::UniformTypeMismatch { .. }
             | x @ GlesError::UnknownUniform(_)
             | x @ GlesError::SyncInterrupted => SwapBuffersError::TemporaryFailure(Box::new(x)),
@@ -130,6 +134,7 @@ impl From<GlesError> for SwapBuffersError {
             | x @ GlesError::UnexpectedSize
             | x @ GlesError::UnknownSize
             | x @ GlesError::CreateShaderObject
+            | x @ GlesError::GlError(_)
             | x @ GlesError::UniformTypeMismatch { .. }
             | x @ GlesError::UnknownUniform(_)
             | x @ GlesError::BindBufferEGLError(_)

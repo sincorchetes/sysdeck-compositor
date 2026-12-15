@@ -2040,9 +2040,14 @@ where
                 )
                 .collect::<Vec<_>>();
 
-            let mut framebuffer = renderer
-                .bind(&mut dmabuf)
-                .map_err(|err| RenderFrameError::RenderFrame(OutputDamageTrackerError::Rendering(err)))?;
+            let mut framebuffer = match renderer.bind(&mut dmabuf) {
+                Ok(framebuffer) => framebuffer,
+                Err(err) => {
+                    // the renderer is shared: do not leave it with our debug flags
+                    renderer.set_debug_flags(renderer_debug_flags);
+                    return Err(RenderFrameError::RenderFrame(OutputDamageTrackerError::Rendering(err)));
+                }
+            };
             let render_res =
                 self.damage_tracker
                     .render_output(renderer, &mut framebuffer, age, &elements, clear_color);
