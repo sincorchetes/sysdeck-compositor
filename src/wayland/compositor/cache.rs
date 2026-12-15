@@ -62,6 +62,9 @@ pub trait Cacheable: Default {
     fn merge_into(self, into: &mut Self, dh: &DisplayHandle);
 }
 
+/// How many commits of one surface wait to be applied before the newest ones are merged together
+const MAX_CACHED_COMMITS: usize = 64;
+
 /// Double buffered cached state of type `T`
 #[derive(Debug)]
 pub struct CachedState<T> {
@@ -105,8 +108,19 @@ impl<T: Cacheable + 'static> Cache for Mutex<CachedState<T>> {
         let me = &mut *guard;
         let new_state = me.pending.commit(dh);
         if let Some(id) = commit_id {
+            let queue_is_full = me.cache.len() >= MAX_CACHED_COMMITS;
             match me.cache.back_mut() {
                 Some(&mut (cid, ref mut state)) if cid == id => new_state.merge_into(state, dh),
+                // A client whose commits are never applied (a synchronized child of a parent that
+                // does not commit) must not make the queue as long as it likes: the newest state
+                // is merged into the last one, which gives the same state in the end, and the pair
+                // waits for the newer commit.
+                _ if queue_is_full => {
+                    if let Some((_, mut last)) = me.cache.pop_back() {
+                        new_state.merge_into(&mut last, dh);
+                        me.cache.push_back((id, last));
+                    }
+                }
                 _ => me.cache.push_back((id, new_state)),
             }
         } else {
@@ -220,5 +234,82 @@ impl MultiCache {
         for cache in &self.caches {
             cache.apply_state(commit_id, dh);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+
+    use wayland_server::DisplayHandle;
+
+    use super::{Cache, CachedState, Cacheable, MAX_CACHED_COMMITS};
+    use crate::utils::Serial;
+    use crate::wayland::test_support::TestServer;
+
+    /// A state that adds up what is merged into it, so the order and the count are visible
+    #[derive(Debug, Default)]
+    struct Total {
+        added: u32,
+        merges: u32,
+    }
+
+    impl Cacheable for Total {
+        fn commit(&mut self, _dh: &DisplayHandle) -> Self {
+            Total {
+                added: std::mem::take(&mut self.added),
+                merges: 0,
+            }
+        }
+
+        fn merge_into(self, into: &mut Self, _dh: &DisplayHandle) {
+            into.added += self.added;
+            into.merges += 1;
+        }
+    }
+
+    fn commit_one(cache: &Mutex<CachedState<Total>>, id: u32, dh: &DisplayHandle) {
+        cache.lock().unwrap().pending().added = 1;
+        cache.commit(Some(Serial::from(id)), dh);
+    }
+
+    #[test]
+    fn commits_that_are_never_applied_do_not_pile_up_without_bound() {
+        let server = TestServer::new();
+        let dh = server.handle();
+        let cache = Mutex::new(CachedState::<Total>::default());
+
+        for id in 1..=500 {
+            commit_one(&cache, id, &dh);
+        }
+
+        assert!(cache.lock().unwrap().cache.len() <= MAX_CACHED_COMMITS);
+    }
+
+    #[test]
+    fn merging_the_newest_commits_keeps_what_applying_them_one_by_one_gives() {
+        let server = TestServer::new();
+        let dh = server.handle();
+        let cache = Mutex::new(CachedState::<Total>::default());
+
+        for id in 1..=500 {
+            commit_one(&cache, id, &dh);
+        }
+        cache.apply_state(Serial::from(500), &dh);
+
+        assert_eq!(cache.lock().unwrap().current().added, 500);
+    }
+
+    #[test]
+    fn commits_below_the_limit_are_kept_apart() {
+        let server = TestServer::new();
+        let dh = server.handle();
+        let cache = Mutex::new(CachedState::<Total>::default());
+
+        for id in 1..=10 {
+            commit_one(&cache, id, &dh);
+        }
+
+        assert_eq!(cache.lock().unwrap().cache.len(), 10);
     }
 }
