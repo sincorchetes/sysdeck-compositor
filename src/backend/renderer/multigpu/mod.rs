@@ -48,8 +48,8 @@ use std::{
 };
 
 use super::{
-    Bind, Blit, BlitFrame, Color32F, ContextId, DebugFlags, ErasedContextId, ExportMem, Frame, ImportDma,
-    ImportMem, Offscreen, Renderer, RendererSuper, Texture, TextureFilter, TextureMapping,
+    Bind, Color32F, ContextId, DebugFlags, ErasedContextId, ExportMem, Frame, ImportDma, ImportMem,
+    Offscreen, Renderer, RendererSuper, Texture, TextureFilter, TextureMapping,
     sync::{self, SyncPoint},
 };
 #[cfg(feature = "wayland_frontend")]
@@ -694,18 +694,6 @@ impl<A: GraphicsApi> GpuManager<A> {
                     surface.data_map.insert_if_missing_threadsafe(|| texture.0);
                 }
 
-                Ok(())
-            }
-            #[cfg(all(
-                feature = "wayland_frontend",
-                feature = "backend_egl",
-                feature = "use_system_lib"
-            ))]
-            Some(BufferType::Egl) => {
-                // we need specialization for requiring ImportEGL
-                // or require ImportAll, which will block this function for all
-                // renderers that cannot import egl buffers, so we just don't
-                // and sadly go the slow path
                 Ok(())
             }
             Some(BufferType::Shm) => {
@@ -1509,40 +1497,6 @@ where
     <<R::Device as ApiDevice>::Renderer as RendererSuper>::Error: 'static,
     <<T::Device as ApiDevice>::Renderer as RendererSuper>::Error: 'static,
 {
-    fn flush_frame(&mut self) -> Result<(), Error<R, T>> {
-        if self.target.is_some() {
-            let _ = self.finish_internal()?;
-            // now the frame is gone, lets use our unholy ptr till the end of this call:
-            // SAFETY:
-            // - The renderer will never be invalid because the lifetime of the frame must be shorter than the renderer.
-            // - The pointer can't be aliased because of the following:
-            //   - Creating a frame requires an `&mut` reference to the renderer, making the mutable borrow safe.
-            //   - The mutable reference is used in a function which mutably borrows the frame, that either being `.finish()`
-            //      (which takes ownership of the frame) or dropping the frame.
-            let render = unsafe { &mut *self.render };
-
-            // We extend the lifetime to 'frame, because this is self-referential.
-            // SAFETY:
-            //  - We drop the framebuffer before `target`, which contains the referenced dmabuf
-            //  - We drop the frame before the framebuffer as we store both in `MultiFrame`
-            //  - `Frame` can't store an invalid pointer into the framebuffer, as the framebuffer is moved
-            //    to the heap and won't be moved by the compiler thanks to `AliasableBox`.
-            let frame = unsafe {
-                std::mem::transmute::<
-                    <<R::Device as ApiDevice>::Renderer as RendererSuper>::Frame<'_, '_>,
-                    <<R::Device as ApiDevice>::Renderer as RendererSuper>::Frame<'frame, 'buffer>,
-                >(
-                    render
-                        .renderer_mut()
-                        .render(self.framebuffer.as_mut().unwrap(), self.size, self.dst_transform)
-                        .map_err(Error::Render)?,
-                )
-            };
-            self.frame = Some(frame);
-        }
-        Ok(())
-    }
-
     #[instrument(level = "trace", parent = &self.span, skip(self))]
     #[profiling::function]
     fn finish_internal(&mut self) -> Result<sync::SyncPoint, Error<R, T>> {
@@ -3157,165 +3111,6 @@ where
     }
 }
 
-impl<'frame, 'buffer, R: GraphicsApi, T: GraphicsApi> BlitFrame<MultiFramebuffer<'buffer, T>>
-    for MultiFrame<'_, '_, 'frame, 'buffer, R, T>
-where
-    <<R::Device as ApiDevice>::Renderer as RendererSuper>::Frame<'frame, 'buffer>:
-        BlitFrame<<<R::Device as ApiDevice>::Renderer as RendererSuper>::Framebuffer<'buffer>>,
-    <T::Device as ApiDevice>::Renderer: Blit,
-    R: 'static,
-    R::Error: 'static,
-    T::Error: 'static,
-    <R::Device as ApiDevice>::Renderer: Bind<Dmabuf> + ExportMem + ImportDma + ImportMem,
-    <T::Device as ApiDevice>::Renderer: ImportDma + ImportMem,
-    <<R::Device as ApiDevice>::Renderer as RendererSuper>::TextureId: Clone + Send,
-    <<R::Device as ApiDevice>::Renderer as RendererSuper>::Error: 'static,
-    <<T::Device as ApiDevice>::Renderer as RendererSuper>::Error: 'static,
-{
-    #[instrument(level = "trace", parent = &self.span, skip(self, to))]
-    #[profiling::function]
-    fn blit_to(
-        &mut self,
-        to: &mut MultiFramebuffer<'buffer, T>,
-        src: Rectangle<i32, Physical>,
-        dst: Rectangle<i32, Physical>,
-        filter: TextureFilter,
-    ) -> Result<SyncPoint, Self::Error> {
-        self.flush_frame()?;
-        if let Some(target) = self.target.as_mut() {
-            let MultiFramebufferInternal::Target(to_fb) = &mut to.0 else {
-                unreachable!()
-            };
-            let sync = target
-                .device
-                .renderer_mut()
-                .blit(target.framebuffer, to_fb, src, dst, filter)
-                .map_err(Error::Target)?;
-            Ok(sync)
-        } else {
-            let MultiFramebufferInternal::Render(to_fb) = &mut to.0 else {
-                unreachable!()
-            };
-            // SAFETY: We know this is fine, because target can only be `None` (and thus this framebuffer be of variant `Render`), if R == T.
-            let to_fb = unsafe {
-                std::mem::transmute::<
-                    &mut <<T::Device as ApiDevice>::Renderer as RendererSuper>::Framebuffer<'_>,
-                    &mut <<R::Device as ApiDevice>::Renderer as RendererSuper>::Framebuffer<'_>,
-                >(to_fb)
-            };
-            self.frame
-                .as_mut()
-                .unwrap()
-                .blit_to(to_fb, src, dst, filter)
-                .map_err(Error::Render)
-        }
-    }
-
-    #[instrument(level = "trace", parent = &self.span, skip(self, from))]
-    #[profiling::function]
-    fn blit_from(
-        &mut self,
-        from: &MultiFramebuffer<'buffer, T>,
-        src: Rectangle<i32, Physical>,
-        dst: Rectangle<i32, Physical>,
-        filter: TextureFilter,
-    ) -> Result<SyncPoint, Self::Error> {
-        self.flush_frame()?;
-        if let Some(target) = self.target.as_mut() {
-            let MultiFramebufferInternal::Target(from_fb) = &from.0 else {
-                unreachable!()
-            };
-            let sync = target
-                .device
-                .renderer_mut()
-                .blit(from_fb, target.framebuffer, src, dst, filter)
-                .map_err(Error::Target)?;
-            Ok(sync)
-        } else {
-            let MultiFramebufferInternal::Render(from_fb) = &from.0 else {
-                unreachable!()
-            };
-            // SAFETY: We know this is fine, because target can only be `None` (and thus this framebuffer be of variant `Render`), if R == T.
-            let from_fb = unsafe {
-                std::mem::transmute::<
-                    &<<T::Device as ApiDevice>::Renderer as RendererSuper>::Framebuffer<'_>,
-                    &<<R::Device as ApiDevice>::Renderer as RendererSuper>::Framebuffer<'_>,
-                >(from_fb)
-            };
-            self.frame
-                .as_mut()
-                .unwrap()
-                .blit_from(from_fb, src, dst, filter)
-                .map_err(Error::Render)
-        }
-    }
-}
-
-impl<R: GraphicsApi, T: GraphicsApi> Blit for MultiRenderer<'_, '_, R, T>
-where
-    <R::Device as ApiDevice>::Renderer: Blit,
-    <T::Device as ApiDevice>::Renderer: Blit,
-    // We need this because the Renderer-impl does and Blit requires Renderer
-    R: 'static,
-    R::Error: 'static,
-    T::Error: 'static,
-    <R::Device as ApiDevice>::Renderer: Bind<Dmabuf> + ExportMem + ImportDma + ImportMem,
-    <T::Device as ApiDevice>::Renderer: ImportDma + ImportMem,
-    <<R::Device as ApiDevice>::Renderer as RendererSuper>::TextureId: Clone + Send,
-    <<R::Device as ApiDevice>::Renderer as RendererSuper>::Error: 'static,
-    <<T::Device as ApiDevice>::Renderer as RendererSuper>::Error: 'static,
-{
-    #[instrument(level = "trace", parent = &self.span, skip(self, from, to))]
-    #[profiling::function]
-    fn blit(
-        &mut self,
-        from: &MultiFramebuffer<'_, T>,
-        to: &mut MultiFramebuffer<'_, T>,
-        src: Rectangle<i32, Physical>,
-        dst: Rectangle<i32, Physical>,
-        filter: TextureFilter,
-    ) -> Result<SyncPoint, <Self as RendererSuper>::Error> {
-        if let Some(target) = self.target.as_mut() {
-            let MultiFramebufferInternal::Target(from_fb) = &from.0 else {
-                unreachable!()
-            };
-            let MultiFramebufferInternal::Target(to_fb) = &mut to.0 else {
-                unreachable!()
-            };
-            target
-                .device
-                .renderer_mut()
-                .blit(from_fb, to_fb, src, dst, filter)
-                .map_err(Error::Target)
-        } else {
-            let MultiFramebufferInternal::Render(from_fb) = &from.0 else {
-                unreachable!()
-            };
-            let MultiFramebufferInternal::Render(to_fb) = &mut to.0 else {
-                unreachable!()
-            };
-            // SAFETY: We know this is fine, because target can only be `None` (and thus this framebuffer be of variant `Render`), if R == T.
-            let from_fb = unsafe {
-                std::mem::transmute::<
-                    &<<T::Device as ApiDevice>::Renderer as RendererSuper>::Framebuffer<'_>,
-                    &<<R::Device as ApiDevice>::Renderer as RendererSuper>::Framebuffer<'_>,
-                >(from_fb)
-            };
-            // SAFETY: We know this is fine, because target can only be `None` (and thus this framebuffer be of variant `Render`), if R == T.
-            let to_fb = unsafe {
-                std::mem::transmute::<
-                    &mut <<T::Device as ApiDevice>::Renderer as RendererSuper>::Framebuffer<'_>,
-                    &mut <<R::Device as ApiDevice>::Renderer as RendererSuper>::Framebuffer<'_>,
-                >(to_fb)
-            };
-            self.render
-                .renderer_mut()
-                .blit(from_fb, to_fb, src, dst, filter)
-                .map_err(Error::Render)
-        }
-    }
-}
-
 impl<'a, 'render, 'target, 'frame, 'buffer, R: GraphicsApi, T: GraphicsApi>
     FrameContext<'a, 'frame, 'buffer, LocalMultiRenderer<'a, 'render, 'target, 'frame, 'buffer, R, T>>
     for MultiFrame<'render, 'target, 'frame, 'buffer, R, T>
@@ -3885,44 +3680,6 @@ where
         self.guard
             .as_mut()
             .map_texture(texture_mapping)
-            .map_err(Error::Render)
-    }
-}
-
-impl<'a, 'frame, 'buffer, R: GraphicsApi, T: GraphicsApi> Blit
-    for LocalMultiRenderer<'a, '_, '_, 'frame, 'buffer, R, T>
-where
-    <R::Device as ApiDevice>::Renderer: Blit,
-    // TODO: comment
-    R: 'static,
-    T: 'static,
-    R::Error: 'static,
-    T::Error: 'static,
-    <R::Device as ApiDevice>::Renderer: ExportMem + ImportDma + ImportMem,
-    <<R::Device as ApiDevice>::Renderer as RendererSuper>::TextureId: Clone + Send,
-    <<R::Device as ApiDevice>::Renderer as RendererSuper>::Error: 'static,
-    <T::Device as ApiDevice>::Renderer: ImportDma + ImportMem,
-    <<T::Device as ApiDevice>::Renderer as RendererSuper>::Error: 'static,
-    <<R::Device as ApiDevice>::Renderer as RendererSuper>::Frame<'frame, 'buffer>:
-        FrameContext<'a, 'frame, 'buffer, <R::Device as ApiDevice>::Renderer>,
-{
-    fn blit(
-        &mut self,
-        from: &Self::Framebuffer<'_>,
-        to: &mut Self::Framebuffer<'_>,
-        src: Rectangle<i32, Physical>,
-        dst: Rectangle<i32, Physical>,
-        filter: TextureFilter,
-    ) -> Result<SyncPoint, Self::Error> {
-        // because our `Framebuffer`-type is based on `R`, we cannot get a FramebufferInternal::Target variant, that isn't based on R.
-        // in other words the local multirenderer doesn't let you export a non-local framebuffer created from the non-local multirenderer
-        // through type bounds anyway.
-        let (MultiFramebufferInternal::Render(from_fb) | MultiFramebufferInternal::Target(from_fb)) = &from.0;
-        let (MultiFramebufferInternal::Render(to_fb) | MultiFramebufferInternal::Target(to_fb)) = &mut to.0;
-
-        self.guard
-            .as_mut()
-            .blit(from_fb, to_fb, src, dst, filter)
             .map_err(Error::Render)
     }
 }

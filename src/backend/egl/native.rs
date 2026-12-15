@@ -192,23 +192,10 @@ impl EGLNativeDisplay for Arc<dyn WinitWindow> {
                     ),
                 ]
             }
-            _ => unreachable!("No backends for winit other then Wayland and X11 are supported"),
+            // Only Wayland windows can be the EGL display of this backend; anything else gets no platform,
+            // so that `EGLDisplay::new` reports an error instead of aborting the process.
+            _ => Vec::new(),
         }
-    }
-}
-
-/// Shallow type for EGL_PLATFORM_X11_EXT with the default X11 display
-#[derive(Debug)]
-pub struct X11DefaultDisplay;
-
-impl EGLNativeDisplay for X11DefaultDisplay {
-    fn supported_platforms(&self) -> Vec<EGLPlatform<'_>> {
-        vec![egl_platform!(
-            PLATFORM_X11_EXT,
-            // We pass DEFAULT_DISPLAY (null pointer) because the driver should open a connection to the X server.
-            ffi::egl::DEFAULT_DISPLAY,
-            &["EGL_EXT_platform_x11"]
-        )]
     }
 }
 

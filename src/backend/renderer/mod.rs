@@ -31,15 +31,6 @@ mod color;
 pub use color::Color32F;
 
 use crate::backend::allocator::{Format, Fourcc, dmabuf::Dmabuf};
-#[cfg(all(
-    feature = "wayland_frontend",
-    feature = "backend_egl",
-    feature = "use_system_lib"
-))]
-use crate::backend::egl::{
-    Error as EglError,
-    display::{BUFFER_READER, EGLBufferReader},
-};
 
 use super::allocator::format::FormatSet;
 
@@ -53,7 +44,6 @@ pub mod element;
 pub mod damage;
 
 pub mod sync;
-use sync::SyncPoint;
 
 // Note: This doesn't fully work yet due to <https://github.com/rust-lang/rust/issues/67295>.
 // Use `--features renderer_test` when running doc tests manually.
@@ -552,61 +542,6 @@ pub trait ImportMem: Renderer {
     fn mem_formats(&self) -> Box<dyn Iterator<Item = Fourcc>>;
 }
 
-#[cfg(all(
-    feature = "wayland_frontend",
-    feature = "backend_egl",
-    feature = "use_system_lib"
-))]
-/// Trait for Renderers supporting importing wl_drm-based buffers.
-pub trait ImportEgl: Renderer {
-    /// Binds the underlying EGL display to the given Wayland display.
-    ///
-    /// This will allow clients to utilize EGL to create hardware-accelerated
-    /// surfaces. This renderer will thus be able to handle wl_drm-based buffers.
-    ///
-    /// ## Errors
-    ///
-    /// This might return [`EglExtensionNotSupported`](super::egl::Error::EglExtensionNotSupported)
-    /// if binding is not supported by the EGL implementation.
-    ///
-    /// This might return [`OtherEGLDisplayAlreadyBound`](super::egl::Error::OtherEGLDisplayAlreadyBound)
-    /// if called for the same [`Display`](wayland_server::Display) multiple times, as only one egl
-    /// display may be bound at any given time.
-    fn bind_wl_display(&mut self, display: &wayland_server::DisplayHandle) -> Result<(), EglError>;
-
-    /// Unbinds a previously bound egl display, if existing.
-    ///
-    /// *Note*: As a result any previously created egl-based WlBuffers will not be readable anymore.
-    /// Your compositor will have to deal with existing buffers of *unknown* type.
-    fn unbind_wl_display(&mut self);
-
-    /// Returns the underlying [`EGLBufferReader`].
-    ///
-    /// The primary use for this is calling [`buffer_dimensions`] or [`buffer_type`].
-    ///
-    /// Returns `None` if no [`Display`](wayland_server::Display) was previously bound to the underlying
-    /// [`EGLDisplay`](super::egl::EGLDisplay) (see [`ImportEgl::bind_wl_display`]).
-    fn egl_reader(&self) -> Option<&EGLBufferReader>;
-
-    /// Import a given wl_drm-based buffer into the renderer (see [`buffer_type`]).
-    ///
-    /// Returns a texture_id, which can be used with [`Frame::render_texture_from_to`] (or [`Frame::render_texture_at`])
-    /// or implementation-specific functions.
-    ///
-    /// If not otherwise defined by the implementation, this texture id is only valid for the renderer, that created it.
-    ///
-    /// This operation needs no bound or default rendering target.
-    ///
-    /// The implementation defines, if the id keeps being valid, if the buffer is released,
-    /// to avoid relying on implementation details, keep the buffer alive, until you destroyed this texture again.
-    fn import_egl_buffer(
-        &mut self,
-        buffer: &wl_buffer::WlBuffer,
-        surface: Option<&crate::wayland::compositor::SurfaceData>,
-        damage: &[Rectangle<i32, BufferCoord>],
-    ) -> Result<Self::TextureId, Self::Error>;
-}
-
 #[cfg(feature = "wayland_frontend")]
 /// Trait for Renderers supporting importing dmabuf-based wl_buffers
 pub trait ImportDmaWl: ImportDma {
@@ -663,9 +598,6 @@ pub trait ImportDma: Renderer {
     ) -> Result<Self::TextureId, Self::Error>;
 }
 
-// TODO: Replace this with a trait_alias, once that is stabilized.
-// pub type ImportAll = Renderer + ImportShm + ImportEgl;
-
 /// Common trait for renderers of any wayland buffer type
 #[cfg(feature = "wayland_frontend")]
 pub trait ImportAll: Renderer {
@@ -695,33 +627,7 @@ pub trait ImportAll: Renderer {
     ) -> Option<Result<Self::TextureId, Self::Error>>;
 }
 
-// TODO: Do this with specialization, when possible and do default implementations
-#[cfg(all(
-    feature = "wayland_frontend",
-    feature = "backend_egl",
-    feature = "use_system_lib"
-))]
-impl<R: Renderer + ImportMemWl + ImportEgl + ImportDmaWl> ImportAll for R {
-    #[profiling::function]
-    fn import_buffer(
-        &mut self,
-        buffer: &wl_buffer::WlBuffer,
-        surface: Option<&SurfaceData>,
-        damage: &[Rectangle<i32, BufferCoord>],
-    ) -> Option<Result<Self::TextureId, Self::Error>> {
-        match buffer_type(buffer) {
-            Some(BufferType::Shm) => Some(self.import_shm_buffer(buffer, surface, damage)),
-            Some(BufferType::Egl) => Some(self.import_egl_buffer(buffer, surface, damage)),
-            Some(BufferType::Dma) => Some(self.import_dma_buffer(buffer, surface, damage)),
-            _ => None,
-        }
-    }
-}
-
-#[cfg(all(
-    feature = "wayland_frontend",
-    not(all(feature = "backend_egl", feature = "use_system_lib"))
-))]
+#[cfg(feature = "wayland_frontend")]
 impl<R: Renderer + ImportMemWl + ImportDmaWl> ImportAll for R {
     fn import_buffer(
         &mut self,
@@ -796,84 +702,6 @@ pub trait ExportMem: Renderer {
     -> Result<&'a [u8], Self::Error>;
 }
 
-/// Trait for renderers supporting blitting contents from one framebuffer to another.
-// We would like to require the following. But we can't because of <https://github.com/rust-lang/rust/issues/100013>.
-// for<'frame, 'buffer> Self::Frame<'frame, 'buffer>: BlitFrame<Self::Framebuffer<'buffer>>,
-pub trait Blit
-where
-    Self: Renderer,
-{
-    /// Copies the contents of `src` from one provided target to `dst` in the other provided target,
-    /// applying `filter` if necessary.
-    ///
-    /// This operation is non destructive, the contents of the source framebuffer
-    /// are kept intact as is any region not in `dst` for the target framebuffer.
-    ///
-    /// This function *may* fail, if (but not limited to):
-    /// - The source framebuffer is not readable
-    /// - The destination framebuffer is not writable
-    /// - `src` is out of bounds for the source framebuffer
-    /// - `dst` is out of bounds for the destination framebuffer
-    /// - `src` and `dst` sizes are different and interpolation is not supported by this renderer.
-    /// - source and target framebuffer are the same
-    fn blit(
-        &mut self,
-        from: &Self::Framebuffer<'_>,
-        to: &mut Self::Framebuffer<'_>,
-        src: Rectangle<i32, Physical>,
-        dst: Rectangle<i32, Physical>,
-        filter: TextureFilter,
-    ) -> Result<SyncPoint, Self::Error>;
-}
-
-/// Trait for frames supporting blitting contents from/to the current framebuffer to/from another.
-pub trait BlitFrame<Framebuffer>
-where
-    Self: Frame,
-{
-    /// Copies the contents of the bound framebuffer to `dst` in the provided framebuffer,
-    /// applying `filter` if necessary.
-    ///
-    /// This operation is non destructive, the contents of the current framebuffer
-    /// are kept intact as is any region not in `dst` for the target framebuffer.
-    ///
-    /// This function *may* fail, if (but not limited to):
-    /// - The bound framebuffer is not readable
-    /// - The destination framebuffer is not writable
-    /// - `src` is out of bounds for the bound framebuffer
-    /// - `dst` is out of bounds for the destination framebuffer
-    /// - `src` and `dst` sizes are different and interpolation is not supported by this renderer.
-    /// - bound and target framebuffer are the same
-    fn blit_to(
-        &mut self,
-        to: &mut Framebuffer,
-        src: Rectangle<i32, Physical>,
-        dst: Rectangle<i32, Physical>,
-        filter: TextureFilter,
-    ) -> Result<SyncPoint, Self::Error>;
-
-    /// Copies the contents of the provided framebuffer to `dst` in the bound framebuffer,
-    /// applying `filter` if necessary.
-    ///
-    /// This operation is non destructive, the contents of the source framebuffer
-    /// are kept intact as is any region not in `dst` for the bound framebuffer.
-    ///
-    /// This function *may* fail, if (but not limited to):
-    /// - The source framebuffer is not readable
-    /// - The bound framebuffer is not writable
-    /// - `src` is out of bounds for the source framebuffer
-    /// - `dst` is out of bounds for the bound framebuffer
-    /// - `src` and `dst` sizes are different and interpolation is not supported by this renderer.
-    /// - source and bound framebuffer are the same
-    fn blit_from(
-        &mut self,
-        from: &Framebuffer,
-        src: Rectangle<i32, Physical>,
-        dst: Rectangle<i32, Physical>,
-        filter: TextureFilter,
-    ) -> Result<SyncPoint, Self::Error>;
-}
-
 #[cfg(feature = "wayland_frontend")]
 #[non_exhaustive]
 /// Buffer type of a given wl_buffer, if managed by smithay
@@ -881,9 +709,6 @@ where
 pub enum BufferType {
     /// Buffer is managed by the [`crate::wayland::shm`] global
     Shm,
-    #[cfg(all(feature = "backend_egl", feature = "use_system_lib"))]
-    /// Buffer is managed by a currently initialized [`crate::backend::egl::display::EGLBufferReader`]
-    Egl,
     /// Buffer is managed by the [`crate::wayland::dmabuf`] global
     Dma,
     /// Buffer represents a singe pixel
@@ -911,19 +736,6 @@ pub fn buffer_type(buffer: &wl_buffer::WlBuffer) -> Option<BufferType> {
 
     if crate::wayland::single_pixel_buffer::get_single_pixel_buffer(buffer).is_ok() {
         return Some(BufferType::SinglePixel);
-    }
-
-    // Not managed, check if this is an EGLBuffer
-    #[cfg(all(feature = "backend_egl", feature = "use_system_lib"))]
-    if BUFFER_READER
-        .lock()
-        .unwrap()
-        .as_ref()
-        .and_then(|x| x.upgrade())
-        .and_then(|x| x.egl_buffer_dimensions(buffer))
-        .is_some()
-    {
-        return Some(BufferType::Egl);
     }
 
     None
@@ -955,19 +767,6 @@ pub fn buffer_has_alpha(buffer: &wl_buffer::WlBuffer) -> Option<bool> {
         return Some(spb.has_alpha());
     }
 
-    // Not managed, check if this is an EGLBuffer
-    #[cfg(all(feature = "backend_egl", feature = "use_system_lib"))]
-    if let Some(format) = BUFFER_READER
-        .lock()
-        .unwrap()
-        .as_ref()
-        .and_then(|x| x.upgrade())
-        .and_then(|x| x.egl_buffer_contents(buffer).ok())
-        .map(|b| b.format)
-    {
-        return Some(crate::backend::egl::display::EGLBufferReader::egl_buffer_has_alpha(format));
-    }
-
     None
 }
 
@@ -992,21 +791,7 @@ pub fn buffer_dimensions(buffer: &wl_buffer::WlBuffer) -> Option<Size<i32, Buffe
     match shm::with_buffer_contents(buffer, |_, _, data| (data.width, data.height).into()) {
         Ok(data) => Some(data),
 
-        Err(BufferAccessError::NotManaged) => {
-            // Not managed, check if this is an EGLBuffer
-            #[cfg(all(feature = "backend_egl", feature = "use_system_lib"))]
-            if let Some(dim) = BUFFER_READER
-                .lock()
-                .unwrap()
-                .as_ref()
-                .and_then(|x| x.upgrade())
-                .and_then(|x| x.egl_buffer_dimensions(buffer))
-            {
-                return Some(dim);
-            }
-
-            None
-        }
+        Err(BufferAccessError::NotManaged) => None,
 
         Err(_) => None,
     }
@@ -1020,17 +805,6 @@ pub fn buffer_dimensions(buffer: &wl_buffer::WlBuffer) -> Option<Size<i32, Buffe
 pub fn buffer_y_inverted(buffer: &wl_buffer::WlBuffer) -> Option<bool> {
     if let Ok(dmabuf) = crate::wayland::dmabuf::get_dmabuf(buffer) {
         return Some(dmabuf.y_inverted());
-    }
-
-    #[cfg(all(feature = "backend_egl", feature = "use_system_lib"))]
-    if let Some(Ok(egl_buffer)) = BUFFER_READER
-        .lock()
-        .unwrap()
-        .as_ref()
-        .and_then(|x| x.upgrade())
-        .map(|x| x.egl_buffer_contents(buffer))
-    {
-        return Some(egl_buffer.y_inverted);
     }
 
     None

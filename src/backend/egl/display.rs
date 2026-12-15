@@ -12,16 +12,10 @@ use std::{
 
 use indexmap::IndexSet;
 use libc::c_void;
-#[cfg(all(feature = "use_system_lib", feature = "wayland_frontend"))]
-use wayland_server::{DisplayHandle, Resource, protocol::wl_buffer::WlBuffer};
-#[cfg(all(feature = "use_system_lib", feature = "wayland_frontend"))]
-use wayland_sys::server::wl_display;
 
 use crate::backend::allocator::format::FormatSet;
 #[cfg(feature = "backend_drm")]
 use crate::backend::egl::EGLDevice;
-#[cfg(all(feature = "wayland_frontend", feature = "use_system_lib"))]
-use crate::backend::egl::{BufferAccessError, EGLBuffer, Format};
 use crate::{
     backend::{
         allocator::{Buffer as _, Format as DrmFormat, Fourcc, Modifier, dmabuf::Dmabuf},
@@ -39,8 +33,6 @@ use crate::{
 
 use tracing::{debug, error, info, info_span, instrument, trace, warn};
 
-#[cfg(all(feature = "wayland_frontend", feature = "use_system_lib"))]
-pub(crate) static BUFFER_READER: Mutex<Option<WeakBufferReader>> = Mutex::new(None);
 static DISPLAYS: LazyLock<Mutex<HashSet<WeakEGLDisplayHandle>>> =
     LazyLock::new(|| Mutex::new(HashSet::new()));
 
@@ -842,39 +834,6 @@ impl EGLDisplay {
             }
         }
     }
-
-    /// Binds this EGL display to the given Wayland display.
-    ///
-    /// This will allow clients to utilize EGL to create hardware-accelerated
-    /// surfaces. The server will need to be able to handle EGL-[`WlBuffer`]s.
-    ///
-    /// ## Errors
-    ///
-    /// This might return [`EglExtensionNotSupported`](Error::EglExtensionNotSupported)
-    /// if binding is not supported by the EGL implementation.
-    ///
-    /// This might return [`OtherEGLDisplayAlreadyBound`](Error::OtherEGLDisplayAlreadyBound)
-    /// if called for the same [`DisplayHandle`] multiple times, as only one egl display may be bound at any given time.
-    #[cfg(all(feature = "use_system_lib", feature = "wayland_frontend"))]
-    pub fn bind_wl_display(&self, display: &DisplayHandle) -> Result<EGLBufferReader, Error> {
-        let display_ptr = display.backend_handle().display_ptr();
-        if !self.extensions.has_extension("EGL_WL_bind_wayland_display") {
-            return Err(Error::EglExtensionNotSupported(&["EGL_WL_bind_wayland_display"]));
-        }
-        wrap_egl_call_bool(|| unsafe {
-            ffi::egl::BindWaylandDisplayWL(**self.display, display_ptr as *mut _)
-        })
-        .map_err(Error::OtherEGLDisplayAlreadyBound)?;
-        let reader = EGLBufferReader::new(self.display.clone(), display_ptr);
-        let mut global = BUFFER_READER.lock().unwrap();
-        if global.as_ref().and_then(|x| x.upgrade()).is_some() {
-            warn!("Double bind_wl_display, smithay does not support this, please report");
-        }
-        *global = Some(WeakBufferReader {
-            display: Arc::downgrade(&self.display),
-        });
-        Ok(reader)
-    }
 }
 
 fn get_dmabuf_formats(
@@ -1008,233 +967,6 @@ fn get_dmabuf_formats(
         FormatSet::from_formats(texture_formats),
         FormatSet::from_formats(render_formats),
     ))
-}
-
-/// Type to receive [`EGLBuffer`] for EGL-based [`WlBuffer`]s.
-///
-/// Can be created by using [`EGLDisplay::bind_wl_display`].
-#[cfg(all(feature = "wayland_frontend", feature = "use_system_lib"))]
-#[derive(Debug, Clone)]
-pub struct EGLBufferReader {
-    display: Arc<EGLDisplayHandle>,
-    wayland: Option<Arc<*mut wl_display>>,
-}
-
-#[cfg(all(feature = "wayland_frontend", feature = "use_system_lib"))]
-pub(crate) struct WeakBufferReader {
-    display: Weak<EGLDisplayHandle>,
-}
-
-#[cfg(all(feature = "wayland_frontend", feature = "use_system_lib"))]
-impl WeakBufferReader {
-    pub fn upgrade(&self) -> Option<EGLBufferReader> {
-        Some(EGLBufferReader {
-            display: self.display.upgrade()?,
-            wayland: None,
-        })
-    }
-}
-
-#[cfg(all(feature = "wayland_frontend", feature = "use_system_lib"))]
-unsafe impl Send for EGLBufferReader {}
-
-#[cfg(all(feature = "wayland_frontend", feature = "use_system_lib"))]
-impl EGLBufferReader {
-    fn new(display: Arc<EGLDisplayHandle>, wayland: *mut wl_display) -> Self {
-        #[allow(clippy::arc_with_non_send_sync)]
-        Self {
-            display,
-            wayland: Some(Arc::new(wayland)),
-        }
-    }
-
-    /// Try to receive [`EGLBuffer`] from a given [`WlBuffer`].
-    ///
-    /// In case the buffer is not managed by EGL (but e.g. the [`wayland::shm` module](crate::wayland::shm))
-    /// a [`BufferAccessError::NotManaged`] is returned.
-    #[profiling::function]
-    pub fn egl_buffer_contents(
-        &self,
-        buffer: &WlBuffer,
-    ) -> ::std::result::Result<EGLBuffer, BufferAccessError> {
-        if !buffer.is_alive() {
-            return Err(BufferAccessError::Destroyed);
-        }
-
-        let mut format: i32 = 0;
-        let query = wrap_egl_call_bool(|| unsafe {
-            ffi::egl::QueryWaylandBufferWL(
-                **self.display,
-                buffer.id().as_ptr() as _,
-                ffi::egl::EGL_TEXTURE_FORMAT,
-                &mut format,
-            )
-        })
-        .map_err(BufferAccessError::NotManaged)?;
-        if query == ffi::egl::FALSE {
-            return Err(BufferAccessError::NotManaged(EGLError::BadParameter));
-        }
-
-        let format = match format {
-            x if x == ffi::egl::TEXTURE_RGB as i32 => Format::RGB,
-            x if x == ffi::egl::TEXTURE_RGBA as i32 => Format::RGBA,
-            ffi::egl::TEXTURE_EXTERNAL_WL => Format::External,
-            ffi::egl::TEXTURE_Y_UV_WL => {
-                return Err(BufferAccessError::UnsupportedMultiPlanarFormat(Format::Y_UV));
-            }
-            ffi::egl::TEXTURE_Y_U_V_WL => {
-                return Err(BufferAccessError::UnsupportedMultiPlanarFormat(Format::Y_U_V));
-            }
-            ffi::egl::TEXTURE_Y_XUXV_WL => {
-                return Err(BufferAccessError::UnsupportedMultiPlanarFormat(Format::Y_XUXV));
-            }
-            x => panic!("EGL returned invalid texture type: {x}"),
-        };
-
-        let mut width: i32 = 0;
-        wrap_egl_call_bool(|| unsafe {
-            ffi::egl::QueryWaylandBufferWL(
-                **self.display,
-                buffer.id().as_ptr() as _,
-                ffi::egl::WIDTH as i32,
-                &mut width,
-            )
-        })
-        .map_err(BufferAccessError::NotManaged)?;
-
-        let mut height: i32 = 0;
-        wrap_egl_call_bool(|| unsafe {
-            ffi::egl::QueryWaylandBufferWL(
-                **self.display,
-                buffer.id().as_ptr() as _,
-                ffi::egl::HEIGHT as i32,
-                &mut height,
-            )
-        })
-        .map_err(BufferAccessError::NotManaged)?;
-
-        let y_inverted = {
-            let mut inverted: i32 = 0;
-
-            // Query the egl buffer with EGL_WAYLAND_Y_INVERTED_WL to retrieve the
-            // buffer orientation.
-            // The call can either fail, succeed with EGL_TRUE or succeed with EGL_FALSE.
-            // The specification for eglQuery defines that unsupported attributes shall return
-            // EGL_FALSE. In case of EGL_WAYLAND_Y_INVERTED_WL the specification defines that
-            // if EGL_FALSE is returned the value of inverted should be assumed as EGL_TRUE.
-            //
-            // see: https://www.khronos.org/registry/EGL/extensions/WL/EGL_WL_bind_wayland_display.txt
-            match (
-                unsafe {
-                    ffi::egl::QueryWaylandBufferWL(
-                        **self.display,
-                        buffer.id().as_ptr() as _,
-                        ffi::egl::WAYLAND_Y_INVERTED_WL,
-                        &mut inverted,
-                    )
-                },
-                EGLError::from_last_call(),
-            ) {
-                (ffi::egl::TRUE, None) => inverted != 0,
-                (ffi::egl::FALSE, None) => true,
-                (_, Some(e)) => return Err(BufferAccessError::NotManaged(e)),
-                _ => unreachable!(),
-            }
-        };
-
-        let mut images = Vec::with_capacity(format.num_planes());
-        for i in 0..format.num_planes() {
-            let out = [ffi::egl::WAYLAND_PLANE_WL as i32, i as i32, ffi::egl::NONE as i32];
-
-            images.push({
-                wrap_egl_call_ptr(|| unsafe {
-                    ffi::egl::CreateImageKHR(
-                        **self.display,
-                        ffi::egl::NO_CONTEXT,
-                        ffi::egl::WAYLAND_BUFFER_WL,
-                        buffer.id().as_ptr() as *mut _,
-                        out.as_ptr(),
-                    )
-                })
-                .map_err(BufferAccessError::EGLImageCreationFailed)?
-            });
-        }
-
-        Ok(EGLBuffer {
-            display: self.display.clone(),
-            size: (width, height).into(),
-            // y_inverted is negated here because the gles2 renderer
-            // already inverts the buffer during rendering.
-            y_inverted: !y_inverted,
-            format,
-            images,
-        })
-    }
-
-    /// Try to receive the dimensions of a given [`WlBuffer`].
-    ///
-    /// In case the buffer is not managed by EGL (but e.g. the [`wayland::shm` module](crate::wayland::shm)) or the
-    /// context has been lost, `None` is returned.
-    #[profiling::function]
-    pub fn egl_buffer_dimensions(
-        &self,
-        buffer: &WlBuffer,
-    ) -> Option<crate::utils::Size<i32, crate::utils::Buffer>> {
-        if !buffer.is_alive() {
-            return None;
-        }
-
-        let mut width: i32 = 0;
-        if unsafe {
-            ffi::egl::QueryWaylandBufferWL(
-                **self.display,
-                buffer.id().as_ptr() as _,
-                ffi::egl::WIDTH as _,
-                &mut width,
-            ) == 0
-        } {
-            return None;
-        }
-
-        let mut height: i32 = 0;
-        if unsafe {
-            ffi::egl::QueryWaylandBufferWL(
-                **self.display,
-                buffer.id().as_ptr() as _,
-                ffi::egl::HEIGHT as _,
-                &mut height,
-            ) == 0
-        } {
-            return None;
-        }
-
-        Some((width, height).into())
-    }
-
-    /// Returns if the [`EGLBuffer`] has an alpha channel
-    ///
-    /// Note: This will always return `true` for buffers with a
-    /// `TEXTURE_EXTERNAL_WL` format
-    pub fn egl_buffer_has_alpha(format: Format) -> bool {
-        !matches!(
-            format,
-            Format::RGB | Format::Y_UV | Format::Y_U_V | Format::Y_XUXV
-        )
-    }
-}
-
-#[cfg(all(feature = "wayland_frontend", feature = "use_system_lib"))]
-impl Drop for EGLBufferReader {
-    fn drop(&mut self) {
-        if let Some(wayland) = self.wayland.take().and_then(|x| Arc::try_unwrap(x).ok()) {
-            if !wayland.is_null() {
-                unsafe {
-                    // ignore errors on drop
-                    ffi::egl::UnbindWaylandDisplayWL(**self.display, wayland as _);
-                }
-            }
-        }
-    }
 }
 
 /// Describes the pixel format of a framebuffer

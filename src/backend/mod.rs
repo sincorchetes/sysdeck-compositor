@@ -54,11 +54,7 @@
 //! `backend_drm` cargo feature.
 //!
 //! The [`egl`] module provides the logic to setup an OpenGL context. It is used by the Gles2
-//! renderer (which is based on OpenGL), and also provides the capability for clients to use
-//! the `wl_drm`-based hardware-acceleration provided by Mesa, a precursor to the
-//! [`linux_dmabuf`](crate::wayland::dmabuf) Wayland protocol extension. Note that, at the
-//! moment, even clients using dma-buf still require that the `wl_drm` infrastructure is
-//! initialized to have hardware-acceleration.
+//! renderer (which is based on OpenGL).
 //!
 //! ## Winit backend
 //!

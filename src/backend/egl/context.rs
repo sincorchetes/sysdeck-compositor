@@ -131,7 +131,7 @@ impl EGLContext {
 
     /// Creates a new configless `EGLContext` from a given `EGLDisplay`
     pub fn new(display: &EGLDisplay) -> Result<EGLContext, Error> {
-        Self::new_internal(display, None, None, None)
+        Self::new_internal(display, None, None)
     }
 
     /// Creates a new configless `EGLContext` with the specified priority from a given `EGLDisplay`
@@ -139,7 +139,7 @@ impl EGLContext {
     /// Note: The priority is a hint that might be ignored by the underlying platform.
     /// See [`ContextPriority`] for more information.
     pub fn new_with_priority(display: &EGLDisplay, priority: ContextPriority) -> Result<EGLContext, Error> {
-        Self::new_internal(display, None, None, Some(priority))
+        Self::new_internal(display, None, Some(priority))
     }
 
     /// Create a new [`EGLContext`] from a given `EGLDisplay` and configuration requirements
@@ -148,75 +148,16 @@ impl EGLContext {
         attributes: GlAttributes,
         reqs: PixelFormatRequirements,
     ) -> Result<EGLContext, Error> {
-        Self::new_internal(display, None, Some((attributes, reqs)), None)
-    }
-
-    /// Create a new [`EGLContext`] from a given `EGLDisplay`, configuration requirements and priority
-    ///
-    /// Note: The priority is a hint that might be ignored by the underlying platform.
-    /// See [`ContextPriority`] for more information.
-    pub fn new_with_config_and_priority(
-        display: &EGLDisplay,
-        attributes: GlAttributes,
-        reqs: PixelFormatRequirements,
-        priority: ContextPriority,
-    ) -> Result<EGLContext, Error> {
-        Self::new_internal(display, None, Some((attributes, reqs)), Some(priority))
-    }
-
-    /// Create a new configless `EGLContext` from a given `EGLDisplay` sharing resources with another context
-    pub fn new_shared(display: &EGLDisplay, share: &EGLContext) -> Result<EGLContext, Error> {
-        Self::new_internal(display, Some(share), None, None)
-    }
-
-    /// Create a new configless `EGLContext` with the specified priority from a given `EGLDisplay` sharing resources with another context
-    ///
-    /// Note: The priority is a hint that might be ignored by the underlying platform.
-    /// See [`ContextPriority`] for more information.
-    pub fn new_shared_with_priority(
-        display: &EGLDisplay,
-        share: &EGLContext,
-        priority: ContextPriority,
-    ) -> Result<EGLContext, Error> {
-        Self::new_internal(display, Some(share), None, Some(priority))
-    }
-
-    /// Create a new `EGLContext` from a given `EGLDisplay` and configuration requirements sharing resources with another context
-    pub fn new_shared_with_config(
-        display: &EGLDisplay,
-        share: &EGLContext,
-        attributes: GlAttributes,
-        reqs: PixelFormatRequirements,
-    ) -> Result<EGLContext, Error> {
-        Self::new_internal(display, Some(share), Some((attributes, reqs)), None)
-    }
-
-    /// Create a new `EGLContext` with the specified priority from a given `EGLDisplay` and configuration requirements sharing resources with another context
-    ///
-    /// Note: The priority is a hint that might be ignored by the underlying platform.
-    /// See [`ContextPriority`] for more information.
-    pub fn new_shared_with_config_and_priority(
-        display: &EGLDisplay,
-        share: &EGLContext,
-        attributes: GlAttributes,
-        reqs: PixelFormatRequirements,
-        priority: ContextPriority,
-    ) -> Result<EGLContext, Error> {
-        Self::new_internal(display, Some(share), Some((attributes, reqs)), Some(priority))
+        Self::new_internal(display, Some((attributes, reqs)), None)
     }
 
     fn new_internal(
         display: &EGLDisplay,
-        shared: Option<&EGLContext>,
         config: Option<(GlAttributes, PixelFormatRequirements)>,
         mut priority: Option<ContextPriority>,
     ) -> Result<EGLContext, Error> {
-        let span = info_span!(parent: &display.span, "egl_context", ptr = tracing::field::Empty, shared = tracing::field::Empty);
+        let span = info_span!(parent: &display.span, "egl_context", ptr = tracing::field::Empty);
         let _guard = span.enter();
-
-        if let Some(shared) = shared {
-            span.record("shared", shared.context as usize);
-        }
 
         let (pixel_format, config_id) = match config {
             Some((attributes, reqs)) => {
@@ -316,9 +257,7 @@ impl EGLContext {
             ffi::egl::CreateContext(
                 **display.get_display_handle(),
                 config_id,
-                shared
-                    .map(|context| context.context)
-                    .unwrap_or(ffi::egl::NO_CONTEXT),
+                ffi::egl::NO_CONTEXT,
                 context_attributes.as_ptr(),
             )
         })
@@ -352,11 +291,7 @@ impl EGLContext {
             display: display.clone(),
             config_id,
             pixel_format,
-            user_data: if let Some(shared) = shared {
-                shared.user_data.clone()
-            } else {
-                Arc::new(UserDataMap::default())
-            },
+            user_data: Arc::new(UserDataMap::default()),
             externally_managed: false,
             span,
         })
@@ -481,9 +416,6 @@ impl EGLContext {
     }
 
     /// Retrieve user_data associated with this context
-    ///
-    /// *Note:* UserData is shared between shared context, if constructed with
-    /// [`new_shared`](EGLContext::new_shared) or [`new_shared_with_config`](EGLContext::new_shared_with_config).
     pub fn user_data(&self) -> &UserDataMap {
         &self.user_data
     }

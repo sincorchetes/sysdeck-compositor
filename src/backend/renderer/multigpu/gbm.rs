@@ -2,8 +2,6 @@
 //! user provided GBM devices and OpenGL ES for rendering.
 
 use tracing::warn;
-#[cfg(all(feature = "wayland_frontend", feature = "use_system_lib"))]
-use wayland_server::protocol::wl_buffer;
 
 use crate::backend::{
     SwapBuffersError,
@@ -20,20 +18,6 @@ use crate::backend::{
         multigpu::{ApiDevice, Error as MultiError, GraphicsApi},
     },
 };
-#[cfg(all(feature = "wayland_frontend", feature = "use_system_lib"))]
-use crate::{
-    backend::{
-        allocator::Buffer as BufferTrait,
-        egl::display::EGLBufferReader,
-        renderer::{
-            Bind, ExportMem, ImportDma, ImportEgl, ImportMem,
-            multigpu::{Error as MultigpuError, MultiRenderer, MultiTexture, import_dmabuf_internal},
-        },
-    },
-    utils::{Buffer as BufferCoords, Rectangle},
-};
-#[cfg(all(feature = "wayland_frontend", feature = "use_system_lib"))]
-use std::borrow::BorrowMut;
 use std::{
     borrow::Borrow,
     collections::HashMap,
@@ -269,133 +253,5 @@ impl<R: Renderer + Borrow<GlesRenderer>> ApiDevice for GbmGlesDevice<R> {
     }
     fn can_do_cross_device_imports(&self) -> bool {
         !self.renderer.borrow().is_software()
-    }
-}
-
-#[cfg(all(feature = "wayland_frontend", feature = "use_system_lib"))]
-impl<R, A> ImportEgl for MultiRenderer<'_, '_, GbmGlesBackend<R, A>, GbmGlesBackend<R, A>>
-where
-    A: AsFd + Clone + 'static,
-    R: From<GlesRenderer>
-        + BorrowMut<GlesRenderer>
-        + Renderer<Error = GlesError>
-        + Bind<Dmabuf>
-        + ImportDma
-        + ImportMem
-        + ImportEgl
-        + ExportMem
-        + 'static,
-    R::TextureId: Clone + Send,
-{
-    fn bind_wl_display(&mut self, display: &wayland_server::DisplayHandle) -> Result<(), EGLError> {
-        self.render.renderer_mut().bind_wl_display(display)
-    }
-    fn unbind_wl_display(&mut self) {
-        self.render.renderer_mut().unbind_wl_display()
-    }
-    fn egl_reader(&self) -> Option<&EGLBufferReader> {
-        self.render.renderer().egl_reader()
-    }
-
-    #[profiling::function]
-    fn import_egl_buffer(
-        &mut self,
-        buffer: &wl_buffer::WlBuffer,
-        surface: Option<&crate::wayland::compositor::SurfaceData>,
-        damage: &[Rectangle<i32, BufferCoords>],
-    ) -> Result<Self::TextureId, Self::Error> {
-        if let Some(dmabuf) = Self::try_import_egl(self.render.renderer_mut(), buffer)
-            .ok()
-            .or_else(|| {
-                self.target
-                    .as_mut()
-                    .and_then(|renderer| Self::try_import_egl(renderer.device.renderer_mut(), buffer).ok())
-            })
-            .or_else(|| {
-                self.other_renderers
-                    .iter_mut()
-                    .find_map(|renderer| Self::try_import_egl(renderer.renderer_mut(), buffer).ok())
-            })
-        {
-            let texture = MultiTexture::from_surface(surface, dmabuf.size(), dmabuf.format());
-            let texture_ref = texture.0.clone();
-            let res = import_dmabuf_internal(
-                self.render,
-                self.target.as_mut().map(|target| &mut *target.device),
-                &mut self.other_renderers,
-                &dmabuf,
-                texture,
-                Some(damage),
-            );
-            if res.is_ok() {
-                if let Some(surface) = surface {
-                    surface.data_map.insert_if_missing_threadsafe(|| texture_ref);
-                }
-            }
-            return res;
-        }
-
-        Err(MultigpuError::DeviceMissing)
-    }
-}
-
-#[cfg(all(feature = "wayland_frontend", feature = "use_system_lib"))]
-impl<R, A> MultiRenderer<'_, '_, GbmGlesBackend<R, A>, GbmGlesBackend<R, A>>
-where
-    A: AsFd + Clone + 'static,
-    R: From<GlesRenderer>
-        + BorrowMut<GlesRenderer>
-        + Renderer<Error = GlesError>
-        + ImportDma
-        + ImportMem
-        + ImportEgl
-        + ExportMem
-        + 'static,
-{
-    #[profiling::function]
-    fn try_import_egl(
-        renderer: &mut R,
-        buffer: &wl_buffer::WlBuffer,
-    ) -> Result<Dmabuf, MultigpuError<GbmGlesBackend<R, A>, GbmGlesBackend<R, A>>> {
-        if !renderer
-            .borrow_mut()
-            .extensions
-            .iter()
-            .any(|ext| ext == "GL_OES_EGL_image")
-        {
-            return Err(MultigpuError::Render(GlesError::GLExtensionNotSupported(&[
-                "GL_OES_EGL_image",
-            ])));
-        }
-
-        if renderer.egl_reader().is_none() {
-            return Err(MultigpuError::Render(GlesError::EGLBufferAccessError(
-                crate::backend::egl::BufferAccessError::NotManaged(crate::backend::egl::EGLError::BadDisplay),
-            )));
-        }
-
-        unsafe {
-            renderer
-                .borrow_mut()
-                .egl_context()
-                .make_current()
-                .map_err(GlesError::from)
-                .map_err(MultigpuError::Render)?
-        };
-
-        let egl = renderer
-            .egl_reader()
-            .as_ref()
-            .unwrap()
-            .egl_buffer_contents(buffer)
-            .map_err(GlesError::EGLBufferAccessError)
-            .map_err(MultigpuError::Render)?;
-        renderer
-            .borrow_mut()
-            .egl_context()
-            .display()
-            .create_dmabuf_from_image(egl.image(0).unwrap(), egl.size, egl.y_inverted)
-            .map_err(GlesError::BindBufferEGLError)
-            .map_err(MultigpuError::Render)
     }
 }

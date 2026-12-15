@@ -297,7 +297,11 @@ that list before the pull request that removes it. "Touches" is what else the re
 **Removal series (done in order, each checked with the tests of the fork and the 310 tests of sysdeck-wm built against it):**
 step 1 removed R-015, R-016, R-019, R-020, R-023 and R-024; step 2 removed R-006, R-007 and R-021 (the GBM probes of `build.rs`
 failed in the dev shell, so the fork's tests ran the old GBM branch while production ran the new one; now there is one).
-Later steps mark their items here too.
+Step 3 removed R-002 (Tracy), R-005 (`use_system_lib`, with B-049 and B-053), R-008 (X11 platform), R-018 (Blit), and five of the
+eight constructors of R-009 (`new_shared*` and `new_with_config_and_priority`; `new`, `new_with_priority` and `new_with_config`
+stay because winit, gles and multigpu call them); it also fixes B-121 (a winit window that is not Wayland now gives an EGL
+error instead of `unreachable!`). **R-004 is deferred**: the dead branch is tied to the fields of `GpuSingleTexture::Mem` and the
+multi-GPU path is not tested here. Later steps mark their items here too.
 
 | ID | What | Size | Touches |
 | --- | --- | --- | --- |

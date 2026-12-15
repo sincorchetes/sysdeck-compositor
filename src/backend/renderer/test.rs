@@ -1,11 +1,5 @@
 #![allow(missing_docs)]
 
-#[cfg(all(
-    feature = "wayland_frontend",
-    feature = "use_system_lib",
-    feature = "backend_egl"
-))]
-use crate::backend::renderer::ImportEgl;
 #[cfg(feature = "wayland_frontend")]
 use crate::{
     backend::renderer::{ImportDmaWl, ImportMemWl},
@@ -172,37 +166,6 @@ impl ImportDma for DummyRenderer {
         &mut self,
         _dmabuf: &Dmabuf,
         _damage: Option<&[Rectangle<i32, Buffer>]>,
-    ) -> Result<Self::TextureId, Self::Error> {
-        unimplemented!()
-    }
-}
-
-#[cfg(all(
-    feature = "wayland_frontend",
-    feature = "use_system_lib",
-    feature = "backend_egl"
-))]
-impl ImportEgl for DummyRenderer {
-    fn bind_wl_display(
-        &mut self,
-        _display: &::wayland_server::DisplayHandle,
-    ) -> Result<(), crate::backend::egl::Error> {
-        unimplemented!()
-    }
-
-    fn unbind_wl_display(&mut self) {
-        unimplemented!()
-    }
-
-    fn egl_reader(&self) -> Option<&crate::backend::egl::display::EGLBufferReader> {
-        unimplemented!()
-    }
-
-    fn import_egl_buffer(
-        &mut self,
-        _buffer: &wl_buffer::WlBuffer,
-        _surface: Option<&wayland::compositor::SurfaceData>,
-        _damage: &[Rectangle<i32, Buffer>],
     ) -> Result<Self::TextureId, Self::Error> {
         unimplemented!()
     }

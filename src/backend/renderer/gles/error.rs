@@ -55,10 +55,6 @@ pub enum GlesError {
     #[error("Error accessing the buffer ({0:?})")]
     #[cfg(feature = "wayland_frontend")]
     BufferAccessError(crate::wayland::shm::BufferAccessError),
-    /// The given egl buffer was not accessible
-    #[error("Error accessing the buffer ({0:?})")]
-    #[cfg(feature = "wayland_frontend")]
-    EGLBufferAccessError(crate::backend::egl::BufferAccessError),
     /// There was an error mapping the buffer
     #[error("Error mapping the buffer")]
     MappingError,
@@ -68,9 +64,6 @@ pub enum GlesError {
     /// Unable to determine the size of the framebuffer
     #[error("Error determining the size of the provided framebuffer")]
     UnknownSize,
-    /// The blitting operation was unsuccessful
-    #[error("Error blitting between framebuffers")]
-    BlitError,
     /// An error occurred while creating the shader object.
     #[error("An error occurred while creating the shader object.")]
     CreateShaderObject,
@@ -112,11 +105,9 @@ impl From<GlesError> for SwapBuffersError {
             | x @ GlesError::MappingError
             | x @ GlesError::UnexpectedSize
             | x @ GlesError::UnknownSize
-            | x @ GlesError::BlitError
             | x @ GlesError::CreateShaderObject
             | x @ GlesError::UniformTypeMismatch { .. }
             | x @ GlesError::UnknownUniform(_)
-            | x @ GlesError::EGLBufferAccessError(_)
             | x @ GlesError::SyncInterrupted => SwapBuffersError::TemporaryFailure(Box::new(x)),
         }
     }
@@ -138,7 +129,6 @@ impl From<GlesError> for SwapBuffersError {
             | x @ GlesError::UnsupportedPixelLayout
             | x @ GlesError::UnexpectedSize
             | x @ GlesError::UnknownSize
-            | x @ GlesError::BlitError
             | x @ GlesError::CreateShaderObject
             | x @ GlesError::UniformTypeMismatch { .. }
             | x @ GlesError::UnknownUniform(_)

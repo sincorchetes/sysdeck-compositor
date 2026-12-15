@@ -40,15 +40,6 @@ pub enum Error {
         "None of the following EGL extensions is supported by the underlying EGL implementation, at least one is required: {0:?}"
     )]
     EglExtensionNotSupported(&'static [&'static str]),
-    /// Only one EGLDisplay may be bound to a given `WlDisplay` at any time
-    #[error("Only one EGLDisplay may be bound to a given `WlDisplay` at any time")]
-    OtherEGLDisplayAlreadyBound(#[source] EGLError),
-    /// No EGLDisplay is currently bound to this `WlDisplay`
-    #[error("No EGLDisplay is currently bound to this `WlDisplay`")]
-    NoEGLDisplayBound,
-    /// Index of plane is out of bounds for `EGLImage`
-    #[error("Index of plane is out of bounds for `EGLBuffer`")]
-    PlaneIndexOutOfBounds,
     /// Failed to create `EGLImage` from the buffer
     #[error("Failed to create `EGLImage` from the buffer")]
     EGLImageCreationFailed,

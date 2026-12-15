@@ -8,8 +8,6 @@ pub use gbm;
 #[cfg(feature = "backend_libinput")]
 pub use input;
 pub use rustix;
-#[cfg(feature = "tracy_gpu_profiling")]
-pub use tracy_client;
 #[cfg(feature = "backend_udev")]
 pub use udev;
 #[cfg(feature = "wayland_frontend")]

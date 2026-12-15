@@ -11,15 +11,6 @@
 //! To retrieve [`WaylandSurfaceRenderElement`]s for a whole surface tree you can use [`render_elements_from_surface_tree`].
 //!
 //! ```no_run
-//! # #[cfg(all(
-//! #     feature = "wayland_frontend",
-//! #     feature = "backend_egl",
-//! #     feature = "use_system_lib"
-//! # ))]
-//! # use smithay::backend::{
-//! #     egl::{self, display::EGLBufferReader},
-//! #     renderer::ImportEgl,
-//! # };
 //! # use smithay::{
 //! #     backend::allocator::{Fourcc, dmabuf::Dmabuf},
 //! #     backend::renderer::{

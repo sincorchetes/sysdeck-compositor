@@ -94,29 +94,12 @@ impl<A: AsFd + 'static> ExportFramebuffer<GbmBuffer> for GbmFramebufferExporter<
     #[cfg(feature = "wayland_frontend")]
     fn can_add_framebuffer(&self, buffer: &ExportBuffer<'_, GbmBuffer>) -> bool {
         match buffer {
-            #[cfg(not(all(feature = "backend_egl", feature = "use_system_lib")))]
             ExportBuffer::Wayland(buffer) => {
                 let node = crate::wayland::dmabuf::get_dmabuf(buffer)
                     .ok()
                     .and_then(|buf| buf.node());
                 self.import_node == node
             }
-            #[cfg(all(feature = "backend_egl", feature = "use_system_lib"))]
-            ExportBuffer::Wayland(buffer) => match crate::backend::renderer::buffer_type(buffer) {
-                Some(crate::backend::renderer::BufferType::Dma) => {
-                    let node = crate::wayland::dmabuf::get_dmabuf(buffer).unwrap().node();
-                    self.import_node == node
-                }
-                // Arguably we need specialization here. If the renderer (which we have in `element_config`, which calls this function)
-                // has `ImportEGL`, we can verify that `EGLBufferRender` is some, which means we have the renderer advertised via wl_drm,
-                // which means this is probably fine.
-                // If we don't have `ImportEGL` or `EGLBufferReader` is none, we should reject this, but we don't want to require `ImportEGL`.
-                //
-                // So for now hope that `gbm_framebuffer_from_wayland_buffer` is smart enough to deal with this correctly.
-                // (And most modern compositor don't use wl_drm anyway.)
-                Some(crate::backend::renderer::BufferType::Egl) => true,
-                _ => false,
-            },
             ExportBuffer::Allocator(_) => true,
         }
     }
