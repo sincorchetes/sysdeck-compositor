@@ -27,6 +27,7 @@ mod keymap_file;
 pub use keymap_file::{KeymapFile, KeymapFileId};
 
 mod modifiers_state;
+use modifiers_state::{carry_over_locks, layout_groups};
 pub use modifiers_state::{ModifiersState, SerializedMods};
 
 mod xkb_config;
@@ -883,6 +884,8 @@ impl<D: SeatHandler + 'static> KeyboardHandle<D> {
         for key in &internal.pressed_keys {
             state.update_key(*key, xkb::KeyDirection::Down);
         }
+        // Caps Lock, Num Lock and the locked layout survive a change of keymap.
+        carry_over_locks(&internal.xkb.lock().unwrap().state, &mut state);
 
         let led_mapping = LedMapping::from_keymap(&keymap);
         internal.led_mapping = led_mapping;
@@ -1339,18 +1342,19 @@ impl<D: SeatHandler + 'static> KeyboardHandle<D> {
         F: FnOnce(Vec<KeysymHandle<'_>>) -> R,
         R: 'static,
     {
-        let guard = self.arc.internal.lock().unwrap();
-        {
-            let handles = guard
-                .pressed_keys
-                .iter()
-                .map(|keycode| KeysymHandle {
-                    xkb: &guard.xkb,
-                    keycode: *keycode,
-                })
-                .collect::<Vec<_>>();
-            f(handles)
-        }
+        // Not under the `internal` lock: the callback may ask the keyboard for anything.
+        let (xkb, pressed_keys) = {
+            let guard = self.arc.internal.lock().unwrap();
+            (guard.xkb.clone(), guard.pressed_keys.clone())
+        };
+        let handles = pressed_keys
+            .iter()
+            .map(|keycode| KeysymHandle {
+                xkb: &xkb,
+                keycode: *keycode,
+            })
+            .collect::<Vec<_>>();
+        f(handles)
     }
 
     /// Get the current modifiers state.
@@ -1391,13 +1395,15 @@ impl<D: SeatHandler + 'static> KeyboardHandle<D> {
 
             let serialized = mods_state.serialize_back(state);
 
+            // Only the modifiers are set: the layout groups stay what they are.
+            let (layout_depressed, layout_latched, layout_locked) = layout_groups(state);
             let modifiers_changed = state.update_mask(
                 serialized.depressed,
                 serialized.latched,
                 serialized.locked,
-                serialized.layout_effective & xkb::STATE_LAYOUT_DEPRESSED,
-                serialized.layout_effective & xkb::STATE_LAYOUT_LATCHED,
-                serialized.layout_effective & xkb::STATE_LAYOUT_LOCKED,
+                layout_depressed,
+                layout_latched,
+                layout_locked,
             );
 
             // Return early it nothing changed.
@@ -1742,12 +1748,7 @@ impl<D: SeatHandler + 'static> KeyboardInnerHandle<'_, D> {
 
         let xkb = inner.xkb.clone();
 
-        // XXX use another helper function
-
-        let handles = self
-            .inner
-            .lock()
-            .unwrap()
+        let handles = inner
             .pressed_keys
             .iter()
             .map(|code| KeysymHandle {
