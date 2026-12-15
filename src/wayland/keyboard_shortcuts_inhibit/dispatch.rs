@@ -95,6 +95,17 @@ where
                 };
                 let seat_data = super::SeatData::get(&seat);
 
+                // The list of the seat, not the one of this `wl_seat` resource: a client that binds
+                // `wl_seat` twice has two resources for one seat.
+                let already = seat_data.borrow().inhibitors.borrow().surface_has_inhibitor(&surface);
+                if already {
+                    resource.post_error(
+                        zwp_keyboard_shortcuts_inhibit_manager_v1::Error::AlreadyInhibited,
+                        "Keyboard shortcuts for this surface are already inhibited",
+                    );
+                    return;
+                }
+
                 let inhibitor = data_init.init(
                     id,
                     KeyboardShortcutsInhibitorUserData {

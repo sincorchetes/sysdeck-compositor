@@ -352,9 +352,14 @@ where
                     },
                 );
                 with_states(&surface, |states| {
+                    // A cell left by an earlier, destroyed object holds `None`: it has to take
+                    // the new one, or the commit checks of this surface are skipped.
                     states
                         .data_map
-                        .insert_if_missing(|| RefCell::new(Some(syncobj_surface)))
+                        .insert_if_missing(|| RefCell::new(None::<WpLinuxDrmSyncobjSurfaceV1>));
+                    if let Some(cell) = states.data_map.get::<RefCell<Option<WpLinuxDrmSyncobjSurfaceV1>>>() {
+                        *cell.borrow_mut() = Some(syncobj_surface);
+                    }
                 });
             }
             wp_linux_drm_syncobj_manager_v1::Request::ImportTimeline { id, fd } => {

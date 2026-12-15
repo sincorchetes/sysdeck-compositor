@@ -881,8 +881,12 @@ impl EventSource for LibinputInputBackend {
                         event::TabletPadEvent::Strip(event) => {
                             callback(InputEvent::TabletPadStrip { event }, &mut ());
                         }
-                        event::TabletPadEvent::Key(_) => {}
-                        _ => {}
+                        event::TabletPadEvent::Key(_) => {
+                            trace!("Dropped a libinput tablet pad key event");
+                        }
+                        _ => {
+                            trace!("Unknown libinput tablet pad event");
+                        }
                     },
                     libinput::Event::Switch(switch_event) => match switch_event {
                         event::SwitchEvent::Toggle(event) => {
@@ -892,7 +896,9 @@ impl EventSource for LibinputInputBackend {
                             trace!("Unknown libinput switch event");
                         }
                     },
-                    _ => {} //FIXME: What to do with the rest.
+                    _ => {
+                        trace!("Dropped a libinput event of a kind that is not forwarded");
+                    }
                 }
             }
         }

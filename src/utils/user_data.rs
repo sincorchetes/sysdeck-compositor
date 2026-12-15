@@ -140,8 +140,9 @@ impl UserDataMap {
                 // Insert the new node.
                 self.insert(init);
 
-                // Return it again immediately.
-                self.list.iter().last().and_then(|data| data.get::<T>()).unwrap()
+                // Return it again immediately: looked up by type, not as the last node, which
+                // another thread may have replaced by a node of another type in between.
+                self.get::<T>().expect("a value of this type was just inserted")
             }
         }
     }
@@ -154,8 +155,9 @@ impl UserDataMap {
                 // Insert the new node.
                 self.insert_threadsafe(init);
 
-                // Return it again immediately.
-                self.list.iter().last().and_then(|data| data.get::<T>()).unwrap()
+                // Return it again immediately: looked up by type, not as the last node, which
+                // another thread may have replaced by a node of another type in between.
+                self.get::<T>().expect("a value of this type was just inserted")
             }
         }
     }
@@ -383,5 +385,17 @@ mod tests {
         assert!(map.insert_if_missing(|| 42usize));
         assert!(!map.insert_if_missing(|| 43usize));
         assert_eq!(map.get::<usize>(), Some(&42));
+    }
+
+    #[test]
+    fn get_or_insert_finds_its_own_type_after_other_types_were_inserted() {
+        let map = UserDataMap::new();
+
+        assert_eq!(map.get_or_insert(|| 1u8), &1);
+        assert_eq!(map.get_or_insert(|| "text"), &"text");
+        assert_eq!(map.get_or_insert_threadsafe(|| 7usize), &7);
+        // the first value of each type wins
+        assert_eq!(map.get_or_insert(|| 2u8), &1);
+        assert_eq!(map.get_or_insert_threadsafe(|| 8usize), &7);
     }
 }

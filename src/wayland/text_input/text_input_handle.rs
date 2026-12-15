@@ -8,6 +8,7 @@ use wayland_protocols::wp::text_input::zv3::server::zwp_text_input_v3::{
 use wayland_server::backend::{ClientId, ObjectId};
 use wayland_server::{Resource, protocol::wl_surface::WlSurface};
 
+use super::surrounding::checked_surrounding_text;
 use crate::input::SeatHandler;
 use crate::utils::{Logical, Rectangle};
 use crate::wayland::{Dispatch2, input_method::InputMethodHandle, text_input::TextInputActivation};
@@ -122,6 +123,19 @@ impl TextInputHandle {
         // be send for each of them.
         inner.with_focused_client_all_text_inputs(|text_input, focus, _| {
             text_input.enter(focus);
+        });
+    }
+
+    /// Send `enter` to one instance only, if it belongs to the client of the focused surface.
+    ///
+    /// For a text input made while an input method is present: the others of its client
+    /// have had their `enter` already and must not get a second one without a `leave`.
+    pub(super) fn enter_instance(&self, instance: &ZwpTextInputV3) {
+        let mut inner = self.inner.lock().unwrap();
+        inner.with_focused_client_all_text_inputs(|text_input, focus, _| {
+            if text_input == instance {
+                text_input.enter(focus);
+            }
         });
     }
 
@@ -274,7 +288,10 @@ where
                 pending_state.enable = Some(false);
             }
             zwp_text_input_v3::Request::SetSurroundingText { text, cursor, anchor } => {
-                pending_state.surrounding_text = Some((text, cursor as u32, anchor as u32));
+                // Offsets that are negative or past the text are ignored, as the request is.
+                if let Some(checked) = checked_surrounding_text(text, cursor, anchor) {
+                    pending_state.surrounding_text = Some(checked);
+                }
             }
             zwp_text_input_v3::Request::SetTextChangeCause { cause } => {
                 // Guard against clients sending us unknown values from future versions.

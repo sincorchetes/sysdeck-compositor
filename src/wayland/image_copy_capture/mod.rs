@@ -1173,6 +1173,11 @@ where
             user_data: self.user_data.clone(),
         };
         state.session_destroyed(session_ref);
+        // Without this the list only grows, and every frame request walks all of it.
+        state
+            .image_copy_capture_state()
+            .sessions
+            .retain(|session| session.obj != *resource);
     }
 }
 
@@ -1292,6 +1297,10 @@ where
             user_data: self.user_data.clone(),
         };
         state.cursor_session_destroyed(session_ref);
+        state
+            .image_copy_capture_state()
+            .cursor_sessions
+            .retain(|session| session.obj != *resource);
     }
 }
 

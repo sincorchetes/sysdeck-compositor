@@ -4,7 +4,7 @@ use std::{
     os::fd::{AsFd, OwnedFd},
     sync::Mutex,
 };
-use tracing::{debug, error};
+use tracing::debug;
 
 use wayland_server::{
     DisplayHandle, Resource,
@@ -70,7 +70,8 @@ where
                     data.dnd_actions = DndAction::vec_from_wl(dnd_actions);
                 }
                 wayland_server::WEnum::Unknown(action) => {
-                    error!("Unknown dnd_action: {:?}", action);
+                    // A client can send this as often as it likes: not an error of ours to log.
+                    debug!("Unknown dnd_action: {:?}", action);
                 }
             },
             wl_data_source::Request::Destroy => {}
@@ -122,6 +123,10 @@ impl Source for WlDataSource {
     fn metadata(&self) -> Option<SourceMetadata> {
         self.data::<DataSourceUserData>()
             .map(|data| data.inner.lock().unwrap().clone())
+    }
+
+    fn accepted(&self, mime_type: Option<String>) {
+        self.target(mime_type);
     }
 
     fn choose_action(&self, action: DndAction) {

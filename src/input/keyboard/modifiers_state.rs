@@ -166,6 +166,113 @@ pub struct SerializedMods {
     pub layout_effective: u32,
 }
 
+/// The depressed, latched and locked layout groups of a state, as `update_mask` takes them
+pub(super) fn layout_groups(state: &xkb::State) -> (u32, u32, u32) {
+    (
+        state.serialize_layout(xkb::STATE_LAYOUT_DEPRESSED),
+        state.serialize_layout(xkb::STATE_LAYOUT_LATCHED),
+        state.serialize_layout(xkb::STATE_LAYOUT_LOCKED),
+    )
+}
+
+/// Gives `new`, a state built for another keymap whose pressed keys were replayed, the locks of
+/// `old`: Caps Lock, Num Lock and the locked layout group. A rebuilt state has none of them, which
+/// would turn them off whenever the layout or the configuration changes.
+pub(super) fn carry_over_locks(old: &xkb::State, new: &mut xkb::State) {
+    let (old_keymap, new_keymap) = (old.get_keymap(), new.get_keymap());
+    let old_locked = old.serialize_mods(xkb::STATE_MODS_LOCKED);
+    let mut locked = 0u32;
+    for name in [xkb::MOD_NAME_CAPS, xkb::MOD_NAME_NUM] {
+        let (from, to) = (old_keymap.mod_get_index(&name), new_keymap.mod_get_index(&name));
+        if from == xkb::MOD_INVALID || to == xkb::MOD_INVALID {
+            continue;
+        }
+        let was_locked = 1u32.checked_shl(from).is_some_and(|bit| old_locked & bit != 0);
+        locked |= 1u32.checked_shl(to).filter(|_| was_locked).unwrap_or(0);
+    }
+    let layouts = new_keymap.num_layouts();
+    let layout_locked = old
+        .serialize_layout(xkb::STATE_LAYOUT_LOCKED)
+        .min(layouts.saturating_sub(1));
+    let (layout_depressed, layout_latched, _) = layout_groups(new);
+    new.update_mask(
+        new.serialize_mods(xkb::STATE_MODS_DEPRESSED),
+        new.serialize_mods(xkb::STATE_MODS_LATCHED),
+        locked,
+        layout_depressed,
+        layout_latched,
+        layout_locked,
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rebuilt_state_keeps_caps_lock_and_the_locked_layout() {
+        let (Some(mut old), Some(mut new)) = (two_layouts(), two_layouts()) else {
+            return;
+        };
+        let caps = old.get_keymap().mod_get_index(&xkb::MOD_NAME_CAPS);
+        old.update_mask(0, 0, 1 << caps, 0, 0, 1);
+        carry_over_locks(&old, &mut new);
+        let caps = new.get_keymap().mod_get_index(&xkb::MOD_NAME_CAPS);
+        assert_eq!(new.serialize_mods(xkb::STATE_MODS_LOCKED), 1 << caps);
+        assert_eq!(new.serialize_layout(xkb::STATE_LAYOUT_LOCKED), 1);
+    }
+
+    #[test]
+    fn a_locked_layout_the_new_keymap_lacks_is_clamped_to_its_last() {
+        let (Some(mut old), Some(mut new)) = (two_layouts(), one_layout()) else {
+            return;
+        };
+        old.update_mask(0, 0, 0, 0, 0, 1);
+        carry_over_locks(&old, &mut new);
+        assert_eq!(new.serialize_layout(xkb::STATE_LAYOUT_LOCKED), 0);
+    }
+
+    fn one_layout() -> Option<xkb::State> {
+        let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
+        let keymap = xkb::Keymap::new_from_names(&context, "", "", "us", "", None, xkb::KEYMAP_COMPILE_NO_FLAGS)?;
+        Some(xkb::State::new(&keymap))
+    }
+
+    fn two_layouts() -> Option<xkb::State> {
+        let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
+        let keymap = xkb::Keymap::new_from_names(
+            &context,
+            "",
+            "",
+            "us,de",
+            "",
+            None,
+            xkb::KEYMAP_COMPILE_NO_FLAGS,
+        )?;
+        Some(xkb::State::new(&keymap))
+    }
+
+    #[test]
+    fn the_locked_layout_group_is_read_back_as_locked() {
+        let Some(mut state) = two_layouts() else {
+            return; // no xkb data on this machine
+        };
+        state.update_mask(0, 0, 0, 0, 0, 1);
+        assert_eq!(layout_groups(&state), (0, 0, 1));
+    }
+
+    #[test]
+    fn setting_modifiers_with_these_groups_keeps_the_locked_layout() {
+        let Some(mut state) = two_layouts() else {
+            return;
+        };
+        state.update_mask(0, 0, 0, 0, 0, 1);
+        let (depressed, latched, locked) = layout_groups(&state);
+        state.update_mask(0, 0, 0, depressed, latched, locked);
+        assert_eq!(state.serialize_layout(xkb::STATE_LAYOUT_EFFECTIVE), 1);
+    }
+}
+
 fn serialize_modifiers(state: &xkb::State) -> SerializedMods {
     let depressed = state.serialize_mods(xkb::STATE_MODS_DEPRESSED);
     let latched = state.serialize_mods(xkb::STATE_MODS_LATCHED);

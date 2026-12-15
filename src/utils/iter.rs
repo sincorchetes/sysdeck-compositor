@@ -5,8 +5,10 @@ use std::{fmt, sync::MutexGuard};
 
 /// Iterator helper over a mutex of client objects
 pub struct LockedClientObjsIter<'a, T: 'static, G, F> {
-    pub iterator: std::iter::FilterMap<std::slice::Iter<'static, Weak<T>>, F>,
-    pub guard: MutexGuard<'a, G>,
+    // The iterator borrows from the guard through a transmuted lifetime: it has to be dropped
+    // first (fields drop in order), and nobody outside may swap the fields.
+    iterator: std::iter::FilterMap<std::slice::Iter<'static, Weak<T>>, F>,
+    guard: MutexGuard<'a, G>,
 }
 
 pub(crate) fn new_locked_obj_iter_from_vec<T: Resource + 'static>(

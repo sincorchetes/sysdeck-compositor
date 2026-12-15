@@ -1649,10 +1649,12 @@ impl Offscreen<GlesTexture> for GlesRenderer {
             return Err(GlesError::UnsupportedPixelLayout);
         }
 
-        let tex = unsafe {
+        let (tex, error) = unsafe {
             self.egl.make_current()?;
             let mut tex = 0;
             self.gl.GenTextures(1, &mut tex);
+            // drop an error some earlier call left, so that the one below is ours
+            self.gl.GetError();
             self.gl.BindTexture(ffi::TEXTURE_2D, tex);
             self.gl.TexImage2D(
                 ffi::TEXTURE_2D,
@@ -1665,8 +1667,14 @@ impl Offscreen<GlesTexture> for GlesRenderer {
                 layout,
                 std::ptr::null(),
             );
-            tex
+            let error = self.gl.GetError();
+            self.gl.BindTexture(ffi::TEXTURE_2D, 0);
+            (tex, error)
         };
+        if error != ffi::NO_ERROR {
+            unsafe { self.gl.DeleteTextures(1, &tex) };
+            return Err(GlesError::GlError(error));
+        }
 
         Ok(unsafe { GlesTexture::from_raw(self, Some(internal), !has_alpha, tex, size) })
     }
@@ -2672,6 +2680,8 @@ impl GlesFrame<'_, '_> {
         } else {
             &program_variant.debug
         };
+        // before any GL state is set, so a refusal leaves nothing half done
+        check_uniforms_known(|name| program.additional_uniforms.contains_key(name), additional_uniforms)?;
 
         // render
         let gl = &self.renderer.gl;
@@ -2761,7 +2771,7 @@ impl GlesFrame<'_, '_> {
 
                     // Set damage pointer to the next 10 rectangles.
                     gl.VertexAttribPointer(
-                        self.renderer.solid_program.attrib_position as u32,
+                        program.attrib_vert_position as u32,
                         4,
                         ffi::FLOAT,
                         ffi::FALSE,
@@ -2864,6 +2874,8 @@ impl GlesFrame<'_, '_> {
         } else {
             &pixel_shader.0.debug
         };
+        // before any GL state is set, so a refusal leaves nothing half done
+        check_uniforms_known(|name| program.additional_uniforms.contains_key(name), additional_uniforms)?;
 
         // render
         let gl = &self.renderer.gl;

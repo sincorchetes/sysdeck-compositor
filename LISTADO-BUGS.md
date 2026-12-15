@@ -145,7 +145,7 @@ Nothing was run: all of it is from reading.
 | PE-E14 | S3 | sysdeck-wm capture | The WM always passes `None` as damage, so no frame has a damage event, but the first frame must carry full damage. | yes | Open |
 | PA-N02 | S3 | `wl_surface` | `invalid_size` (a 1x1 single-pixel buffer with scale 2 gives a 0x0 surface) and `defunct_role_object` (PA-N03) are never raised. | yes | Open |
 | PA-N09 | S3 | subsurface | `set_desync` does not release the queued synchronized content; commits of a sync child pile up in the cache without bound when the parent never commits (same class as B-143). | yes | Open |
-| PA-N07 | S3 | subsurface | `place_above` / `place_below` after the parent is gone post `bad_surface`; the spec says the subsurface is unmapped. | yes | Open |
+| PA-N07 | S3 | subsurface | `place_above` / `place_below` after the parent is gone post `bad_surface`; the spec says the subsurface is unmapped. | yes | **Fixed (#57)** |
 | PA-N08 | S3 | subsurface | The position of a desync child ignores a parent-only commit; a desync parent's commit also commits a sync child's uncommitted state (PA-N10). | yes | Open |
 | PB-N003 | S3 | `cursor_shape.rs:314-316` | An unknown shape is ignored; the XML defines `invalid_shape`. | yes | **Fixed (#55)** |
 | PB-N005 | S3 | `keyboard_shortcuts_inhibit/dispatch.rs:67-76` | `already_inhibited` is keyed on the `wl_seat` resource id, so a client that binds `wl_seat` twice bypasses it. | yes | **Fixed (#55)** |

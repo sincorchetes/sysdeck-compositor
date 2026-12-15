@@ -42,7 +42,7 @@ where
 {
     fn input(
         &mut self,
-        _data: &mut D,
+        data: &mut D,
         handle: &mut KeyboardInnerHandle<'_, D>,
         keycode: Keycode,
         key_state: KeyState,
@@ -51,6 +51,13 @@ where
         time: InputTime,
     ) {
         let mut inner = self.inner.lock().unwrap();
+        let Some(keyboard) = inner.grab.clone() else {
+            // The grab object is gone while the seat still holds this grab: the keys go on as if
+            // there were none.
+            drop(inner);
+            handle.input(data, keycode, key_state, modifiers, serial, time);
+            return;
+        };
 
         // The keyboard's keymap can change while the grab is active (e.g. when a virtual keyboard
         // with its own keymap is in use, e.g., wtype's synthetic keymap), and the keycodes must be
@@ -62,7 +69,6 @@ where
             if inner.keymap_id == Some(id) {
                 return false;
             }
-            let keyboard = inner.grab.as_ref().unwrap();
             let res = keymap_file.with_fd(false, |fd, size| {
                 keyboard.keymap(KeymapFormat::XkbV1, fd, size as u32);
             });
@@ -82,7 +88,6 @@ where
             (None, modifiers.map(|m| m.serialized))
         };
 
-        let keyboard = inner.grab.as_ref().unwrap();
         let send_modifiers = |serial, serialized: SerializedMods| {
             keyboard.modifiers(
                 serial,
