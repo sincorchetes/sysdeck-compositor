@@ -223,6 +223,85 @@ use crate::{
 
 use super::{buffer::BufferHandler, compositor};
 
+/// What `create_dmabuf` needs to know about a plane to see if it fits in its file
+#[derive(Debug, Clone, Copy)]
+struct PlaneBounds {
+    index: u32,
+    offset: u32,
+    stride: u32,
+    /// The size of the file behind the plane, if it can be known (a pipe cannot be measured)
+    file_size: Option<u64>,
+}
+
+/// The size of the file behind a plane, the position in it left where it was
+fn file_size(fd: &impl rustix::fd::AsFd) -> Option<u64> {
+    let size = seek(fd, SeekFrom::End(0)).ok()?;
+    // Reset seek point
+    let _ = seek(fd, SeekFrom::Start(0));
+    Some(size)
+}
+
+/// Checks the size of a buffer and its planes the way the protocol asks
+///
+/// The numbers come from the client, so no sum or product of them is done in a type that could wrap.
+fn check_bounds(
+    width: i32,
+    height: i32,
+    planes: &[PlaneBounds],
+) -> Result<(), (zwp_linux_buffer_params_v1::Error, String)> {
+    use zwp_linux_buffer_params_v1::Error;
+
+    // Width and height must be positive
+    if width < 1 {
+        return Err((Error::InvalidDimensions, "invalid width".into()));
+    }
+    if height < 1 {
+        return Err((Error::InvalidDimensions, "invalid height".into()));
+    }
+
+    for plane in planes {
+        // The end of the plane has to be an offset of the plane, which is 32 bits wide
+        let end = u64::from(plane.stride) * height as u64 + u64::from(plane.offset);
+        if end > u64::from(u32::MAX) {
+            return Err((
+                Error::OutOfBounds,
+                format!("Size overflow for plane {}.", plane.index),
+            ));
+        }
+
+        let Some(size) = plane.file_size else {
+            continue;
+        };
+
+        if u64::from(plane.offset) > size {
+            return Err((
+                Error::OutOfBounds,
+                format!("Invalid offset {} for plane {}.", plane.offset, plane.index),
+            ));
+        }
+
+        if u64::from(plane.offset) + u64::from(plane.stride) > size {
+            return Err((
+                Error::OutOfBounds,
+                format!("Invalid stride {} for plane {}.", plane.stride, plane.index),
+            ));
+        }
+
+        // Planes > 0 can be subsampled, in which case 'size' will be smaller than expected.
+        if plane.index == 0 && end > size {
+            return Err((
+                Error::OutOfBounds,
+                format!(
+                    "Invalid stride ({}) or height ({}) for plane {}.",
+                    plane.stride, height, plane.index
+                ),
+            ));
+        }
+    }
+
+    Ok(())
+}
+
 fn dmabuf_flags_from_wire(raw: u32) -> DmabufFlags {
     DmabufFlags::from_bits_retain(raw)
 }
@@ -1087,78 +1166,21 @@ impl DmabufParamsData {
             return None;
         }
 
-        // 2. Width and height must be positive
-        if width < 1 {
-            params.post_error(
-                zwp_linux_buffer_params_v1::Error::InvalidDimensions,
-                "invalid width",
-            );
-        }
-
-        if height < 1 {
-            params.post_error(
-                zwp_linux_buffer_params_v1::Error::InvalidDimensions,
-                "invalid height",
-            );
-        }
-
-        // 3. Validate all the planes
+        // 2. and 3. The size and every plane have to be what a buffer can be
         let mut planes = self.planes.lock().unwrap();
-
-        for plane in &*planes {
-            // Must not overflow
-            let end = match plane
-                .stride
-                .checked_mul(height as u32)
-                .and_then(|o| o.checked_add(plane.offset))
-            {
-                Some(e) => e,
-
-                None => {
-                    params.post_error(
-                        zwp_linux_buffer_params_v1::Error::OutOfBounds,
-                        format!("Size overflow for plane {}.", plane.plane_idx),
-                    );
-
-                    return None;
-                }
-            };
-
-            if let Ok(size) = seek(&plane.fd, SeekFrom::End(0)) {
-                // Reset seek point
-                let _ = seek(&plane.fd, SeekFrom::Start(0));
-
-                if plane.offset as u64 > size {
-                    params.post_error(
-                        zwp_linux_buffer_params_v1::Error::OutOfBounds,
-                        format!("Invalid offset {} for plane {}.", plane.offset, plane.plane_idx),
-                    );
-
-                    return None;
-                }
-
-                if (plane.offset + plane.stride) as u64 > size {
-                    params.post_error(
-                        zwp_linux_buffer_params_v1::Error::OutOfBounds,
-                        format!("Invalid stride {} for plane {}.", plane.stride, plane.plane_idx),
-                    );
-
-                    return None;
-                }
-
-                // Planes > 0 can be subsampled, in which case 'size' will be smaller than expected.
-                if plane.plane_idx == 0 && end as u64 > size {
-                    params.post_error(
-                        zwp_linux_buffer_params_v1::Error::OutOfBounds,
-                        format!(
-                            "Invalid stride ({}) or height ({}) for plane {}.",
-                            plane.stride, height, plane.plane_idx
-                        ),
-                    );
-
-                    return None;
-                }
-            }
+        let bounds = planes
+            .iter()
+            .map(|plane| PlaneBounds {
+                index: plane.plane_idx,
+                offset: plane.offset,
+                stride: plane.stride,
+                file_size: file_size(&plane.fd),
+            })
+            .collect::<Vec<_>>();
+        if let Err((error, message)) = check_bounds(width, height, &bounds) {
+            // the client is gone after this; nothing of the buffer is built
+            params.post_error(error, message);
+            return None;
         }
 
         let modifier = self.modifier.lock().unwrap().unwrap_or(Modifier::Invalid);
@@ -1204,3 +1226,93 @@ impl DmabufParamsData {
 }
 
 id_gen!(global_id);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MIB: u64 = 1 << 20;
+
+    fn plane(index: u32, offset: u32, stride: u32, file_size: Option<u64>) -> PlaneBounds {
+        PlaneBounds {
+            index,
+            offset,
+            stride,
+            file_size,
+        }
+    }
+
+    fn error_of(
+        result: Result<(), (zwp_linux_buffer_params_v1::Error, String)>,
+    ) -> Option<zwp_linux_buffer_params_v1::Error> {
+        result.err().map(|(error, _)| error)
+    }
+
+    #[test]
+    fn a_buffer_that_fits_in_its_file_is_accepted() {
+        // 64 x 64 pixels of 4 bytes
+        assert!(check_bounds(64, 64, &[plane(0, 0, 256, Some(256 * 64))]).is_ok());
+    }
+
+    #[test]
+    fn a_subsampled_plane_may_be_smaller_than_its_stride_times_the_height() {
+        let planes = [plane(0, 0, 256, Some(256 * 64)), plane(1, 0, 256, Some(256 * 32))];
+
+        assert!(check_bounds(64, 64, &planes).is_ok());
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_measured_is_left_to_the_importer() {
+        assert!(check_bounds(64, 64, &[plane(0, 0, 256, None)]).is_ok());
+    }
+
+    #[test]
+    fn a_zero_width_or_height_is_refused_whatever_the_planes_say() {
+        let planes = [plane(0, 0, 0, Some(MIB))];
+
+        assert_eq!(
+            error_of(check_bounds(0, 64, &planes)),
+            Some(zwp_linux_buffer_params_v1::Error::InvalidDimensions)
+        );
+        assert_eq!(
+            error_of(check_bounds(64, 0, &planes)),
+            Some(zwp_linux_buffer_params_v1::Error::InvalidDimensions)
+        );
+    }
+
+    #[test]
+    fn a_negative_height_does_not_get_through_a_zero_stride() {
+        // stride 0 times a height read as `u32` is 0, so the old checks of the planes let it by
+        assert_eq!(
+            error_of(check_bounds(64, -1, &[plane(0, 0, 0, Some(MIB))])),
+            Some(zwp_linux_buffer_params_v1::Error::InvalidDimensions)
+        );
+    }
+
+    #[test]
+    fn an_offset_and_a_stride_that_would_wrap_are_refused() {
+        // offset + stride overflows 32 bits; the file is just big enough for the wrapped sum
+        let plane = plane(0, u32::MAX, 10, Some(u64::from(u32::MAX) + 5));
+
+        assert_eq!(
+            error_of(check_bounds(1, 1, &[plane])),
+            Some(zwp_linux_buffer_params_v1::Error::OutOfBounds)
+        );
+    }
+
+    #[test]
+    fn a_plane_that_ends_past_its_file_is_refused() {
+        assert_eq!(
+            error_of(check_bounds(64, 64, &[plane(0, 0, 256, Some(256 * 63))])),
+            Some(zwp_linux_buffer_params_v1::Error::OutOfBounds)
+        );
+    }
+
+    #[test]
+    fn an_offset_past_the_end_of_the_file_is_refused() {
+        assert_eq!(
+            error_of(check_bounds(1, 1, &[plane(0, 1000, 4, Some(100))])),
+            Some(zwp_linux_buffer_params_v1::Error::OutOfBounds)
+        );
+    }
+}

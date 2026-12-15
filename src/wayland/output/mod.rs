@@ -162,6 +162,18 @@ pub struct OutputUserData {
     client_scale: Arc<AtomicF64>,
 }
 
+#[cfg(test)]
+impl OutputUserData {
+    /// The user data of a `wl_output` made by a test for `output`
+    pub(crate) fn for_tests(output: &Output) -> Self {
+        Self {
+            output: output.downgrade(),
+            last_client_scale: AtomicF64::new(1.0),
+            client_scale: Arc::new(AtomicF64::new(1.0)),
+        }
+    }
+}
+
 impl Clone for OutputUserData {
     fn clone(&self) -> Self {
         OutputUserData {

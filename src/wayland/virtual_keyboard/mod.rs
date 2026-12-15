@@ -84,6 +84,9 @@ use crate::wayland::{Dispatch2, GlobalData, GlobalDispatch2};
 
 const MANAGER_VERSION: u32 = 1;
 
+/// The most bytes of keymap text taken from a client (a full xkb keymap is some 100 KiB)
+const MAX_KEYMAP_SIZE: usize = 1 << 20;
+
 mod input;
 
 pub use input::{
@@ -385,27 +388,97 @@ where
 
 /// Compile a client-supplied `xkb_v1` keymap, returning it if valid.
 fn compile_keymap(fd: OwnedFd, size: usize) -> Option<xkb::Keymap> {
-    let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
-    // SAFETY: we can map the keymap into the memory.
-    let keymap = match unsafe {
-        xkb::Keymap::new_from_fd(
-            &context,
-            fd,
-            size,
-            xkb::KEYMAP_FORMAT_TEXT_V1,
-            xkb::KEYMAP_COMPILE_NO_FLAGS,
-        )
-    } {
-        Ok(Some(keymap)) => keymap,
-        Ok(None) => {
-            warn!("Failed to compile virtual keyboard keymap");
-            return None;
-        }
-        Err(err) => {
-            warn!("Failed to map virtual keyboard keymap: {err:?}");
-            return None;
-        }
+    use std::os::unix::fs::FileExt;
+
+    if size == 0 || size > MAX_KEYMAP_SIZE {
+        warn!("Virtual keyboard keymap of {size} bytes refused");
+        return None;
+    }
+
+    // The text is read, not mapped: the client chooses both `size` and the length of the file (and can
+    // shorten the file after it was measured), and the parser reading a page of a mapping that the file
+    // does not have any more is a SIGBUS for the whole compositor.
+    let mut text = vec![0u8; size];
+    if let Err(err) = std::fs::File::from(fd).read_exact_at(&mut text, 0) {
+        warn!("Failed to read virtual keyboard keymap: {err:?}");
+        return None;
+    }
+    // clients end the text with a NUL
+    while text.last() == Some(&0) {
+        text.pop();
+    }
+    let Ok(text) = String::from_utf8(text) else {
+        warn!("Virtual keyboard keymap is not text");
+        return None;
     };
 
-    Some(keymap)
+    let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
+    let keymap = xkb::Keymap::new_from_string(
+        &context,
+        text,
+        xkb::KEYMAP_FORMAT_TEXT_V1,
+        xkb::KEYMAP_COMPILE_NO_FLAGS,
+    );
+    if keymap.is_none() {
+        warn!("Failed to compile virtual keyboard keymap");
+    }
+    keymap
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{io::Write, os::fd::OwnedFd};
+
+    use xkbcommon::xkb;
+
+    use super::{MAX_KEYMAP_SIZE, compile_keymap};
+
+    /// A file with `contents`, as a client would pass it with the `keymap` request
+    fn file_with(contents: &[u8]) -> OwnedFd {
+        let mut file = tempfile::tempfile().unwrap();
+        file.write_all(contents).unwrap();
+        file.into()
+    }
+
+    fn a_keymap_text() -> String {
+        let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
+        crate::input::keyboard::XkbConfig::default()
+            .compile_keymap(&context)
+            .unwrap()
+            .get_as_string(xkb::KEYMAP_FORMAT_TEXT_V1)
+    }
+
+    #[test]
+    fn a_keymap_the_size_of_its_file_is_compiled() {
+        let text = a_keymap_text();
+        let fd = file_with(text.as_bytes());
+
+        assert!(compile_keymap(fd, text.len()).is_some());
+    }
+
+    #[test]
+    fn a_keymap_with_the_nul_that_clients_add_is_compiled() {
+        let text = a_keymap_text();
+        let mut bytes = text.clone().into_bytes();
+        bytes.push(0);
+        let fd = file_with(&bytes);
+
+        assert!(compile_keymap(fd, bytes.len()).is_some());
+    }
+
+    #[test]
+    fn a_size_larger_than_the_file_is_refused_and_does_not_kill_the_process() {
+        // the file is two pages of text with no end; the size says there are two more. Reading the
+        // missing pages through a mapping is a SIGBUS.
+        let fd = file_with(&vec![b'a'; 8192]);
+
+        assert!(compile_keymap(fd, 20_000).is_none());
+    }
+
+    #[test]
+    fn a_size_beyond_what_any_keymap_needs_is_refused() {
+        let fd = file_with(b"xkb_keymap {};");
+
+        assert!(compile_keymap(fd, MAX_KEYMAP_SIZE + 1).is_none());
+    }
 }

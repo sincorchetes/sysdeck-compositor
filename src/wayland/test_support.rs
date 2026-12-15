@@ -26,6 +26,7 @@ use crate::{
             self, CompositorClientState, CompositorHandler, CompositorState, SurfaceUserData,
             tree_init_for_tests,
         },
+        output::{OutputHandler, OutputUserData},
         pointer_constraints::PointerConstraintsHandler,
         shell::xdg::{
             PopupState, PopupSurface, PositionerState, ToplevelSurface, XDG_POPUP_ROLE, XDG_TOPLEVEL_ROLE,
@@ -96,6 +97,8 @@ impl SeatHandler for TestState {
 
 impl PointerConstraintsHandler for TestState {}
 
+impl OutputHandler for TestState {}
+
 impl TabletSeatHandler for TestState {
     type ToolFocus = WlSurface;
 }
@@ -159,6 +162,20 @@ impl TestServer {
             .unwrap();
         tree_init_for_tests(&surface);
         surface
+    }
+
+    /// A `wl_output` of this client standing for `output`
+    pub(crate) fn wl_output(
+        &self,
+        output: &crate::output::Output,
+    ) -> wayland_server::protocol::wl_output::WlOutput {
+        self.client
+            .create_resource::<wayland_server::protocol::wl_output::WlOutput, OutputUserData, TestState>(
+                &self.handle(),
+                4,
+                OutputUserData::for_tests(output),
+            )
+            .unwrap()
     }
 
     /// A surface the way `xdg_surface.get_toplevel` leaves it

@@ -170,25 +170,17 @@ where
                 id,
                 output: wl_output,
             } => {
-                let output = Output::from_resource(&wl_output).unwrap();
-                let mut inner = output.inner.0.lock().unwrap();
-
-                if inner.xdg_output.is_none() {
-                    inner.xdg_output = Some(XdgOutput::new(&inner));
-                }
-                let xdg_output = inner.xdg_output.as_ref().unwrap();
-
                 let client_scale = state.client_compositor_state(client).clone_client_scale();
-                let id = data_init.init(
-                    id,
-                    XdgOutputUserData {
-                        xdg_output: xdg_output.clone(),
-                        last_client_scale: AtomicF64::new(client_scale.load(Ordering::Acquire)),
-                        client_scale,
-                    },
-                );
+                let user_data = xdg_output_user_data(&wl_output, client_scale);
+                let xdg_output = user_data.xdg_output.clone();
+                // The object is made in any case, a request that makes one has to
+                let id = data_init.init(id, user_data);
 
-                xdg_output.add_instance(&id, &wl_output);
+                // An output that was unplugged while the request was on its way has nothing to report:
+                // the object stays as it is, silent, until the client destroys it
+                if let Some(xdg_output) = xdg_output {
+                    xdg_output.add_instance(&id, &wl_output);
+                }
             }
             zxdg_output_manager_v1::Request::Destroy => {}
             _ => {}
@@ -199,9 +191,30 @@ where
 /// User data of Xdg Output
 #[derive(Debug)]
 pub struct XdgOutputUserData {
-    xdg_output: XdgOutput,
+    /// `None` if the output was gone when the object was asked for
+    xdg_output: Option<XdgOutput>,
     pub(super) last_client_scale: AtomicF64,
     pub(super) client_scale: Arc<AtomicF64>,
+}
+
+/// The user data of a `zxdg_output_v1` for the output a `wl_output` stands for
+fn xdg_output_user_data(wl_output: &WlOutput, client_scale: Arc<AtomicF64>) -> XdgOutputUserData {
+    let xdg_output = Output::from_resource(wl_output).map(|output| {
+        let mut inner = output.inner.0.lock().unwrap();
+        if let Some(existing) = inner.xdg_output.clone() {
+            existing
+        } else {
+            let created = XdgOutput::new(&inner);
+            inner.xdg_output = Some(created.clone());
+            created
+        }
+    });
+
+    XdgOutputUserData {
+        xdg_output,
+        last_client_scale: AtomicF64::new(client_scale.load(Ordering::Acquire)),
+        client_scale,
+    }
 }
 
 impl<D> Dispatch2<ZxdgOutputV1, D> for XdgOutputUserData {
@@ -222,11 +235,62 @@ impl<D> Dispatch2<ZxdgOutputV1, D> for XdgOutputUserData {
         _client_id: wayland_server::backend::ClientId,
         xdg_output: &ZxdgOutputV1,
     ) {
-        self.xdg_output
-            .inner
-            .lock()
-            .unwrap()
-            .instances
-            .retain(|o| o.id() != xdg_output.id());
+        if let Some(own) = &self.xdg_output {
+            own.inner
+                .lock()
+                .unwrap()
+                .instances
+                .retain(|o| o.id() != xdg_output.id());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        output::{PhysicalProperties, Subpixel},
+        wayland::test_support::TestServer,
+    };
+
+    fn an_output() -> Output {
+        Output::new(
+            "test".into(),
+            PhysicalProperties {
+                size: (300, 200).into(),
+                subpixel: Subpixel::Unknown,
+                make: "make".into(),
+                model: "model".into(),
+                serial_number: "serial".into(),
+            },
+        )
+    }
+
+    #[test]
+    fn an_output_that_exists_gets_its_xdg_output() {
+        let server = TestServer::new();
+        let output = an_output();
+        let wl_output = server.wl_output(&output);
+
+        let first = xdg_output_user_data(&wl_output, Arc::new(AtomicF64::new(1.0)));
+        let second = xdg_output_user_data(&wl_output, Arc::new(AtomicF64::new(1.0)));
+
+        let (first, second) = (first.xdg_output.unwrap(), second.xdg_output.unwrap());
+        assert!(
+            Arc::ptr_eq(&first.inner, &second.inner),
+            "one xdg output per output"
+        );
+    }
+
+    #[test]
+    fn an_output_that_was_unplugged_gets_a_silent_xdg_output_not_a_panic() {
+        let server = TestServer::new();
+        let output = an_output();
+        let wl_output = server.wl_output(&output);
+        drop(output);
+
+        let user_data = xdg_output_user_data(&wl_output, Arc::new(AtomicF64::new(1.0)));
+
+        assert!(user_data.xdg_output.is_none());
     }
 }
