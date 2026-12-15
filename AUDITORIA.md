@@ -909,3 +909,160 @@ Sampled, not exhaustive: `wl_surface.set_buffer_scale` (`invalid_scale` present)
 (`invalid_offset` present), `wl_subsurface` placement (`bad_surface` present), `wl_shm_pool.resize` (shrinking is
 refused), `xdg_toplevel.set_min_size`/`set_max_size` (negative refused). Not checked: min larger than max at commit,
 event order rules, serial validity rules of `xdg_toplevel.move/resize` (done by the handler of the compositor).
+
+## 16. Second reading pass: selection, relative pointer, EGL device and surface, formats, shaders
+
+Read in full: `selection/primary_selection/{mod,device}.rs`, `relative_pointer.rs`, `xdg_system_bell.rs`,
+`single_pixel_buffer/handlers.rs`, `backend/egl/{device,surface,native}.rs`, `backend/egl/ffi.rs` (the loader),
+`backend/allocator/format.rs` (the lookup code and the set type), `renderer/gles/error.rs`,
+`renderer/gles/shaders/implicit/*.{vert,frag}`, the `Blit`, `ExportMem` and `BlitFrame` wrappers of
+`multigpu/mod.rs` (3060-3330). Findings are B-120 to B-126, I-001 to I-003 and R-018 of `LISTADO-BUGS.md`.
+
+- `primary_selection` is the same code as `data_device`: `set_selection` only looks at the keyboard focus, not at the
+  serial.
+- `relative_pointer`, `xdg_system_bell`, `single_pixel_buffer`: no defect; the bell has no rate limit of its own.
+- `egl/device.rs`: the `expect`s on the UTF-8 of EGL strings cannot be reached with a conforming driver.
+- `egl/surface.rs`: `swap_buffers` builds the replacement surface inside the `compare_exchange` call; on a failed
+  exchange the new surface leaks and the `expect` panics.
+- `egl/native.rs`: the `winit` platform has `unreachable!` for anything but Wayland; `X11DefaultDisplay` is dead code.
+  `Rectangle`, `Point` and `Size` are `#[repr(C)]`, so the damage slice passed to `eglSwapBuffersWithDamage` and the
+  `Buffer`/`Physical` transmute of `multigpu` are sound; correcting the remark of 11.2 and 11.5.
+- `egl/ffi.rs`: a missing `libEGL.so.1` panics (`LazyLock` + `expect`).
+- `allocator/format.rs`: `Yuv420` and `Nv12` carry `bpp: 12`, an average that `bpp / 8` turns into one byte.
+- `gles/error.rs`: every GL error is a "temporary failure" or "context lost" by variant; nothing maps a GPU reset
+  because the context is not robust. No `glGetGraphicsResetStatus` and no `EGL_EXT_create_context_robustness`
+  anywhere in the tree (I-001).
+- Shaders: premultiplied alpha, `NO_ALPHA` and `EXTERNAL` variants as documented, `highp` in the fragment shader; no
+  clamp of the sample coordinate to the source rectangle (I-002).
+- `multigpu` `Blit`, `BlitFrame` wrappers: six `transmute`s, `unreachable!` for the other framebuffer variant; nothing
+  in the fork or in sysdeck-wm calls `Blit`/`BlitFrame` (R-018).
+
+### Still unread after this pass
+`backend/winit/input.rs`, `input/tablet/*`, `wayland/tablet_manager/*` (searched for panics only),
+`text_input_handle.rs`, `input_method_popup_surface.rs`, `ext_data_control` (same shape as wlr),
+`color_management/{creator, description, output, mod}`, `desktop/space/element/*`, `render_elements!`, `test.rs`,
+`input/{dnd/mod, keyboard/{repeat, keymap_file, xkb_config}, pointer/cursor_image}`, `backend/{input/tablet, libinput/tablet}`,
+and, not mentioned in sections 1 to 15 as read in full: the core of `wayland/compositor` (`tree.rs`, `transaction.rs`,
+`cache.rs`, `mod.rs`), the bulk of `wayland/shell/xdg/mod.rs`, `shell/wlr_layer`, `dmabuf/mod.rs` outside
+`create`, `virtual_keyboard`, `keyboard_shortcuts_inhibit`, `socket.rs`, `utils/*` and `output.rs`.
+
+## 17. Third reading pass: compositor core, xdg, layer shell, dmabuf, virtual keyboard, utils
+
+Read in this pass: `wayland/compositor/{tree, transaction, cache, mod}.rs`, `wayland/socket.rs`,
+`shell/xdg/{mod.rs 1480-1740 and 1880-2183, handlers/surface.rs, handlers/surface/{toplevel, popup}.rs, decoration.rs,
+dialog.rs}`, `shell/wlr_layer/{mod, handlers}.rs`, `dmabuf/mod.rs` (`ImportNotifier`, `create_dmabuf`),
+`virtual_keyboard/*`, `keyboard_shortcuts_inhibit/*`, `output/{mod, handlers}.rs`, `utils/{serial, hook, ids,
+alive_tracker, signaling, user_data (1-215), clock, fd, sealed_file, iter, mod}.rs`, `utils/geometry.rs` 1210-1500,
+`color_management/{creator, description, output}.rs`, `input/dnd/grab.rs`, `desktop/space/element/mod.rs` 1-330.
+Findings are B-130 to B-143, S-017 to S-019, R-019 to R-021 and P-011 to P-012 of `LISTADO-BUGS.md`.
+
+### 17.1 Compositor core
+
+- `tree.rs`: locks are always taken parent then child, so the tree cannot deadlock by itself. `map_tree` holds the lock
+  of each node while it calls the closures, so a closure that calls `with_states` on the surface it is visiting
+  deadlocks (documented, easy to hit). `reorder` unwraps the index of the surface in the list of its parent; that
+  holds as long as `set_parent`/`unset_parent` keep both sides in step, and they do.
+- `transaction.rs`: `PendingTransaction::finalize` panics if the handle is not the last one. By following the calls of
+  `commit` and `commit_sync_surface_tree` every child transaction is dropped before the parent is finalized, so the
+  panic is an invariant, not something a client reaches. The queue of a client is unbounded and `take_ready` is
+  quadratic (`Vec::remove(i)` inside a loop over the queue, a `Vec` per call, a `HashSet` lookup per surface):
+  a client that attaches a buffer with a blocker that never clears (a dmabuf fence, a syncobj acquire point) and then
+  commits again and again grows the queue and the cost of each commit without limit (B-143). Two `TODO`s ask if
+  `is_alive` is still needed in the loops; it is cheap, keep it.
+- `compositor/mod.rs`: `CompositorState.surfaces` is pushed in `get_surface` and removed (linear search) in `destroyed`,
+  and read nowhere (R-019). `get_region_attributes` panics for a region of another compositor (documented).
+  The three hook registrars compare `TypeId` with `assert_eq!`, so the `downcast_mut().unwrap()` of the hook cannot fail.
+- `socket.rs`: `accept()?` in the loop returns any error of `accept` (`EMFILE`, `ECONNABORTED`) from `process_events`;
+  in calloop that error leaves the dispatch of the whole loop (B-130).
+
+### 17.2 xdg shell
+
+- `get_toplevel`, `get_popup`: `give_role` accepts the same role again, so a second `get_toplevel` on an `xdg_surface`
+  that already has one creates another role object and another entry in `known_toplevels`, and calls `new_toplevel`
+  twice for one `wl_surface` (B-131). The wlr layer shell has the same hole (B-132); `LayerSurface::eq` compares only the
+  `wl_surface`, so the two entries look equal.
+- `ToplevelSurface::send_configure`, `pre_commit_hook`, `with_pending_state`: every access to the role attributes is an
+  `unwrap` of the typemap and of the mutex; they hold while the `wl_surface` data lives (the data outlives the resource).
+- `pre_commit_hook` of toplevel and popup: the unmap path keeps `pending_configures` and resets the rest, as intended
+  (the comment about `wleird-unmap` explains why). The grab of a popup is dispatched from the pre-commit hook, so it runs
+  before the commit is applied.
+- `xdg_toplevel.resize` with a value that is not an edge is dropped without error (S-017); a `min_size` greater than
+  `max_size` is never rejected at commit (S-018).
+- `xdg_wm_base.invalid_positioner`, `not_the_topmost_popup`, `xdg_surface.invalid_serial` are already S-001, S-003, S-010.
+- `xdg_toplevel_decoration`: `get_toplevel_decoration` after the toplevel has a buffer should be `unconfigured_buffer`
+  (S-019). The destroy state machine (`Idle`, `DestroyWaitingForCommit`, `DestroyCommitted`) is consistent.
+- `xdg_dialog`: no defect.
+
+### 17.3 Layer shell
+
+- `set_size` converts the `u32` of the wire with `as i32`: a client that sends 2^31 or more gets a negative size (B-133).
+  `set_margin` takes any `i32`, and `arrange` in `desktop/wayland/layer.rs` adds margins to the output geometry with plain
+  operators (B-134, see 17.8).
+- `get_layer_surface` does not check that the surface has no buffer (S-007 is the same rule).
+- `layer_surface.get_popup` overwrites the `parent` of the `xdg_popup` even if it already had one (B-135).
+- The commit hook checks `invalid_size`, `invalid_exclusive_edge` and the unconfigured buffer in the right order; the
+  unmap path keeps `layer`, as the spec says.
+
+### 17.4 dmabuf
+
+- `create_dmabuf`: after `invalid width` and `invalid height` there is no `return`, so the function goes on and builds a
+  `Dmabuf` with the bad size and gives it to the handler although the client is already disconnected (B-137). With
+  `stride == 0` and `height == -1` the overflow check passes (`0 * u32::MAX`).
+- `plane.offset + plane.stride` is a `u32` addition done on client data: it panics in a debug build and wraps in a
+  release build, which skips the bounds check (B-136).
+- The size check is skipped silently if `seek` fails, so a pipe or a socket passes as a plane (B-136, same item).
+- `ImportNotifier`: the `Drop` only logs; a handler that drops it for a `create` request leaves the client waiting.
+  `successful` handles the dead client. No defect.
+
+### 17.5 virtual keyboard
+
+- `compile_keymap(fd, size)` maps `size` bytes of the client fd and gives all of them to `xkb_keymap_new_from_buffer`
+  (`xkbcommon-0.9.0` `Keymap::new_from_fd`). If the file is shorter than `size` by more than a page, the parser reads
+  past the end of the file and the process receives `SIGBUS` (B-138). The wl_keyboard keymap of the server
+  (`SealedFile`) is not affected. sysdeck-wm lets only the clients it trusts bind this global (`client.rs:116`), which
+  lowers the reach but not the defect.
+- `modifiers` masks are not validated; the doc of the module says the compositor reconciles them on `DeviceRemoved`.
+- Unknown keymap formats are only logged (the `TODO` waits for the protocol to define the error).
+
+### 17.6 Output, shortcuts inhibit, tablet
+
+- `get_xdg_output` is B-101. `keyboard_shortcuts_inhibit` and `tablet_manager` do `Seat::from_resource(..).unwrap()` the
+  same way (B-139). The inhibit global has no filter.
+- `OutputData` of `wp_color_management_output_v1` keeps an `Output` (strong), so a client that holds the object keeps a
+  removed output alive (B-142).
+- `tablet_manager` was only searched for panics: `tablet_tool.rs:223` and `:227` unwrap `guard.tablet` and
+  `last_proximity_in` when a tool is created while the focus is set. R-014 keeps the tablet code; these two need a test.
+
+### 17.7 Utils
+
+- `serial.rs`: the comparison is correct at the wrap (test exists); `next_serial` skips zero. `ids.rs`, `hook.rs`,
+  `alive_tracker.rs`, `fd.rs`: no defect. `sealed_file.rs`: the non-Linux branch pulls `rand` for nothing (R-021).
+- `signaling.rs` (272 lines): nothing in the fork or in sysdeck-wm names `Signaler`, `SignalToken` or `Linkable` (R-020).
+- `user_data.rs`: `get_or_insert` takes `list.iter().last()` after the insert, which is O(n) and returns another node
+  if a second thread appended in between (B-140). `UserData` leaks a non-Send value dropped from another thread (documented).
+- `iter.rs`: `new_locked_obj_iter` transmutes the slice iterator to `'static` and stores it next to the guard; sound
+  because the field order drops the iterator first, but both fields are `pub` (B-141).
+- `clock.rs`: no defect. `geometry.rs` (1210-1500): `contains`, `overlaps`, `intersection`, `subtract_rects_many_in_place`
+  use saturating operations and are correct; `merge` and `from_extremities` do not (B-134), and `merge` counts an empty
+  rectangle (a zero size at a far location widens the box).
+
+### 17.8 Color management, dnd, space elements
+
+- `color_management` `creator` and `description`: the errors `already_set`, `incomplete_set`, `invalid_tf`,
+  `invalid_primaries_named`, `unsupported_feature` are all raised; the ICC creator answers `failed`; the tables of
+  chromaticities of sRGB, BT.2020, Display P3, DCI-P3 and Adobe RGB are right; the identity is a SipHash of the fields and
+  is never zero. `Create` with an incomplete set raises the error and also initializes the object as failed, as the
+  backend requires. No defect.
+- `input/dnd/grab.rs`: a pointer or touch grab drops and cancels in the right order; a dead focus is skipped in
+  `update_focus` but not in `drop`/`cancel`, where `focus.leave` is called on it (depends on `DndFocus for WlSurface`,
+  which was read in 15). A touch grab ignores `down` of other slots.
+- `desktop/space/element/mod.rs` 1-330: z-index of layers matches the `RenderZindex` table; the rest is the
+  `space_elements!` macro. Not read: 330-546. sysdeck-wm uses `Space<Window>` directly (to check whether the macros are used).
+
+### Still unread after this pass
+`backend/winit/input.rs`, `input/tablet/*`, `backend/{input, libinput}/tablet.rs`, `tablet_manager` apart from the panic
+search, `text_input/*`, `input_method/*`, `ext_data_control`, `color_management/{manager, surface, mod}.rs`,
+`desktop/space/element/mod.rs` 330-546, the `render_elements!` macro, `input/keyboard/{repeat, keymap_file, xkb_config}`,
+`input/pointer/cursor_image.rs`, `input/dnd/mod.rs`, `utils/geometry.rs` outside 1210-1500, `utils/user_data.rs` 215-387,
+`xdg/mod.rs` 1-1480 and 1740-1880 (geometry solver and positioner), `xdg/handlers/{positioner, wm_base}.rs`,
+`wlr_layer/types.rs`, `dmabuf/mod.rs` outside `create`/`create_dmabuf`/`ImportNotifier`, `output/xdg.rs`.

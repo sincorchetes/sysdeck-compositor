@@ -68,6 +68,45 @@ sysdeck-wm avoids the trigger), or never does (**no**: code sysdeck-wm does not 
 | B-117 | S4 | `input/mod.rs` `add_keyboard` over an existing keyboard | `wl_keyboard`s of existing clients stay bound to the old handle until they recreate it. | latent | Open |
 | B-118 | S4 | `wayland/session_lock/lock.rs` | A lock whose client disconnects becomes `Defunct`; nobody can unlock until the compositor decides. | yes (lock screen) | Verify in sysdeck-wm |
 
+### 1.2 Found in the second reading pass (`AUDITORIA.md` section 16)
+
+| ID | Sev | Where | What | sysdeck | Status |
+| --- | --- | --- | --- | --- | --- |
+| B-120 | S4 | `backend/egl/surface.rs` `swap_buffers` | The new surface is created as an argument of `compare_exchange`; if the exchange fails it leaks the new surface and the `expect` panics. | yes (nested mode) | Open |
+| B-121 | S4 | `backend/egl/native.rs:195` | An X11 `winit` window reaches `unreachable!("No backends for winit other then Wayland and X11")` in `supported_platforms` (part of B-113; the message says X11 is supported, it is not). | yes (nested mode) | Open |
+| B-122 | S4 | `backend/allocator/format.rs` | `Yuv420` and `Nv12` have `bpp: 12`; callers that do `bpp / 8` (`MemoryBuffer`, `udmabuf`, `multigpu` format search) get 1 byte per pixel. `FormatSet::into_iter` clones the whole set. | no | Open |
+| B-123 | S4 | `backend/egl/ffi.rs` | `LIB` is a `LazyLock` with `expect("Failed to load LibEGL")`: a missing `libEGL.so.1` panics at first use instead of returning an error. | yes | Open |
+| B-124 | S4 | `wayland/selection/{data_device,primary_selection}/device.rs` | `set_selection` checks the keyboard focus but not the serial: a focused client can replace the clipboard at any time without user input. | yes | Verify (design decision) |
+| B-125 | S4 | `wayland/xdg_system_bell.rs` | `ring` is forwarded with no rate limit; the handler of the compositor has to throttle it. | yes | Verify in sysdeck-wm |
+| B-126 | S4 | `wayland/relative_pointer.rs`, `single_pixel_buffer/handlers.rs` | `known_relative_pointers` holds strong handles (pruned on destroy); `_ => todo!()` in the single pixel buffer manager (opcodes are validated, cannot happen). | yes | Info |
+
+### 1.4 Found in the third reading pass (`AUDITORIA.md` section 17)
+
+| ID | Sev | Where | What | sysdeck | Status |
+| --- | --- | --- | --- | --- | --- |
+| B-138 | S2 | `wayland/virtual_keyboard/mod.rs` `compile_keymap` | `Keymap::new_from_fd(fd, size)` maps `size` bytes of the client file and parses all of them; a file shorter than `size` by more than a page makes the parser read past EOF and the compositor dies of `SIGBUS`. Fix: `fstat` the fd, reject `size` greater than the file size (and cap it, e.g. 1 MiB), or copy the bytes with `read`. | yes (the global is bound only by trusted clients, `client.rs:116`) | Open |
+| B-143 | S3 | `wayland/compositor/transaction.rs` `TransactionQueue` | The queue of a client has no limit and `take_ready` is quadratic (`Vec::remove`, a loop over all transactions, a `HashSet` per call). A client with a blocker that never clears (dmabuf fence, syncobj acquire point) and a loop of commits grows memory and the cost of every commit. Fix: cap the queue; past the cap cancel the blockers or disconnect with a protocol error. | yes | Verify (does sysdeck-wm time out its blockers?) |
+| B-131 | S3 | `shell/xdg/handlers/surface.rs` `get_toplevel`, `get_popup` | `give_role` accepts the same role twice: a second `get_toplevel` on the same `xdg_surface` creates a second role object, a second `known_toplevels` entry and a second `new_toplevel` for one `wl_surface`. Fix: `already_constructed` if `has_active_role`. | yes | Open |
+| B-132 | S3 | `shell/wlr_layer/handlers.rs` `get_layer_surface` | Same as B-131: a second layer surface for the same `wl_surface` is accepted; `LayerSurface::eq` compares only the `wl_surface`. | yes | Open |
+| B-136 | S3 | `wayland/dmabuf/mod.rs:1140` `create_dmabuf` | `plane.offset + plane.stride` is a `u32` addition on client data: debug builds panic, release builds wrap and skip the bounds check. Planes whose `seek` fails (pipes, sockets) skip the size check silently. | yes | Open |
+| B-137 | S3 | `wayland/dmabuf/mod.rs:1091-1103` | After `invalid width` / `invalid height` there is no `return`: the function builds the `Dmabuf` with the bad size and gives it to the handler although the client was killed. With `stride == 0` and `height == -1` the overflow check passes. | yes | Open |
+| B-139 | S4 | `keyboard_shortcuts_inhibit/dispatch.rs:77`, `tablet_manager/mod.rs:173` | `Seat::from_resource(..).unwrap()`, the same pattern as B-101. | latent (seats are not removed) | Open |
+| B-130 | S4 | `wayland/socket.rs` | `socket.accept()?` returns any accept error (`EMFILE`, `ECONNABORTED`) from `process_events`; calloop then leaves the dispatch of the whole loop. Log it and return `PostAction::Continue`. | yes | Open |
+| B-133 | S4 | `wlr_layer/handlers.rs` `set_size` | `width as i32` on the `u32` of the wire: 2^31 or more becomes a negative size. | yes | Open |
+| B-134 | S4 | `utils/geometry.rs` `merge`, `from_extremities`; `desktop/wayland/layer.rs` `arrange` | `loc + size` and `bottomright - topleft` are plain operations on values a client controls (damage, margins, window geometry): panic in debug, wrap in release. `merge` also counts an empty rectangle. | yes (release wraps) | Verify |
+| B-135 | S4 | `wlr_layer/handlers.rs` `get_popup` | Overwrites the `parent` of an `xdg_popup` that already had one. | yes | Open |
+| B-140 | S4 | `utils/user_data.rs` `get_or_insert*` | Takes `list.iter().last()` after the insert: O(n), and another node if a second thread appended in between (then the `unwrap` panics). | latent (one thread) | Open |
+| B-141 | S4 | `utils/iter.rs` | `LockedClientObjsIter` has `pub` fields over a lifetime-transmuted iterator; swapping the fields would drop the guard first. The type is `pub(crate)` use only; make the fields private. | no | Open |
+| B-142 | S4 | `color_management/output.rs` | `OutputData` holds an `Output` (strong), so a client that keeps the `wp_color_management_output_v1` keeps a removed output alive; `Cause::NoOutput` can never happen. Hold a `WeakOutput`. | yes | Open |
+
+### 1.3 Improvements for graphics (not defects)
+
+| ID | Sev | Where | What |
+| --- | --- | --- | --- |
+| I-001 | S3 | `backend/egl/context.rs`, `renderer/gles` | The context is not created with `EGL_EXT_create_context_robustness` and the renderer never calls `glGetGraphicsResetStatus` (nothing in the tree mentions it). After a GPU hang the compositor keeps drawing with a broken context and no error. Request a robust context, poll the reset status after each frame, and rebuild the renderer on a reset. |
+| I-002 | S4 | `gles/shaders/implicit/texture.frag` | The sample coordinate is not clamped to the source rectangle: with linear filtering a cropped or scaled source (viewporter, fractional scale) bleeds the neighbor texels at its edge. Clamp to half a texel inside the source. |
+| I-003 | S4 | `gles/shaders/implicit/texture.frag` | Blending is done in the encoded values with no color management; HDR (`RGBA16F`) textures are drawn as they are. sysdeck-wm has its own gamut code; check that it does not depend on this. |
+
 ## 2. Hardware, session and rendering defects
 
 | ID | Sev | Where | What | sysdeck | Status |
@@ -100,7 +139,7 @@ sysdeck-wm avoids the trigger), or never does (**no**: code sysdeck-wm does not 
 | B-045 | S4 | `renderer/gles/shaders/implicit/mod.rs` | `variant_for_format` panics (`"Unknown texture type"`) for an internal format outside five (for example a `from_raw` texture with `RGB8`). | latent | Open |
 | B-046 | S4 | `renderer/element/{memory,texture}.rs`, `utils/elements.rs`, `surface.rs` | Opaque regions are rounded outward (`to_i32_up`) or to nearest, never inward: one pixel too many hides what is below. Only at fractional scale or with `RescaleRenderElement` (the sysdeck-wm mirror). | latent | Verify at fractional scale |
 | B-047 | S4 | `renderer/element/utils/elements.rs` | `constrain_render_elements` divides by the size of `reference`; zero size gives an infinite scale. | latent | Open |
-| B-048 | S4 | `renderer/multigpu/mod.rs` | `MultiTexture::insert_texture` drops the new texture and only logs when its format differs; the surface stops rendering on that device. `dma_shadow_copy` transmutes `&[Rectangle<_, Buffer>]` to `Physical`; `MultiRenderer::render` keeps a raw pointer to `self.render` while a frame borrows the same field; six `transmute`s in the `Bind`/`Blit` wrappers. | latent (second GPU) | Open |
+| B-048 | S4 | `renderer/multigpu/mod.rs` | `MultiTexture::insert_texture` drops the new texture and only logs when its format differs; the surface stops rendering on that device. `dma_shadow_copy` transmutes `&[Rectangle<_, Buffer>]` to `Physical` (fine in practice: `Rectangle`, `Point` and `Size` are `#[repr(C)]`, but a `map` would not need `unsafe`); `MultiRenderer::render` keeps a raw pointer to `self.render` while a frame borrows the same field; six `transmute`s in the `Bind`/`Blit` wrappers. | latent (second GPU) | Open |
 | B-049 | S4 | `backend/egl/mod.rs:254` | `EGLBuffer::image(plane)` checks `plane > num_planes()` instead of `>=`. | no (`use_system_lib`) | Open (goes with R-005) |
 | B-050 | S4 | `backend/egl/display.rs:714` | `create_dmabuf_from_image` panics on a fourcc it does not know and sizes its vectors from the driver's plane count. | latent | Open |
 | B-051 | S4 | `backend/egl/context.rs:227-246` | The configless check accepts `EGL_KHR_surfaceless_context` alone, which does not imply configless contexts. | latent | Open |
@@ -160,6 +199,9 @@ that inspects it; the missing errors let a bad client carry on.
 | S-013 | S3 | creating a role for a `wl_surface` with a buffer | `xdg_surface::already_constructed` | never raised |
 | S-014 | S4 | `xdg_positioner.set_anchor` / `set_gravity` / `set_constraint_adjustment` | invalid value is an error | ignored silently |
 | S-015 | S4 | `wl_touch` late bind, tablet tool re-enter | send shape, orientation, axis, motion, button | `TODO` in `seat/touch.rs:60`, `tablet_manager/tablet_tool.rs:234` |
+| S-017 | S4 | `xdg_toplevel.resize` | `invalid_resize_edge` | a value that is not an edge is dropped without error |
+| S-018 | S4 | `xdg_toplevel.set_min_size` / `set_max_size` | `invalid_size` when min is greater than max at commit | never checked |
+| S-019 | S4 | `zxdg_decoration_manager_v1.get_toplevel_decoration` | `unconfigured_buffer` | never raised |
 | S-016 | S4 | 19 of the 37 error entries never emitted | `text_input`, ICC creator of `color_management`, `data_control` (`invalid_offer`), `security_context.invalid_metadata`, `wl_fixes` | not read yet |
 
 ## 6. Performance (read, not measured)
@@ -176,6 +218,8 @@ that inspects it; the missing errors let a bad client carry on.
 | P-008 | `renderer/multigpu/mod.rs` | `MultiFrame` pushes the damage of every draw call into one vector and merges it with a `partition` per rectangle in the cpu copy (quadratic, now bounded by B-004's cap). |
 | P-009 | `input/keyboard/mod.rs` | `inject_text_keysyms` creates a context and compiles a keymap per call (see B-066). |
 | P-010 | `renderer/gles/mod.rs` `Bind<Dmabuf>` | Linear search of `self.buffers` by `Dmabuf` equality on every bind. |
+| P-011 | `wayland/compositor/transaction.rs` `take_ready` | A `Vec` per call (FIXME in the code), `Vec::remove(i)` in a loop and a `HashSet` lookup per surface: quadratic in the queue (see B-143). `WlrLayerShellState::layer_surfaces` clones the whole `Vec` per call. |
+| P-012 | `compositor/handlers.rs:371`, `xdg/handlers/*` `destroyed` | `CompositorState.surfaces` (R-019), `known_toplevels` and `known_popups` are `Vec`s searched linearly on every destroy; `UserDataMap::get_or_insert` is O(n). Irrelevant at the size sysdeck-wm runs. |
 
 ## 7. Removable code (nothing in sysdeck-wm reaches it)
 
@@ -199,13 +243,18 @@ that list before the pull request that removes it. "Touches" is what else the re
 | R-014 | Tablet protocol (`backend::input::tablet`, `wayland::tablet_manager`) | about 4,000 lines | **Keep**: planned in `docs/design/compositor-protocols.md` of sysdeck. |
 | R-015 | `#[deprecated] Window::new` | small | `desktop/wayland/window.rs`. |
 | R-016 | `wayland/idle_notify` (`ext-idle-notify`) | 366 lines | sysdeck-wm has its own `screen/idle.rs` and never names `IdleNotifierState`. Removes B-100. **Check `docs/design/compositor-protocols.md` first**: keep it if the protocol is planned. |
+| R-018 | `Blit`, `BlitFrame`, `GlesRenderer::blit` and the `blit_to` / `blit_from` of the frame, and the `Blit`, `BlitFrame` wrappers of `MultiRenderer` | about 250 lines | Nothing in the fork or in sysdeck-wm uses them. Removes six `transmute`s of framebuffer types in `multigpu/mod.rs` (3090-3310). |
+| R-019 | `CompositorState.surfaces` | 3 lines | Pushed in `handlers.rs:80`, removed in `handlers.rs:371`, read nowhere. Also removes one `WlSurface` clone per surface. |
+| R-020 | `utils/signaling.rs` (`Signaler`, `SignalToken`, `Linkable`) | 272 lines | Nothing in the fork or in sysdeck-wm names it. It is `pub mod`, so check the downstream pin before removing. |
+| R-021 | Non-Linux branch of `SealedFile::with_data` and the `rand` dependency | about 40 lines | `utils/sealed_file.rs`, `Cargo.toml`. sysdeck-wm is Linux only. |
 | R-017 | `wayland/input_method`, `wayland/text_input` | about 1,400 lines | Not used by sysdeck-wm; removes B-105 and B-111. Same check against the design doc. |
 
 ## 8. Dependency map: what a fix touches
 
 Order proposed, so that a removal never invalidates a fix that was just made.
 
-1. **Fix the client-reachable crashes first, they touch nothing else**: B-002, B-003, B-005, B-006, B-007, B-009, B-011.
+1. **Fix the client-reachable crashes first, they touch nothing else**: B-101, B-138, B-002, B-003, B-005, B-006, B-007,
+   B-009, B-011, then B-136, B-137, B-131, B-132, B-143 (the last four are one or two lines each plus a test).
    Each is local to one protocol file. After B-005/B-006 run the dmabuf tests; B-002 needs a test with a
    second `get_capture_session`.
 2. **Session** B-020, B-021, B-022: only `backend/session/libseat.rs`, but B-020 changes the order in which
@@ -229,6 +278,9 @@ Order proposed, so that a removal never invalidates a fix that was just made.
 9. **Performance P-xxx last, measured**: P-001 and P-003 change structures that B-032 and R-010 also touch.
 
 ## 9. Not read yet (so no item above says anything about it)
+
+After the third pass (`AUDITORIA.md` section 17) the list of unread files is the last one of that section; the
+paragraph below is the state after the second pass and is kept for history.
 
 After the last pass (`AUDITORIA.md` section 15) what is still unread or only skimmed: `backend/winit/input.rs`;
 `input/tablet/*` and `wayland/tablet_manager/*` (searched for panics only); `wayland/text_input/text_input_handle.rs`
