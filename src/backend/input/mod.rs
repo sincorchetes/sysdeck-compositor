@@ -878,4 +878,3 @@ pub enum InputEvent<B: InputBackend> {
     /// Special event specific of this backend
     Special(B::SpecialEvent),
 }
-

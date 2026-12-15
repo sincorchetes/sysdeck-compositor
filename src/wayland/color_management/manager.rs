@@ -16,8 +16,7 @@ use wayland_protocols::wp::color_management::v1::server::{
     wp_image_description_v1::{self, Cause, WpImageDescriptionV1},
 };
 use wayland_server::{
-    Client, DataInit, Dispatch, DisplayHandle, New, Resource,
-    protocol::wl_surface::WlSurface,
+    Client, DataInit, Dispatch, DisplayHandle, New, Resource, protocol::wl_surface::WlSurface,
 };
 
 use super::{
@@ -177,7 +176,9 @@ where
                 );
             }
             // The only objects a reference could come from are not offered by this module
-            wp_color_manager_v1::Request::GetImageDescription { image_description, .. } => {
+            wp_color_manager_v1::Request::GetImageDescription {
+                image_description, ..
+            } => {
                 init_failed(
                     data_init,
                     image_description,
@@ -260,7 +261,10 @@ where
                 }
                 let info = data_init.init(information, GlobalData);
                 // Its last event destroys it, which cannot be done before it has its user data.
-                if !state.color_management_state().queue_information(info, **description, object.version()) {
+                if !state
+                    .color_management_state()
+                    .queue_information(info, **description, object.version())
+                {
                     object.post_error(
                         wp_image_description_v1::Error::NoInformation,
                         "too many answers are waiting for this client",
@@ -273,9 +277,7 @@ where
 }
 
 /// The description an object stands for, or the protocol error if it is not ready
-pub(crate) fn ready_description(
-    object: &WpImageDescriptionV1,
-) -> Option<Arc<ImageDescription>> {
+pub(crate) fn ready_description(object: &WpImageDescriptionV1) -> Option<Arc<ImageDescription>> {
     let description = object
         .data::<ImageDescriptionData>()
         .and_then(|data| data.description.clone());

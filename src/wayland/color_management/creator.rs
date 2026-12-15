@@ -15,8 +15,9 @@ use wayland_protocols::wp::color_management::v1::server::{
 use wayland_server::{Client, DataInit, Dispatch, DisplayHandle, Resource, WEnum};
 
 use super::{
-    ColorManagementHandler, ImageDescription, transfer_for_version,
+    ColorManagementHandler, ImageDescription,
     manager::{ImageDescriptionData, init_failed, init_ready},
+    transfer_for_version,
 };
 use crate::wayland::{Dispatch2, GlobalData};
 
@@ -95,13 +96,21 @@ where
             Request::Create { image_description } => {
                 let parameters = self.0.lock().unwrap();
                 let (Some(transfer), Some(primaries)) = (parameters.transfer, parameters.primaries) else {
-                    creator.post_error(Error::IncompleteSet, "the transfer function and the primaries are required");
+                    creator.post_error(
+                        Error::IncompleteSet,
+                        "the transfer function and the primaries are required",
+                    );
                     init_failed(data_init, image_description, Cause::Unsupported, "incomplete");
                     return;
                 };
                 let description = ImageDescription::named(primaries, transfer);
                 if description.chromaticities == [[0; 2]; 4] {
-                    init_failed(data_init, image_description, Cause::Unsupported, "unknown primaries");
+                    init_failed(
+                        data_init,
+                        image_description,
+                        Cause::Unsupported,
+                        "unknown primaries",
+                    );
                 } else {
                     init_ready(data_init, image_description, description, false);
                 }
@@ -109,7 +118,9 @@ where
             Request::SetTfPower { .. } => unsupported(creator, "a power curve"),
             Request::SetPrimaries { .. } => unsupported(creator, "custom primaries"),
             Request::SetLuminances { .. } => unsupported(creator, "custom luminances"),
-            Request::SetMasteringDisplayPrimaries { .. } => unsupported(creator, "mastering display primaries"),
+            Request::SetMasteringDisplayPrimaries { .. } => {
+                unsupported(creator, "mastering display primaries")
+            }
             Request::SetMasteringLuminance { .. } => unsupported(creator, "a mastering luminance"),
             Request::SetMaxCll { .. } | Request::SetMaxFall { .. } => {
                 unsupported(creator, "content light levels");
@@ -134,7 +145,12 @@ where
         data_init: &mut DataInit<'_, D>,
     ) {
         if let wp_image_description_creator_icc_v1::Request::Create { image_description } = request {
-            init_failed(data_init, image_description, Cause::Unsupported, "ICC profiles are not supported");
+            init_failed(
+                data_init,
+                image_description,
+                Cause::Unsupported,
+                "ICC profiles are not supported",
+            );
         }
     }
 }

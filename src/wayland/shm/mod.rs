@@ -114,11 +114,7 @@ use wayland_server::{
 mod handlers;
 mod pool;
 
-use crate::{
-    backend::allocator::format::get_bpp,
-    utils::UnmanagedResource,
-    wayland::GlobalData,
-};
+use crate::{backend::allocator::format::get_bpp, utils::UnmanagedResource, wayland::GlobalData};
 
 use self::pool::Pool;
 
@@ -492,4 +488,3 @@ pub struct ShmBufferUserData {
     pub(crate) pool: Arc<Pool>,
     pub(crate) data: BufferData,
 }
-

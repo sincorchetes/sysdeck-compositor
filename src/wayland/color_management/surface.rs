@@ -12,7 +12,7 @@ use wayland_protocols::wp::color_management::v1::server::{
     wp_image_description_v1::WpImageDescriptionV1,
 };
 use wayland_server::{
-    Client, DataInit, Dispatch, DisplayHandle, Resource, Weak, WEnum, protocol::wl_surface::WlSurface,
+    Client, DataInit, Dispatch, DisplayHandle, Resource, WEnum, Weak, protocol::wl_surface::WlSurface,
 };
 
 use super::{
@@ -91,7 +91,10 @@ where
                 render_intent,
             } => {
                 let Some(surface) = self.surface() else {
-                    object.post_error(wp_color_management_surface_v1::Error::Inert, "the surface is gone");
+                    object.post_error(
+                        wp_color_management_surface_v1::Error::Inert,
+                        "the surface is gone",
+                    );
                     return;
                 };
                 if !matches!(render_intent, WEnum::Value(RenderIntent::Perceptual)) {
@@ -108,7 +111,10 @@ where
             }
             wp_color_management_surface_v1::Request::UnsetImageDescription => {
                 if self.surface().is_none() {
-                    object.post_error(wp_color_management_surface_v1::Error::Inert, "the surface is gone");
+                    object.post_error(
+                        wp_color_management_surface_v1::Error::Inert,
+                        "the surface is gone",
+                    );
                     return;
                 }
                 self.unset();
@@ -145,7 +151,11 @@ impl SurfaceData {
 
 fn set_pending(surface: &WlSurface, description: SurfaceDescription) {
     compositor::with_states(surface, |states| {
-        states.cached_state.get::<ColorSurfaceCachedState>().pending().description = description;
+        states
+            .cached_state
+            .get::<ColorSurfaceCachedState>()
+            .pending()
+            .description = description;
     });
 }
 

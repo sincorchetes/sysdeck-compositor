@@ -27,7 +27,6 @@ use wayland_server::protocol::{wl_buffer, wl_shm};
 #[cfg(feature = "renderer_gl")]
 pub mod gles;
 
-
 mod color;
 pub use color::Color32F;
 
