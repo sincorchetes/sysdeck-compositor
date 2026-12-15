@@ -4083,26 +4083,22 @@ where
     }
 
     let bo_format = bo.format().code;
-    let bo_stride = bo.stride();
 
-    let mut copy_to_bo = |src, src_stride, src_height| {
-        if src_stride == bo_stride as i32 {
-            bo.write(src).is_ok()
-        } else {
-            let res = bo.map_mut(0, 0, cursor_size.w as u32, cursor_size.h as u32, |mbo| {
-                let dst = mbo.buffer_mut();
-                for row in 0..src_height {
-                    let src_row_start = (row * src_stride) as usize;
-                    let src_row_end = src_row_start + src_stride as usize;
-                    let src_row = &src[src_row_start..src_row_end];
-                    let dst_row_start = (row * bo_stride as i32) as usize;
-                    let dst_row_end = dst_row_start + src_stride as usize;
-                    let dst_row = &mut dst[dst_row_start..dst_row_end];
-                    dst_row.copy_from_slice(src_row);
-                }
-            });
-            res.is_ok()
-        }
+    // A cursor that does not fit the plane cannot be copied to it.
+    let (Ok(width), Ok(height)) = (usize::try_from(element_size.w), usize::try_from(element_size.h)) else {
+        return false;
+    };
+    if element_size.w > cursor_size.w || element_size.h > cursor_size.h {
+        return false;
+    }
+
+    let mut copy_to_bo = |src: &[u8], src_stride: usize| -> bool {
+        bo.map_mut(0, 0, cursor_size.w as u32, cursor_size.h as u32, |mbo| {
+            // The stride of the mapping, which is not always the one of the buffer.
+            let dst_stride = mbo.stride() as usize;
+            copy_cursor_rows(src, src_stride, mbo.buffer_mut(), dst_stride, width, height)
+        })
+        .unwrap_or(false)
     };
 
     match underlying_storage {
@@ -4117,15 +4113,25 @@ where
                     return false;
                 };
 
-                let expected_len = (data.stride * data.height) as usize;
-                if data.offset as usize + expected_len > len {
+                let (Ok(stride), Ok(rows), Ok(offset)) = (
+                    usize::try_from(data.stride),
+                    usize::try_from(data.height),
+                    usize::try_from(data.offset),
+                ) else {
+                    return false;
+                };
+                let Some(expected_len) = stride.checked_mul(rows) else {
+                    return false;
+                };
+                if offset.checked_add(expected_len).is_none_or(|end| end > len) {
                     return false;
                 };
 
+                // SAFETY: `offset + expected_len` is not past `len`, the size of the pool that
+                // `ptr` points to, as checked just above.
                 copy_to_bo(
-                    unsafe { std::slice::from_raw_parts(ptr.offset(data.offset as isize), expected_len) },
-                    data.stride,
-                    data.height,
+                    unsafe { std::slice::from_raw_parts(ptr.add(offset), expected_len) },
+                    stride,
                 )
             })
             .unwrap_or(false)
@@ -4135,10 +4141,57 @@ where
                 return false;
             };
 
-            copy_to_bo(memory, memory.stride(), memory.size().h)
+            let Ok(stride) = usize::try_from(memory.stride()) else {
+                return false;
+            };
+            copy_to_bo(memory, stride)
         }
         UnderlyingStorage::SolidColor(_) => false,
     }
+}
+
+/// Copies the top left `width` x `height` pixels of an image into a cursor buffer.
+///
+/// The numbers come from a client, so everything is checked: the stride of its buffer is only
+/// known to be at least the width of a row, and the buffer can be much bigger than the cursor
+/// plane (the element can be a crop of it). Only `width` pixels of each row and `height` rows
+/// are read and written, and the rest of `dst` is cleared, so that the plane is transparent where
+/// the cursor is not. Returns `false` if the rows do not fit in `src` or in `dst`.
+fn copy_cursor_rows(
+    src: &[u8],
+    src_stride: usize,
+    dst: &mut [u8],
+    dst_stride: usize,
+    width: usize,
+    height: usize,
+) -> bool {
+    // The cursor buffer is always `Argb8888`.
+    const BYTES_PER_PIXEL: usize = 4;
+
+    let Some(row_bytes) = width.checked_mul(BYTES_PER_PIXEL) else {
+        return false;
+    };
+    if width == 0 || height == 0 || row_bytes > src_stride || row_bytes > dst_stride {
+        return false;
+    }
+
+    dst.fill(0);
+    for row in 0..height {
+        let Some(src_row) = row
+            .checked_mul(src_stride)
+            .and_then(|start| src.get(start..start.checked_add(row_bytes)?))
+        else {
+            return false;
+        };
+        let Some(dst_row) = row
+            .checked_mul(dst_stride)
+            .and_then(|start| dst.get_mut(start..start.checked_add(row_bytes)?))
+        else {
+            return false;
+        };
+        dst_row.copy_from_slice(src_row);
+    }
+    true
 }
 
 struct CachedDrmFramebuffer<B: Framebuffer>(Arc<DrmFramebuffer<B>>);
@@ -4302,4 +4355,104 @@ fn drm_compositor_is_send() {
 
     is_send::<DrmCompositor<GbmAllocator<DrmDeviceFd>, GbmFramebufferExporter<DrmDeviceFd>, (), DrmDeviceFd>>(
     );
+}
+
+#[cfg(test)]
+mod cursor_copy_tests {
+    use super::copy_cursor_rows;
+
+    /// A cursor buffer of 64x64 pixels, as the plane usually has: 256 bytes a row.
+    const PLANE_STRIDE: usize = 256;
+    const PLANE_LEN: usize = PLANE_STRIDE * 64;
+
+    /// An image of which every byte tells its row and column.
+    fn image(stride: usize, rows: usize) -> Vec<u8> {
+        (0..stride * rows)
+            .map(|i| ((i / stride) as u8).wrapping_mul(31).wrapping_add(i as u8) | 1)
+            .collect()
+    }
+
+    #[test]
+    fn copies_a_cursor_row_by_row() {
+        let src = image(16, 4);
+        let mut dst = vec![0xAA; 4 * PLANE_STRIDE];
+
+        assert!(copy_cursor_rows(&src, 16, &mut dst, PLANE_STRIDE, 4, 4));
+
+        for row in 0..4 {
+            assert_eq!(
+                dst[row * PLANE_STRIDE..row * PLANE_STRIDE + 16],
+                src[row * 16..row * 16 + 16]
+            );
+            let padding = &dst[row * PLANE_STRIDE + 16..(row + 1) * PLANE_STRIDE];
+            assert!(padding.iter().all(|b| *b == 0));
+        }
+    }
+
+    /// A 24x24 cursor whose rows are padded to 16 KiB is a valid `wl_shm` buffer: it used to slice
+    /// the mapping out of range and panic.
+    #[test]
+    fn a_wide_stride_copies_only_the_pixels() {
+        let src = image(16384, 24);
+        let mut dst = vec![0xAA; PLANE_LEN];
+
+        assert!(copy_cursor_rows(&src, 16384, &mut dst, PLANE_STRIDE, 24, 24));
+
+        for row in 0..24 {
+            let d = row * PLANE_STRIDE;
+            assert_eq!(dst[d..d + 96], src[row * 16384..row * 16384 + 96]);
+            assert!(dst[d + 96..d + PLANE_STRIDE].iter().all(|b| *b == 0));
+        }
+        assert!(dst[24 * PLANE_STRIDE..].iter().all(|b| *b == 0));
+    }
+
+    /// A 64x1000 buffer cropped to 64x32: the stride is the one of the plane, and the whole buffer
+    /// used to be written into it.
+    #[test]
+    fn a_crop_of_a_tall_buffer_copies_only_the_cropped_rows() {
+        let src = image(PLANE_STRIDE, 1000);
+        let mut dst = vec![0xAA; PLANE_LEN];
+
+        let copied = copy_cursor_rows(&src, PLANE_STRIDE, &mut dst, PLANE_STRIDE, 64, 32);
+
+        assert!(copied);
+        assert_eq!(dst[..32 * PLANE_STRIDE], src[..32 * PLANE_STRIDE]);
+        assert!(dst[32 * PLANE_STRIDE..].iter().all(|b| *b == 0));
+    }
+
+    #[test]
+    fn a_stride_shorter_than_a_row_is_refused() {
+        let src = image(64, 4);
+        let mut dst = vec![0; PLANE_LEN];
+
+        assert!(!copy_cursor_rows(&src, 64, &mut dst, PLANE_STRIDE, 24, 4));
+    }
+
+    #[test]
+    fn a_source_that_is_too_short_is_refused() {
+        let src = image(96, 3);
+        let mut dst = vec![0; PLANE_LEN];
+
+        assert!(!copy_cursor_rows(&src, 96, &mut dst, PLANE_STRIDE, 24, 4));
+    }
+
+    #[test]
+    fn a_destination_that_is_too_small_is_refused() {
+        let src = image(96, 4);
+        let mut dst = vec![0; PLANE_STRIDE + 50];
+
+        assert!(!copy_cursor_rows(&src, 96, &mut dst, PLANE_STRIDE, 24, 4));
+    }
+
+    #[test]
+    fn empty_and_huge_sizes_are_refused() {
+        let src = image(96, 4);
+        let mut dst = vec![0; PLANE_LEN];
+
+        assert!(!copy_cursor_rows(&src, 96, &mut dst, PLANE_STRIDE, 0, 4));
+        assert!(!copy_cursor_rows(&src, 96, &mut dst, PLANE_STRIDE, 24, 0));
+        assert!(!copy_cursor_rows(&src, 96, &mut dst, PLANE_STRIDE, usize::MAX, 4));
+        let huge = usize::MAX;
+        assert!(!copy_cursor_rows(&src, huge, &mut dst, PLANE_STRIDE, 24, huge));
+    }
 }
