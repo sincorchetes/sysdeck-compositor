@@ -447,3 +447,58 @@ cargo update --manifest-path crates/sysdeck-wm/Cargo.toml -p sysdeck-compositor 
 
 Then use the same `--config` on `build`, `test` and `clippy`, and `git checkout` the lock file afterwards.
 Check with `cargo metadata` that the package resolves to `path+file://`, not to `git+https://`.
+
+## 11. `backend/renderer`, read function by function (in progress)
+
+Read so far: `renderer/mod.rs`, `renderer/utils/wayland.rs`, and in `gles/mod.rs` the shm, memory, dmabuf,
+copy, bind, blit, frame and texture-draw paths (lines 860–3120). Not read yet: `gles/mod.rs` from 3120
+(pixel shader, tests), `gles/{texture,uniform,shaders,profiler,error,version,format}`, `multigpu/`,
+`element/`, `damage/`, `sync/`, `test.rs`, `utils/mod.rs`.
+
+**Bugs confirmed by reading (none fixed yet)**
+
+- `gles::import_shm_buffer` reuses the cached texture of the surface when the size matches, without
+  looking at the format. A client that switches format with the same size (for example Argb8888 to
+  Abgr16161616f) gets a `TexSubImage2D` with a format that does not match the texture, and a stale
+  `has_alpha`. Client reachable, no memory error: wrong picture or a GL error. Fix: put the format in the
+  cache check.
+- `gles::map_texture` computes the length of the mapping as `w * h * 4`, but the buffer of
+  `copy_framebuffer` / `copy_texture` was allocated with the bytes per pixel of the requested format.
+  With a 64-bit format the slice is cut in half; with a smaller format the mapping fails. Screen capture
+  in anything but a 32-bit format is wrong.
+- `gles::update_memory` is a safe function, but it sets `UNPACK_ROW_LENGTH` to the width of the texture and
+  skips to `region.loc`, so GL reads `data` as a whole texture. It only checks that `data` holds the
+  region. A caller that passes just the region reads past the slice. No caller in this repository or in
+  sysdeck does it; the check or the contract has to change.
+- `gles::render_texture`, path without instancing: the pointer of the next batch of 10 rectangles is set
+  on `solid_program.attrib_position` instead of `attrib_vert_position` of the texture program. The two
+  locations are assigned by the linker and can differ. Only reached on GLES 2 without instancing with
+  more than 10 damage rectangles.
+- `renderer::utils::update_buffer`: the acquire and release points of explicit sync are only taken when
+  the `wl_buffer` differs from the one already attached. When a client attaches the same `wl_buffer` again
+  with new points, the new ones stay unused and the release point is not signalled until the buffer is
+  dropped. To verify against a client that reuses buffers with explicit sync.
+
+**Smaller findings**
+
+- `import_egl_image` does not check the GL error of `EGLImageTargetTexture2DOES`; a client dmabuf the driver
+  rejects gives an undefined texture with no error.
+- `import_surface` logs `error!` on every frame for a buffer of unknown format.
+- `import_surface_tree` computes a `location` it never uses; `draw_render_elements` inserts at the front of
+  a `Vec` in a loop (quadratic).
+- `blit` only treats `INVALID_OPERATION` as an error. `create_buffer` for textures leaves the texture
+  bound and does not check allocation errors.
+- `i32` products without checks in `copy_framebuffer`, `copy_texture`, `import_memory`, `blit`
+  (caller-controlled sizes, not client controlled).
+- `Frame::finish` returns early on a `cleanup` error without leaving the profiler spans.
+- `render_texture` returns `UnknownUniform` in the middle of the draw, with the texture bound and
+  attribute arrays enabled.
+
+**Candidates to remove** (to confirm with the measurement of unreached functions): `gles/profiler.rs`
+(328 lines, GPU profiling), the `with_profiled_context` / `with_gpu_span` helpers, the `renderer_glow` and
+`renderer_pixman` modules, and the `use_system_lib` branches (`ImportEgl`, `BufferType::Egl`).
+
+**Read and fine**: `buffer_type`, `buffer_dimensions`, `buffer_has_alpha` (dmabuf, shm, single pixel in a
+fixed order), the shm size check against the pool (`assert!` relies on the shm module, which validates it
+with checked arithmetic), `RendererSurfaceState` damage and opaque-region handling, `Bind<Dmabuf>` (the
+`transmute` of the lifetime holds because the texture is cloned inside the target).
