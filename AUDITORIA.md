@@ -1183,3 +1183,29 @@ B-159, R-024. **B-145 is withdrawn**: I took `XDG_TOPLEVEL_STATE_CONSTRAINED_SIN
 `tablet_manager/{mod, tablet, tablet_seat}.rs` apart from the panic search, `input/tablet/tool.rs`,
 `backend/{input, libinput}/tablet.rs`, `wlr` data control, the body of `space_elements!`, `geometry.rs` 260-1210 and
 1500-1840 (`Point`, `Size`, the rounding and scaling conversions, the rest of `Rectangle`), the rest of `winit/input.rs`.
+
+## 21. Seventh reading pass: geometry conversions, tablet grabs and seat objects
+
+Read: `utils/geometry.rs` 300-860 (`Scale`, `Point`, `Size`), 1500-1840 (rectangle conversions, `FrameExtents`),
+`input/tablet/tool/mod.rs` 120-345, 600-620, 738-1000, `wayland/tablet_manager/{tablet, tablet_seat}.rs`, a search of
+`backend/{input, libinput}/tablet.rs`, and the three `opaque_regions` of `element/{texture, memory, surface}.rs`.
+New items: B-160, B-161.
+
+- `geometry`: conversions between spaces use `upscale`/`downscale` and the rounding family; `to_buffer` and the inverse
+  agree because the transform is linear in the area. The integer `downscale` truncates the location and the size
+  separately, so an integer buffer rectangle converted to logical may not cover what the exact conversion covers
+  (only integer rectangles; the renderer uses `f64`).
+- `opaque_regions`: B-160. `surface.rs` rounds to the nearest; the other two outward.
+- tablet tool: the grab lock is held across `post_unset_grab`, which calls targets; nothing in those calls takes the
+  grab lock again, so there is no deadlock today. Unwraps of `location` and `tablet` outside proximity (B-161).
+  `proximity_out` releases pressed buttons, sends `pressure 0` and `up` for a tip that is down (a documented
+  compatibility choice), then `proximity_out` and a `frame` for an old focus that did not get one.
+- `tablet_manager`: `add_wp_tablet` replaces a tablet with the same descriptor, which sends `removed` to the old
+  instances and a new `tablet_added`; `TabletSeat::add_instance` sends the existing tablets and tools to a client that
+  binds late, in that order. No defect beyond B-154 to B-156.
+
+### Still unread after this pass
+`tablet_manager/mod.rs` apart from the panic search, `input/tablet/tool/grab.rs`, the second half of `input/tablet/tool/mod.rs`
+(1000-1276), `backend/input/tablet.rs`, `wlr` data control (same shape as ext), the body of `space_elements!`,
+`geometry.rs` 860-1210 (`Size` rounding, `Rectangle` scaling) and 1210-1500 apart from what section 17 covered, the rest of
+`winit/input.rs`.
