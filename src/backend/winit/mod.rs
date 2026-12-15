@@ -22,7 +22,10 @@ use std::io::Error as IoError;
 use std::mem;
 use std::os::unix::io::{AsFd, BorrowedFd};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+/// How long to wait for the window to be created before giving up
+const WINDOW_CREATION_TIMEOUT: Duration = Duration::from_secs(10);
 
 use calloop::generic::Generic;
 use calloop::{EventSource, Interest, PostAction, Readiness, Token};
@@ -133,19 +136,25 @@ where
         window_create_error: None,
     };
     let mut initial_events = Vec::new();
-    while window_event_loop_inner.window.is_none() {
-        event_loop.pump_events_ext().unwrap().pump_app_events(
-            None,
+    let deadline = Instant::now() + WINDOW_CREATION_TIMEOUT;
+    let window = loop {
+        if let Some(window) = window_event_loop_inner.window.clone() {
+            break window;
+        }
+        if Instant::now() >= deadline {
+            return Err(Error::WindowCreationTimeout);
+        }
+        event_loop.pump_events_ext().ok_or(Error::NotSupported)?.pump_app_events(
+            Some(Duration::from_millis(10)),
             &mut WinitEventLoopApp {
                 inner: &mut window_event_loop_inner,
                 callback: |evt| initial_events.push(evt),
             },
         );
-        if let Some(err) = window_event_loop_inner.window_create_error {
+        if let Some(err) = window_event_loop_inner.window_create_error.take() {
             return Err(err);
         }
-    }
-    let window = window_event_loop_inner.window.clone().unwrap();
+    };
 
     span.record("window", window.id().into_raw());
     debug!("Window created");
@@ -183,6 +192,9 @@ pub enum Error {
     #[error("Failed to create a surface for the window")]
     /// Surface creation error.
     Surface(Box<dyn std::error::Error>),
+    /// The window did not show up in time.
+    #[error("The window was not created in time")]
+    WindowCreationTimeout,
     /// Context creation is not supported on the current window system
     #[error("Context creation is not supported on the current window system")]
     NotSupported,
@@ -248,14 +260,14 @@ where
                     unsafe {
                         EGLSurface::new(
                             &display,
-                            context.pixel_format().unwrap(),
+                            context.pixel_format().ok_or(Error::NotSupported)?,
                             context.config_id(),
                             surface,
                         )
                         .map_err(EGLError::CreationFailed)?
                     }
                 }
-                _ => panic!("only running on Wayland is supported"),
+                _ => return Err(Error::NotSupported),
             };
 
             let _ = context.unbind();
@@ -351,9 +363,11 @@ where
     ) -> Result<(), crate::backend::SwapBuffersError> {
         let mut damage = match damage {
             Some(damage) if self.damage_tracking && !damage.is_empty() => {
-                let bind_size = self
-                    .bind_size
-                    .expect("submitting without ever binding the renderer.");
+                let Some(bind_size) = self.bind_size else {
+                    return Err(crate::backend::SwapBuffersError::TemporaryFailure(
+                        "submitting without ever binding the renderer".into(),
+                    ));
+                };
                 let damage = damage
                     .iter()
                     .map(|rect| {
@@ -471,7 +485,10 @@ impl WinitEventLoop {
         // SAFETY: we don't drop event loop ourselves.
         let event_loop = unsafe { self.event_loop.get_mut() };
 
-        event_loop.0.pump_events_ext().unwrap().pump_app_events(
+        let Some(pump) = event_loop.0.pump_events_ext() else {
+            return PumpStatus::Exit(1);
+        };
+        pump.pump_app_events(
             Some(Duration::ZERO),
             &mut WinitEventLoopApp {
                 inner: &mut self.inner,

@@ -85,11 +85,16 @@ pub fn make_sure_egl_is_loaded() -> Result<Vec<String>, Error> {
     }
     let proc_address = constrain(|sym| unsafe { super::get_proc_address(sym) });
 
+    let lib = egl::LIB
+        .as_ref()
+        .map_err(|err| Error::LibraryLoadFailed(err.to_string()))?;
+
     egl::LOAD.call_once(|| unsafe {
         egl::load_with(|sym| {
-            let name = CString::new(sym).unwrap();
-            let symbol = egl::LIB.get::<*mut c_void>(name.as_bytes());
-            match symbol {
+            let Ok(name) = CString::new(sym) else {
+                return ptr::null();
+            };
+            match lib.get::<*mut c_void>(name.as_bytes()) {
                 Ok(x) => *x as *const _,
                 Err(_) => ptr::null(),
             }
@@ -147,8 +152,8 @@ pub mod egl {
         "libEGL.so.1"
     };
 
-    pub static LIB: LazyLock<Library> =
-        LazyLock::new(|| unsafe { Library::new(LIB_NAME) }.expect("Failed to load LibEGL"));
+    pub static LIB: LazyLock<Result<Library, libloading::Error>> =
+        LazyLock::new(|| unsafe { Library::new(LIB_NAME) });
 
     pub static LOAD: Once = Once::new();
     pub static DEBUG: Once = Once::new();
