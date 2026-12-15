@@ -1279,6 +1279,7 @@ impl GlesRenderer {
         unsafe {
             self.egl.make_current()?;
         }
+        let created = tex.is_none();
         let tex = tex.unwrap_or_else(|| unsafe {
             let mut tex = 0;
             self.gl.GenTextures(1, &mut tex);
@@ -1289,10 +1290,20 @@ impl GlesRenderer {
         } else {
             ffi::TEXTURE_2D
         };
-        unsafe {
+        let error = unsafe {
+            // drop an error some earlier call left, so that the one below is ours
+            self.gl.GetError();
             self.gl.BindTexture(target, tex);
             self.gl.EGLImageTargetTexture2DOES(target, image);
+            let error = self.gl.GetError();
             self.gl.BindTexture(target, 0);
+            error
+        };
+        if error != ffi::NO_ERROR {
+            if created {
+                unsafe { self.gl.DeleteTextures(1, &tex) };
+            }
+            return Err(GlesError::GlError(error));
         }
 
         Ok(tex)
