@@ -548,3 +548,22 @@ backdrop effects), the damage shaper (it terminates and is bounded), `CommitCoun
 `DamageBag` truncation, `PrimaryScanoutOutput`, the dmabuf import and cache of `GlesRenderer`,
 `import_on_src_node`, the `texture_copy` fallbacks (dma, then cpu, then 8-bit),
 `create_shared_dma_framebuffer`, the format tables of `gles/format.rs` (they round-trip).
+
+### 11.3 Fixed from sections 11.1 and 11.2
+
+- Client damage is capped at 64 rectangles per commit (`cap_damage` in `renderer/utils/wayland.rs`); past that
+  the rectangles become their bounding box. Tests: `damage_cap_tests`.
+- `import_shm_buffer` only reuses the cached texture when the size, the internal format and the alpha
+  match.
+- `map_texture` takes the length from the format of the mapping, not a fixed 4 bytes a pixel. Test:
+  `a_mapping_is_as_long_as_the_format_it_was_copied_in` (8 bit and 16 bit float).
+- `update_memory` returns `UnexpectedSize` when the data does not hold the whole texture or the region
+  sticks out of it. Test: `update_memory_wants_the_whole_texture_and_a_region_inside_it`.
+- The documentation of `compile_custom_texture_shader` names the marker `//_DEFINES_`.
+
+**Correction to 11.1**: the partial update branch of `multigpu::mem_copy` (the one that would have passed
+region-sized data to `update_memory`) is never reached. Nothing stores the mappings back in the slot after
+`mapping.take()`, so every call takes the `None` arm and copies the whole texture. `update_memory` is
+therefore only called with whole-texture data today. The branch is dead code and can be removed.
+
+Not covered by a test: the format check of the shm texture cache (it needs a client `wl_buffer`).

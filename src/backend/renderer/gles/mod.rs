@@ -937,7 +937,13 @@ impl ImportMemWl for GlesRenderer {
                 surface_lock
                     .as_ref()
                     .and_then(|cache| cache.get(&id).cloned())
-                    .filter(|texture| texture.size == (width, height).into())
+                    // A client can attach a buffer of another format with the same size; a texture
+                    // made for the old format cannot take the upload of the new one.
+                    .filter(|texture| {
+                        texture.size == (width, height).into()
+                            && texture.format == Some(internal_format)
+                            && texture.has_alpha == has_alpha
+                    })
                     .unwrap_or_else(|| {
                         let mut tex = 0;
                         unsafe { self.gl.GenTextures(1, &mut tex) };
@@ -1146,10 +1152,15 @@ impl ImportMem for GlesRenderer {
         let (read_format, type_) = gl_read_for_internal(texture.0.format.expect("We check that before"))
             .ok_or(GlesError::UnknownPixelFormat)?;
 
-        if data.len()
-            < (region.size.w * region.size.h) as usize
-                * (gl_bpp(read_format, type_).ok_or(GlesError::UnknownPixelFormat)? / 8)
+        // GL reads `data` as a whole texture (row length of the texture, skipping to the region), so
+        // the slice has to hold the whole texture and the region has to lie inside it.
+        let texture_size = texture.0.size;
+        if region.size.w < 0 || region.size.h < 0 || !Rectangle::from_size(texture_size).contains_rect(region)
         {
+            return Err(GlesError::UnexpectedSize);
+        }
+        let bytes_per_pixel = gl_bpp(read_format, type_).ok_or(GlesError::UnknownPixelFormat)? / 8;
+        if data.len() < texture_size.w as usize * texture_size.h as usize * bytes_per_pixel {
             return Err(GlesError::UnexpectedSize);
         }
 
@@ -1527,7 +1538,11 @@ impl ExportMem for GlesRenderer {
         }
 
         let size = texture_mapping.size();
-        let len = size.w * size.h * 4;
+        // The buffer was allocated for the format the copy was asked in, not always 4 bytes a pixel.
+        let bytes_per_pixel = gl_bpp(texture_mapping.format, texture_mapping.layout)
+            .ok_or(GlesError::UnsupportedPixelLayout)?
+            / 8;
+        let len = size.w as usize * size.h as usize * bytes_per_pixel;
 
         let mapping_ptr = texture_mapping.mapping.load(Ordering::SeqCst);
         let ptr = if mapping_ptr.is_null() {
@@ -1549,7 +1564,7 @@ impl ExportMem for GlesRenderer {
             mapping_ptr
         };
 
-        unsafe { Ok(slice::from_raw_parts(ptr as *const u8, len as usize)) }
+        unsafe { Ok(slice::from_raw_parts(ptr as *const u8, len)) }
     }
 }
 
@@ -2157,7 +2172,7 @@ impl GlesRenderer {
     /// Additional uniform values can be defined by passing `UniformName`s to the `additional_uniforms` argument
     /// and can then be set in functions utilizing `GlesTexProgram` (like [`GlesFrame::render_texture`] or [`GlesFrame::render_texture_from_to`]).
     ///
-    /// The shader must contain a line only containing `//_DEFINES`. It will be replaced by the renderer with corresponding `#define` directives.
+    /// The shader must contain a line only containing `//_DEFINES_`. It will be replaced by the renderer with corresponding `#define` directives.
     ///
     /// ## Panics
     ///
@@ -3672,5 +3687,55 @@ mod context_activation_tests {
 
         unsafe { renderer.egl_context().make_current().unwrap() };
         assert_eq!(unsafe { renderer.gl.IsTexture(texture_id) }, ffi::FALSE);
+    }
+
+    fn rect(x: i32, y: i32, w: i32, h: i32) -> Rectangle<i32, BufferCoord> {
+        Rectangle::new((x, y).into(), (w, h).into())
+    }
+
+    #[test]
+    fn update_memory_wants_the_whole_texture_and_a_region_inside_it() {
+        let mut renderer = test_renderer();
+        let texture = renderer
+            .import_memory(&[0u8; 4 * 4 * 4], Fourcc::Abgr8888, Size::from((4, 4)), false)
+            .unwrap();
+
+        // The data of the region alone is not enough, GL reads it as a whole texture.
+        assert!(matches!(
+            renderer.update_memory(&texture, &[0u8; 2 * 2 * 4], rect(1, 1, 2, 2)),
+            Err(GlesError::UnexpectedSize)
+        ));
+        // A region that sticks out of the texture.
+        assert!(matches!(
+            renderer.update_memory(&texture, &[0u8; 4 * 4 * 4], rect(3, 3, 2, 2)),
+            Err(GlesError::UnexpectedSize)
+        ));
+        assert!(matches!(
+            renderer.update_memory(&texture, &[0u8; 4 * 4 * 4], rect(-1, 0, 2, 2)),
+            Err(GlesError::UnexpectedSize)
+        ));
+        renderer
+            .update_memory(&texture, &[0u8; 4 * 4 * 4], rect(1, 1, 2, 2))
+            .unwrap();
+    }
+
+    #[test]
+    fn a_mapping_is_as_long_as_the_format_it_was_copied_in() {
+        let mut renderer = test_renderer();
+        let size = Size::from((3, 2));
+        let formats = [(Fourcc::Abgr8888, 4), (Fourcc::Abgr16161616f, 8)];
+        for (format, bytes_per_pixel) in formats {
+            // The wider formats need a GLES 3 context; the software device has one.
+            let Ok(texture) = Offscreen::<GlesTexture>::create_buffer(&mut renderer, format, size) else {
+                assert_ne!(format, Fourcc::Abgr8888, "the 8 bit format has to work");
+                eprintln!("skipping {format:?}: this device cannot render to it");
+                continue;
+            };
+            let mapping = renderer
+                .copy_texture(&texture, Rectangle::from_size(size), format)
+                .unwrap();
+            let data = renderer.map_texture(&mapping).unwrap();
+            assert_eq!(data.len(), 3 * 2 * bytes_per_pixel, "{format:?}");
+        }
     }
 }
