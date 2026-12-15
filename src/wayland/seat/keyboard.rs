@@ -163,7 +163,36 @@ pub(crate) fn for_each_focused_kbds<D: SeatHandler + 'static>(
 
 /// Serialize keycodes for the `WlKeyboard` interface
 pub fn serialize_pressed_keys(keys: impl Iterator<Item = Keycode>) -> Vec<u8> {
-    keys.flat_map(|key| (key.raw() - 8).to_ne_bytes()).collect()
+    keys.filter_map(evdev_code).flat_map(u32::to_ne_bytes).collect()
+}
+
+/// The evdev code of an xkb keycode, which the `wl_keyboard` events carry; `None` for a keycode
+/// below 8, which has no evdev code (and must not make the subtraction wrap).
+pub(crate) fn evdev_code(key: Keycode) -> Option<u32> {
+    key.raw().checked_sub(8)
+}
+
+#[cfg(test)]
+mod evdev_tests {
+    use super::{Keycode, evdev_code, serialize_pressed_keys};
+
+    #[test]
+    fn an_xkb_keycode_is_the_evdev_code_plus_eight() {
+        assert_eq!(evdev_code(Keycode::new(8)), Some(0));
+        assert_eq!(evdev_code(Keycode::new(38)), Some(30));
+    }
+
+    #[test]
+    fn a_keycode_below_eight_has_no_evdev_code() {
+        assert_eq!(evdev_code(Keycode::new(7)), None);
+        assert_eq!(evdev_code(Keycode::new(0)), None);
+    }
+
+    #[test]
+    fn pressed_keys_without_an_evdev_code_are_left_out() {
+        let keys = [Keycode::new(3), Keycode::new(9)].into_iter();
+        assert_eq!(serialize_pressed_keys(keys), 1u32.to_ne_bytes().to_vec());
+    }
 }
 
 // WeakSeat doesn't implement `Hash`, but we don't expect a lot of seats anyway,
@@ -304,13 +333,11 @@ impl<D: SeatHandler + 'static> KeyboardTarget<D> for WlSurface {
         serial: Serial,
         time: InputTime,
     ) {
+        let Some(code) = evdev_code(key.raw_code()) else {
+            return;
+        };
         for_each_focused_kbds(seat, self, |kbd| {
-            kbd.key(
-                serial.into(),
-                time.millis(),
-                key.raw_code().raw() - 8,
-                state.into(),
-            )
+            kbd.key(serial.into(), time.millis(), code, state.into())
         })
     }
 

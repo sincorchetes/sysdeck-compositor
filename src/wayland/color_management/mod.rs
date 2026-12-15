@@ -80,8 +80,37 @@ pub use manager::ImageDescriptionData;
 pub use output::OutputData;
 pub use surface::{ColorSurfaceCachedState, FeedbackData, SurfaceData};
 
-/// The most answers of `get_information` that wait for [`ColorManagementState::flush_information`]
-const MOST_WAITING: usize = 1024;
+/// The most answers of `get_information` of one client that wait for
+/// [`ColorManagementState::flush_information`]; one client cannot make the others' requests fail
+const MOST_WAITING: usize = 64;
+
+/// Whether `owner` already has [`MOST_WAITING`] answers among those of `owners`
+fn client_is_full<T: PartialEq>(owners: impl Iterator<Item = T>, owner: &T) -> bool {
+    owners.filter(|waiting| waiting == owner).count() >= MOST_WAITING
+}
+
+#[cfg(test)]
+mod waiting_tests {
+    use super::{MOST_WAITING, client_is_full};
+
+    #[test]
+    fn a_client_below_the_cap_may_queue() {
+        let owners = std::iter::repeat_n(1, MOST_WAITING - 1);
+        assert!(!client_is_full(owners, &1));
+    }
+
+    #[test]
+    fn a_client_at_the_cap_may_not_queue() {
+        let owners = std::iter::repeat_n(1, MOST_WAITING);
+        assert!(client_is_full(owners, &1));
+    }
+
+    #[test]
+    fn the_answers_of_another_client_do_not_count() {
+        let owners = std::iter::repeat_n(2, MOST_WAITING * 4);
+        assert!(!client_is_full(owners, &1));
+    }
+}
 
 /// The highest version of the protocol this module speaks
 pub const VERSION: u32 = 2;
@@ -161,7 +190,9 @@ impl ColorManagementState {
         description: ImageDescription,
         version: u32,
     ) -> bool {
-        if self.informations.len() >= MOST_WAITING {
+        let owner = info.client().map(|client| client.id());
+        let owners = self.informations.iter().map(|(info, ..)| info.client().map(|c| c.id()));
+        if client_is_full(owners, &owner) {
             return false;
         }
         self.informations.push((info, description, version));

@@ -98,7 +98,9 @@ where
                 if let Some(serialized) = mods_before_key {
                     send_modifiers(serial, serialized);
                 }
-                keyboard.key(serial, time.millis(), keycode.raw() - 8, key_state.into());
+                if let Some(code) = crate::wayland::seat::keyboard::evdev_code(keycode) {
+                    keyboard.key(serial, time.millis(), code, key_state.into());
+                }
                 if let Some(serialized) = mods_after_key {
                     send_modifiers(serial, serialized);
                 }

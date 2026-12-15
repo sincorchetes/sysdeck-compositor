@@ -118,6 +118,11 @@ where
                         state.new_surface(lock_surface.clone(), output);
                     }
 
+                    // With the output gone nobody has set a state, and with none pending no
+                    // configure would go out: the client could not ack one and would be killed
+                    // at its first commit. Make sure there is one (an empty size).
+                    lock_surface.with_pending_state(|_| ());
+
                     // Send initial configure when the interface is bound.
                     lock_surface.send_configure();
                 }
