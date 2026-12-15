@@ -52,7 +52,6 @@
 //!
 
 pub mod alpha_modifier;
-pub mod background_effect;
 pub mod buffer;
 pub mod commit_timing;
 pub mod compositor;
@@ -79,7 +78,6 @@ pub mod keyboard_shortcuts_inhibit;
 pub mod output;
 pub mod pointer_constraints;
 pub mod pointer_gestures;
-pub mod pointer_warp;
 pub mod presentation;
 pub mod relative_pointer;
 pub mod seat;
@@ -94,7 +92,6 @@ pub mod tablet_manager;
 pub mod text_input;
 pub mod viewporter;
 pub mod virtual_keyboard;
-pub mod virtual_pointer;
 pub mod xdg_activation;
 pub mod xdg_foreign;
 pub mod xdg_system_bell;

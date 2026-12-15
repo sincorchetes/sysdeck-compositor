@@ -6,7 +6,7 @@ use winit::{
 };
 
 use crate::backend::input::{
-    self, AbsolutePositionEvent, Axis, AxisRelativeDirection, AxisSource, ButtonState, Device,
+    AbsolutePositionEvent, Axis, AxisRelativeDirection, AxisSource, ButtonState, Device,
     DeviceCapability, Event, GestureBeginEvent, GestureEndEvent, GestureHoldBeginEvent, GestureHoldEndEvent,
     GesturePinchBeginEvent, GesturePinchEndEvent, GesturePinchUpdateEvent, InputBackend, InputTime, KeyState,
     KeyboardKeyEvent, Keycode, PointerAxisEvent, PointerButtonEvent, PointerMotionAbsoluteEvent,
@@ -176,7 +176,6 @@ pub struct WinitMouseInputEvent {
     pub(crate) time: InputTime,
     pub(crate) button: WinitMouseButton,
     pub(crate) state: ElementState,
-    pub(crate) is_x11: bool,
 }
 
 impl Event<WinitInput> for WinitMouseInputEvent {
@@ -197,13 +196,7 @@ impl PointerButtonEvent<WinitInput> for WinitMouseInputEvent {
             WinitMouseButton::Middle => 0x112,
             WinitMouseButton::Forward => 0x115,
             WinitMouseButton::Back => 0x116,
-            _ => {
-                if self.is_x11 {
-                    input::xorg_mouse_to_libinput(self.button as u32 + 1)
-                } else {
-                    self.button as u32 + 1
-                }
-            }
+            _ => self.button as u32 + 1,
         }
     }
 
