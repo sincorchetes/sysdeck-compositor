@@ -106,8 +106,11 @@ use crate::{
     wayland::GlobalData,
 };
 
+mod destroy;
 mod device;
 mod source;
+
+use destroy::{AfterDrop, after_drop};
 
 pub use device::{DND_ICON_ROLE, DataDeviceUserData};
 pub use source::DataSourceUserData;
@@ -294,7 +297,10 @@ fn handle_dnd<D, S>(
         Request::Destroy => {
             if data.dropped && !data.finished {
                 if let Some(source) = source.as_ref() {
-                    source.cancel();
+                    match after_drop(offer.version(), data.accepted) {
+                        AfterDrop::Finish => source.finished(),
+                        AfterDrop::Cancel => source.cancel(),
+                    }
                 }
             }
         }
