@@ -273,15 +273,18 @@ impl LayerMap {
             );
             trace!("Arranging layers into {:?}", output_rect.size);
 
-            let exclusive_surfaces = self
+            // like wlroots, the exclusive surfaces of the topmost layer claim their zone first
+            let mut exclusive_surfaces = self
                 .layers
                 .iter()
-                .filter(|l| matches!(l.effective_exclusive_zone(), ExclusiveZone::Exclusive(_)));
+                .filter(|l| matches!(l.effective_exclusive_zone(), ExclusiveZone::Exclusive(_)))
+                .collect::<Vec<_>>();
+            exclusive_surfaces.sort_by_key(|l| std::cmp::Reverse(layer_rank(l.layer())));
             let non_exclusive_surfaces = self
                 .layers
                 .iter()
                 .filter(|l| !matches!(l.effective_exclusive_zone(), ExclusiveZone::Exclusive(_)));
-            for layer in exclusive_surfaces.chain(non_exclusive_surfaces) {
+            for layer in exclusive_surfaces.into_iter().chain(non_exclusive_surfaces) {
                 let surface = layer.wl_surface();
 
                 with_surface_tree_downward(
@@ -461,6 +464,16 @@ impl LayerMap {
     #[allow(clippy::len_without_is_empty)] //we don't need is_empty on that struct for now, mark as allow
     pub fn len(&self) -> usize {
         self.layers.len()
+    }
+}
+
+/// How high a layer is in the stack: the higher, the closer to the viewer
+pub(crate) fn layer_rank(layer: WlrLayer) -> u8 {
+    match layer {
+        WlrLayer::Background => 0,
+        WlrLayer::Bottom => 1,
+        WlrLayer::Top => 2,
+        WlrLayer::Overlay => 3,
     }
 }
 
@@ -769,6 +782,13 @@ impl WaylandFocus for LayerSurface {
 #[cfg(test)]
 mod test {
     use super::*;
+
+    #[test]
+    fn layers_are_ranked_from_the_background_to_the_overlay() {
+        let layers = [WlrLayer::Background, WlrLayer::Bottom, WlrLayer::Top, WlrLayer::Overlay];
+        let ranks: Vec<u8> = layers.into_iter().map(layer_rank).collect();
+        assert!(ranks.windows(2).all(|pair| pair[0] < pair[1]));
+    }
 
     #[test]
     fn test_implied_exclusive_edge() {
