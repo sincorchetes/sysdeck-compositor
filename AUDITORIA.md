@@ -1209,3 +1209,28 @@ New items: B-160, B-161.
 (1000-1276), `backend/input/tablet.rs`, `wlr` data control (same shape as ext), the body of `space_elements!`,
 `geometry.rs` 860-1210 (`Size` rounding, `Rectangle` scaling) and 1210-1500 apart from what section 17 covered, the rest of
 `winit/input.rs`.
+
+## 22. Eighth reading pass: tablet grabs, seat objects, `Size`
+
+Read: `input/tablet/tool/grab.rs` in full, `input/tablet/tool/mod.rs` 1000-1276, `wayland/tablet_manager/mod.rs` 100-201,
+`utils/geometry.rs` 880-1130 (`Size`), and a diff of `wlr_data_control/device.rs` against `ext_data_control/device.rs`.
+No new item; two existing ones got more detail: B-133 (a negative layer size also trips the `debug_assert!` of
+`Size::new` through `.into()`) and B-161 (`Size * N`, `Size / N`, `Size / Size` are plain operators).
+
+- `DefaultGrab` installs a `DownGrab` on tip down; `DownGrab` keeps the focus until `up` or `proximity_out` and
+  follows the focused target's location while the tool moves. `DefaultGrab::start_data` is `unreachable!()`; it is only
+  reachable through `with_grab`, which looks at the stored grab, never at the default one.
+- `TabletToolInternal::motion`: on a focus change it sends `proximity_out`, the `frame` of the old target, then
+  `proximity_in` (with `down` and the pressed buttons if the tip is down), as the comments about issue 2259 describe.
+- `wlr_data_control`: the same code as `ext_data_control` with a client filter in place of the `primary` flag; the diff shows
+  nothing else.
+- `Size`: `Sub` clamps at zero, `Add` saturates, `From<(N, N)>` asserts non-negative in debug builds.
+
+### Not read, and why
+`space_elements!` body (`desktop/space/element/mod.rs` 330-546, not used by sysdeck-wm, R-023), the event wrappers of
+`backend/winit/input.rs` 230-555 (searched for casts and unwraps, none but B-148) and the types of
+`backend/input/tablet.rs` (searched, no panic or cast). `geometry.rs` 1210-1500 was read in section 17 and 860-1210,
+1500-1840 here; 1130-1210 (`Rectangle` constructors) was read with them.
+
+With this pass every file in `src/` has been read in full or searched for the patterns that matter (panics, casts,
+unsafe, overflow), apart from the three items above.
