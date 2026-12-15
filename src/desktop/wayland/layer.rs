@@ -374,7 +374,7 @@ impl LayerMap {
                 let location: Point<i32, Logical> = (x.0, y.0).into();
 
                 if let ExclusiveZone::Exclusive(amount) = data.exclusive_zone {
-                    let amount = Saturating(amount as i32);
+                    let amount = Saturating(exclusive_amount(amount));
 
                     match effective_exclusive_edge(&data) {
                         Some(Anchor::TOP) => {
@@ -393,9 +393,8 @@ impl LayerMap {
                         Some(Anchor::RIGHT) => {
                             zone.size.w -= amount + Saturating(data.margin.right);
                         }
-                        // Exclusive edge is always exactly one edge
-                        Some(_) => unreachable!(),
-                        None => {}
+                        // The protocol handler lets through exactly one edge; anything else claims nothing.
+                        Some(_) | None => {}
                     }
                 }
 
@@ -465,6 +464,11 @@ impl LayerMap {
     pub fn len(&self) -> usize {
         self.layers.len()
     }
+}
+
+/// The exclusive zone a client asked for, as a length: what does not fit in an `i32` is the most there is
+fn exclusive_amount(amount: u32) -> i32 {
+    i32::try_from(amount).unwrap_or(i32::MAX)
 }
 
 /// How high a layer is in the stack: the higher, the closer to the viewer
@@ -782,6 +786,13 @@ impl WaylandFocus for LayerSurface {
 #[cfg(test)]
 mod test {
     use super::*;
+
+    #[test]
+    fn an_exclusive_zone_above_i32_max_is_the_most_there_is_not_a_negative_one() {
+        assert_eq!(exclusive_amount(40), 40);
+        assert_eq!(exclusive_amount(i32::MAX as u32), i32::MAX);
+        assert_eq!(exclusive_amount(u32::MAX), i32::MAX);
+    }
 
     #[test]
     fn layers_are_ranked_from_the_background_to_the_overlay() {

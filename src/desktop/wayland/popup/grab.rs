@@ -27,6 +27,76 @@ use crate::{
 use thiserror::Error;
 
 use super::{PopupKind, PopupManager};
+use crate::wayland::shell::xdg::XDG_POPUP_ROLE;
+
+/// Why a popup may not take a grab, if it may not.
+///
+/// The parent of a grabbing popup is the topmost grabbing popup or, when nothing is grabbed, a
+/// surface that is not a popup. A parent popup that did not take a grab is an error, also for the
+/// first grab.
+fn grab_refusal(
+    topmost_grab: Option<&WlSurface>,
+    parent: &WlSurface,
+    parent_is_popup: bool,
+    parent_dismissed: bool,
+) -> Option<PopupGrabError> {
+    let allowed = match topmost_grab {
+        Some(grab) => grab == parent,
+        None => !parent_is_popup,
+    };
+    if allowed {
+        None
+    } else if parent_dismissed {
+        // A grabbing popup that was already dismissed: this popup is dismissed at once.
+        Some(PopupGrabError::ParentDismissed)
+    } else {
+        Some(PopupGrabError::NotTheTopmostPopup)
+    }
+}
+
+#[cfg(test)]
+mod refusal_tests {
+    use super::*;
+    use crate::wayland::test_support::TestServer;
+
+    #[test]
+    fn the_first_grab_of_a_popup_of_a_toplevel_is_fine() {
+        let server = TestServer::new();
+        let toplevel = server.toplevel();
+        assert!(grab_refusal(None, &toplevel, false, false).is_none());
+    }
+
+    #[test]
+    fn the_first_grab_of_a_popup_of_a_popup_that_did_not_grab_is_refused() {
+        let server = TestServer::new();
+        let menu = server.popup(None);
+        assert!(matches!(
+            grab_refusal(None, &menu, true, false),
+            Some(PopupGrabError::NotTheTopmostPopup)
+        ));
+    }
+
+    #[test]
+    fn a_dismissed_parent_dismisses_the_popup() {
+        let server = TestServer::new();
+        let menu = server.popup(None);
+        assert!(matches!(
+            grab_refusal(None, &menu, true, true),
+            Some(PopupGrabError::ParentDismissed)
+        ));
+    }
+
+    #[test]
+    fn the_parent_has_to_be_the_topmost_grab() {
+        let server = TestServer::new();
+        let (top, other) = (server.popup(None), server.popup(None));
+        assert!(grab_refusal(Some(&top), &top, true, false).is_none());
+        assert!(matches!(
+            grab_refusal(Some(&top), &other, true, false),
+            Some(PopupGrabError::NotTheTopmostPopup)
+        ));
+    }
+}
 
 /// Defines the possible errors that
 /// can be returned from [`PopupManager::grab_popup`]
@@ -136,16 +206,15 @@ impl PopupGrabInner {
 
         let mut guard = self.internal.lock().unwrap();
 
-        if let Some(grab) = guard.current_grab() {
-            if grab != &parent {
-                // If the parent is a grabbing popup which has already been dismissed, this popup will be immediately dismissed.
-                if guard.is_dismissed(&parent) {
-                    return Err(PopupGrabError::ParentDismissed);
-                }
-
-                // If the parent is a popup that did not take an explicit grab, an error will be raised.
-                return Err(PopupGrabError::NotTheTopmostPopup);
-            }
+        let parent_is_popup = crate::wayland::compositor::get_role(&parent) == Some(XDG_POPUP_ROLE);
+        let refusal = grab_refusal(
+            guard.current_grab(),
+            &parent,
+            parent_is_popup,
+            guard.is_dismissed(&parent),
+        );
+        if let Some(refusal) = refusal {
+            return Err(refusal);
         }
 
         guard.append_grab(popup);
