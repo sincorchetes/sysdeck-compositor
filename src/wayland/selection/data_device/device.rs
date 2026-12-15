@@ -77,8 +77,11 @@ where
                 }
 
                 let serial = Serial::from(serial);
+                // A client can only start a drag from one of its own surfaces; the serial alone
+                // says nothing about who the grab belongs to.
+                let origin_is_its_own = origin.client().is_some_and(|owner| owner == *client);
                 if let Some(pointer) = seat.get_pointer() {
-                    if pointer.has_grab(serial) {
+                    if origin_is_its_own && pointer.has_grab(serial) {
                         if let Some(ref icon) = icon {
                             if compositor::give_role(icon, DND_ICON_ROLE).is_err() {
                                 resource.post_error(
@@ -111,7 +114,7 @@ where
                     }
                 }
                 if let Some(touch) = seat.get_touch() {
-                    if touch.has_grab(serial) {
+                    if origin_is_its_own && touch.has_grab(serial) {
                         if let Some(ref icon) = icon {
                             if compositor::give_role(icon, DND_ICON_ROLE).is_err() {
                                 resource.post_error(

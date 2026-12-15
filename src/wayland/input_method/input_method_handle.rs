@@ -308,7 +308,12 @@ where
                     return;
                 }
 
-                let parent = match self.text_input_handle.focus().clone() {
+                // The popup is shown only while the input method is active, that is while a
+                // text input of the focused client is enabled; `activate_input_method` gives it
+                // its parent then.
+                let mut active = false;
+                self.text_input_handle.with_active_text_input(|_, _| active = true);
+                let parent = match self.text_input_handle.focus().filter(|_| active) {
                     Some(parent) => {
                         let location = state.parent_geometry(&parent);
                         Some(PopupParent {

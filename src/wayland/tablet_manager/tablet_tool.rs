@@ -1,4 +1,7 @@
-use std::sync::{Arc, Mutex, atomic::Ordering};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 
 use portable_atomic::AtomicF64;
 use wayland_protocols::wp::tablet::zv2::server::{
@@ -134,6 +137,9 @@ pub struct TabletToolUserData<D: TabletSeatHandler> {
     pub(crate) handle: WeakTabletToolHandle<D>,
     seat_id: ObjectId,
     client_scale: Arc<AtomicF64>,
+    /// Whether this instance was sent `proximity_in` and not yet `proximity_out`: the events of
+    /// a tool are only for the instances that were told it came.
+    in_proximity: AtomicBool,
 }
 
 #[derive(Default, Debug)]
@@ -165,17 +171,19 @@ impl WpTabletToolHandle {
         }
 
         let client_scale = state.client_compositor_state(client).clone_client_scale();
-        let wp_tool = client
-            .create_resource::<ZwpTabletToolV2, _, D>(
-                dh,
-                seat.version(),
-                TabletToolUserData {
-                    handle: handle.downgrade(),
-                    seat_id: seat.id(),
-                    client_scale,
-                },
-            )
-            .unwrap();
+        let Ok(wp_tool) = client.create_resource::<ZwpTabletToolV2, _, D>(
+            dh,
+            seat.version(),
+            TabletToolUserData {
+                handle: handle.downgrade(),
+                seat_id: seat.id(),
+                client_scale,
+                in_proximity: AtomicBool::new(false),
+            },
+        ) else {
+            // The client went away in between: nobody to tell.
+            return;
+        };
 
         seat.tool_added(&wp_tool);
 
@@ -227,6 +235,7 @@ impl WpTabletToolHandle {
                         .and_then(|tablet| tablet.arc.wp_tablet.focused_tablet_for_seat(&surface, &seat.id()));
                     if let (Some(serial), Some(wp_tablet)) = (last_proximity_in, wp_tablet) {
                         wp_tool.proximity_in(serial.into(), &wp_tablet, &surface);
+                        mark_in_proximity::<D>(&wp_tool, true);
 
                         if let Some(serial) = *self.last_down.lock().unwrap() {
                             wp_tool.down(serial.into());
@@ -251,35 +260,39 @@ impl WpTabletToolHandle {
         *self.last_proximity_in.lock().unwrap() = Some(serial);
 
         self.for_each_focused_tool(surface, |wp_tool| {
-            let seat_id = &wp_tool.data::<TabletToolUserData<D>>().unwrap().seat_id;
+            let Some(seat_id) = wp_tool.data::<TabletToolUserData<D>>().map(|data| &data.seat_id) else {
+                return;
+            };
 
             let Some(wp_tablet) = tablet.arc.wp_tablet.focused_tablet_for_seat(surface, seat_id) else {
                 return;
             };
 
             wp_tool.proximity_in(serial.0, &wp_tablet, surface);
+            mark_in_proximity::<D>(&wp_tool, true);
         });
     }
 
-    fn proximity_out(&self, surface: &WlSurface) {
-        self.for_each_focused_tool(surface, |wp_tool| {
+    fn proximity_out<D: TabletSeatHandler + 'static>(&self, surface: &WlSurface) {
+        self.for_each_tool_in_proximity::<D>(surface, |wp_tool| {
             wp_tool.proximity_out();
+            mark_in_proximity::<D>(&wp_tool, false);
         });
 
         *self.last_proximity_in.lock().unwrap() = None;
     }
 
-    fn down(&self, surface: &WlSurface, event: &DownEvent) {
+    fn down<D: TabletSeatHandler + 'static>(&self, surface: &WlSurface, event: &DownEvent) {
         let serial = event.serial;
         *self.last_down.lock().unwrap() = Some(serial);
 
-        self.for_each_focused_tool(surface, |wp_tool| {
+        self.for_each_tool_in_proximity::<D>(surface, |wp_tool| {
             wp_tool.down(serial.0);
         });
     }
 
-    fn up(&self, surface: &WlSurface) {
-        self.for_each_focused_tool(surface, |wp_tool| {
+    fn up<D: TabletSeatHandler + 'static>(&self, surface: &WlSurface) {
+        self.for_each_tool_in_proximity::<D>(surface, |wp_tool| {
             wp_tool.up();
         });
 
@@ -287,25 +300,26 @@ impl WpTabletToolHandle {
     }
 
     fn motion<D: TabletSeatHandler + 'static>(&self, surface: &WlSurface, event: &MotionEvent) {
-        self.for_each_focused_tool(surface, |wp_tool| {
-            let client_scale = wp_tool
+        self.for_each_tool_in_proximity::<D>(surface, |wp_tool| {
+            let Some(client_scale) = wp_tool
                 .data::<TabletToolUserData<D>>()
-                .unwrap()
-                .client_scale
-                .load(Ordering::Acquire);
+                .map(|data| data.client_scale.load(Ordering::Acquire))
+            else {
+                return;
+            };
 
             let Point { x, y, .. } = event.location.to_client(client_scale);
             wp_tool.motion(x, y);
         })
     }
 
-    fn axis(&self, surface: &WlSurface, frame: AxisFrame) {
+    fn axis<D: TabletSeatHandler + 'static>(&self, surface: &WlSurface, frame: AxisFrame) {
         const NORMALIZE: f64 = 65535.0;
         fn normalize(value: f64) -> u32 {
             (value * NORMALIZE) as u32
         }
 
-        self.for_each_focused_tool(surface, |wp_tool| {
+        self.for_each_tool_in_proximity::<D>(surface, |wp_tool| {
             let AxisFrame {
                 pressure,
                 distance,
@@ -341,8 +355,8 @@ impl WpTabletToolHandle {
         });
     }
 
-    fn button(&self, surface: &WlSurface, event: &ButtonEvent) {
-        self.for_each_focused_tool(surface, |wp_tool| {
+    fn button<D: TabletSeatHandler + 'static>(&self, surface: &WlSurface, event: &ButtonEvent) {
+        self.for_each_tool_in_proximity::<D>(surface, |wp_tool| {
             let ButtonEvent {
                 serial,
                 button,
@@ -353,9 +367,25 @@ impl WpTabletToolHandle {
         });
     }
 
-    fn frame(&self, surface: &WlSurface, time: InputTime) {
-        self.for_each_focused_tool(surface, |wp_tool| {
+    fn frame<D: TabletSeatHandler + 'static>(&self, surface: &WlSurface, time: InputTime) {
+        self.for_each_tool_in_proximity::<D>(surface, |wp_tool| {
             wp_tool.frame(time.millis());
+        });
+    }
+
+    /// The instances of the client of `surface` that were told the tool came into proximity
+    fn for_each_tool_in_proximity<D: TabletSeatHandler + 'static>(
+        &self,
+        surface: &WlSurface,
+        mut f: impl FnMut(ZwpTabletToolV2),
+    ) {
+        self.for_each_focused_tool(surface, |wp_tool| {
+            let told = wp_tool
+                .data::<TabletToolUserData<D>>()
+                .is_some_and(|data| data.in_proximity.load(Ordering::Acquire));
+            if told {
+                f(wp_tool);
+            }
         });
     }
 
@@ -538,7 +568,7 @@ where
         let tablet_seat = seat.tablet_seat();
 
         if let Some(tool) = tablet_seat.get_tool(tool_descriptor) {
-            tool.arc.wp_tablet_tool.proximity_out(self);
+            tool.arc.wp_tablet_tool.proximity_out::<D>(self);
         }
     }
 
@@ -552,7 +582,7 @@ where
         let tablet_seat = seat.tablet_seat();
 
         if let Some(tool) = tablet_seat.get_tool(tool_descriptor) {
-            tool.arc.wp_tablet_tool.down(self, event);
+            tool.arc.wp_tablet_tool.down::<D>(self, event);
         }
     }
 
@@ -566,7 +596,7 @@ where
         let tablet_seat = seat.tablet_seat();
 
         if let Some(tool) = tablet_seat.get_tool(tool_descriptor) {
-            tool.arc.wp_tablet_tool.up(self);
+            tool.arc.wp_tablet_tool.up::<D>(self);
         }
     }
 
@@ -594,7 +624,7 @@ where
         let tablet_seat = seat.tablet_seat();
 
         if let Some(tool) = tablet_seat.get_tool(tool_descriptor) {
-            tool.arc.wp_tablet_tool.axis(self, frame);
+            tool.arc.wp_tablet_tool.axis::<D>(self, frame);
         }
     }
 
@@ -608,7 +638,7 @@ where
         let tablet_seat = seat.tablet_seat();
 
         if let Some(tool) = tablet_seat.get_tool(tool_descriptor) {
-            tool.arc.wp_tablet_tool.button(self, event);
+            tool.arc.wp_tablet_tool.button::<D>(self, event);
         }
     }
 
@@ -622,7 +652,7 @@ where
         let tablet_seat = seat.tablet_seat();
 
         if let Some(tool) = tablet_seat.get_tool(tool_descriptor) {
-            tool.arc.wp_tablet_tool.frame(self, time);
+            tool.arc.wp_tablet_tool.frame::<D>(self, time);
         }
     }
 }
@@ -666,4 +696,11 @@ where
         .focus
         .as_ref()
         .is_some_and(|(focus, _)| focus.same_client_as(object_id))
+}
+
+/// Records whether an instance of a tool was told that the tool is in proximity
+fn mark_in_proximity<D: TabletSeatHandler + 'static>(wp_tool: &ZwpTabletToolV2, told: bool) {
+    if let Some(data) = wp_tool.data::<TabletToolUserData<D>>() {
+        data.in_proximity.store(told, Ordering::Release);
+    }
 }

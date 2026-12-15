@@ -13,20 +13,23 @@ use super::{
     ColorManagementHandler,
     manager::{ImageDescriptionData, init_failed, init_ready},
 };
-use crate::{output::Output, wayland::Dispatch2};
+use crate::{
+    output::{Output, WeakOutput},
+    wayland::Dispatch2,
+};
 
 /// User data of a [`WpColorManagementOutputV1`]
 #[derive(Debug)]
-pub struct OutputData(Option<Output>);
+pub struct OutputData(Option<WeakOutput>);
 
 impl OutputData {
     pub(crate) fn new(output: Option<Output>) -> Self {
-        Self(output)
+        Self(output.as_ref().map(Output::downgrade))
     }
 
     /// The output the object is about, unless it is gone
     pub fn output(&self) -> Option<Output> {
-        self.0.clone()
+        self.0.as_ref().and_then(WeakOutput::upgrade)
     }
 }
 
@@ -61,5 +64,38 @@ where
             }
             _ => unreachable!(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::OutputData;
+    use crate::output::{Output, PhysicalProperties, Subpixel};
+
+    fn output() -> Output {
+        Output::new(
+            "test".into(),
+            PhysicalProperties {
+                size: (0, 0).into(),
+                subpixel: Subpixel::Unknown,
+                make: String::new(),
+                model: String::new(),
+                serial_number: String::new(),
+            },
+        )
+    }
+
+    #[test]
+    fn the_object_does_not_keep_its_output_alive() {
+        let output = output();
+        let data = OutputData::new(Some(output.clone()));
+        assert!(data.output().is_some());
+        drop(output);
+        assert!(data.output().is_none());
+    }
+
+    #[test]
+    fn an_object_about_no_output_has_none() {
+        assert!(OutputData::new(None).output().is_none());
     }
 }
