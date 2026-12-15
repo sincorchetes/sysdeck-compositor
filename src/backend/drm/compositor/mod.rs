@@ -9,7 +9,7 @@
 //! will be rendered on the primary plane using the provided [`Renderer`].
 //! Additionally it will try to assign the top most element that fit's into the cursor size (as specified
 //! by the [`DrmDevice`](crate::backend::drm::DrmDevice)) on the cursor plane. If the element can not be
-//! directly scanned out, pixman will be used to render the element.
+//! directly scanned out, it is copied to the cursor buffer.
 //!
 //! Note: While the [`DrmCompositor`] also works on *legacy* drm the use of overlay and cursor planes is disabled in that case.
 //! Direct scan-out will only work with an atomic [`DrmSurface`].

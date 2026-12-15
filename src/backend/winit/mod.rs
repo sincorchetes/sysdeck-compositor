@@ -1,7 +1,7 @@
 //! Implementation of backend traits for types provided by `winit`
 //!
 //! This module provides the appropriate implementations of the backend
-//! interfaces for running a compositor as a Wayland or X11 client using [`winit`].
+//! interfaces for running a compositor as a Wayland client using [`winit`].
 //!
 //! ## Usage
 //!
@@ -46,7 +46,6 @@ use crate::{
             EGLContext, EGLSurface, Error as EGLError,
             context::{GlAttributes, PixelFormatRequirements},
             display::EGLDisplay,
-            native,
         },
         input::{InputEvent, InputTime},
         renderer::{
@@ -132,7 +131,6 @@ where
         // Will be initialized after window creation
         window: None,
         window_create_error: None,
-        is_x11: false,
     };
     let mut initial_events = Vec::new();
     while window_event_loop_inner.window.is_none() {
@@ -148,11 +146,6 @@ where
         }
     }
     let window = window_event_loop_inner.window.clone().unwrap();
-
-    window_event_loop_inner.is_x11 = matches!(
-        window.window_handle().map(|handle| handle.as_raw()),
-        Ok(RawWindowHandle::Xlib(_))
-    );
 
     span.record("window", window.id().into_raw());
     debug!("Window created");
@@ -262,19 +255,7 @@ where
                         .map_err(EGLError::CreationFailed)?
                     }
                 }
-                Ok(RawWindowHandle::Xlib(handle)) => {
-                    debug!("Winit backend: X11");
-                    unsafe {
-                        EGLSurface::new(
-                            &display,
-                            context.pixel_format().unwrap(),
-                            context.config_id(),
-                            native::XlibWindow(handle.window),
-                        )
-                        .map_err(EGLError::CreationFailed)?
-                    }
-                }
-                _ => panic!("only running on Wayland or with Xlib is supported"),
+                _ => panic!("only running on Wayland is supported"),
             };
 
             let _ = context.unbind();
@@ -400,7 +381,6 @@ struct WinitEventLoopInner {
     window: Option<Arc<dyn WinitWindow>>,
     window_create_error: Option<Error>,
     key_counter: u32,
-    is_x11: bool,
     scale_factor: f64,
     pinch_gesture_state: PinchGestureState,
 }
@@ -640,7 +620,6 @@ impl<F: FnMut(WinitEvent)> ApplicationHandler for WinitEventLoopApp<'_, F> {
                                 time: self.timestamp(),
                                 button,
                                 state,
-                                is_x11: self.inner.is_x11,
                             },
                         };
                         (self.callback)(WinitEvent::Input(event));
