@@ -922,16 +922,13 @@ impl AtomicDrmSurface {
         if self.async_page_flips() {
             flags |= AtomicCommitFlags::PAGE_FLIP_ASYNC;
         }
-        let res = self
-            .fd
-            .atomic_commit(flags, req.build()?)
-            .map_err(|source| {
-                Error::Access(AccessError {
-                    errmsg: "Page flip commit failed",
-                    dev: self.fd.dev_path(),
-                    source,
-                })
-            });
+        let res = self.fd.atomic_commit(flags, req.build()?).map_err(|source| {
+            Error::Access(AccessError {
+                errmsg: "Page flip commit failed",
+                dev: self.fd.dev_path(),
+                source,
+            })
+        });
 
         if res.is_ok() {
             for plane in planes.iter() {

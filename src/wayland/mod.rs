@@ -53,9 +53,9 @@
 
 pub mod alpha_modifier;
 pub mod buffer;
+pub mod color_management;
 pub mod commit_timing;
 pub mod compositor;
-pub mod color_management;
 pub mod content_type;
 pub mod cursor_shape;
 mod dispatch2;

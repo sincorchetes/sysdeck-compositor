@@ -122,11 +122,36 @@ pub(crate) fn transfer_for_version(transfer: TransferFunction, version: u32) -> 
 /// The chromaticities of a standard set of primaries, when this module knows them
 pub fn named_chromaticities(primaries: Primaries) -> Option<Chromaticities> {
     let table = match primaries {
-        Primaries::Srgb => [[640_000, 330_000], [300_000, 600_000], [150_000, 60_000], [312_700, 329_000]],
-        Primaries::Bt2020 => [[708_000, 292_000], [170_000, 797_000], [131_000, 46_000], [312_700, 329_000]],
-        Primaries::DisplayP3 => [[680_000, 320_000], [265_000, 690_000], [150_000, 60_000], [312_700, 329_000]],
-        Primaries::DciP3 => [[680_000, 320_000], [265_000, 690_000], [150_000, 60_000], [314_000, 351_000]],
-        Primaries::AdobeRgb => [[640_000, 330_000], [210_000, 710_000], [150_000, 60_000], [312_700, 329_000]],
+        Primaries::Srgb => [
+            [640_000, 330_000],
+            [300_000, 600_000],
+            [150_000, 60_000],
+            [312_700, 329_000],
+        ],
+        Primaries::Bt2020 => [
+            [708_000, 292_000],
+            [170_000, 797_000],
+            [131_000, 46_000],
+            [312_700, 329_000],
+        ],
+        Primaries::DisplayP3 => [
+            [680_000, 320_000],
+            [265_000, 690_000],
+            [150_000, 60_000],
+            [312_700, 329_000],
+        ],
+        Primaries::DciP3 => [
+            [680_000, 320_000],
+            [265_000, 690_000],
+            [150_000, 60_000],
+            [314_000, 351_000],
+        ],
+        Primaries::AdobeRgb => [
+            [640_000, 330_000],
+            [210_000, 710_000],
+            [150_000, 60_000],
+            [312_700, 329_000],
+        ],
         _ => return None,
     };
     Some(table)
@@ -138,7 +163,10 @@ mod tests {
 
     #[test]
     fn equal_descriptions_share_their_identity() {
-        assert_eq!(ImageDescription::srgb().identity(), ImageDescription::srgb().identity());
+        assert_eq!(
+            ImageDescription::srgb().identity(),
+            ImageDescription::srgb().identity()
+        );
     }
 
     #[test]
@@ -174,7 +202,12 @@ mod tests {
     fn srgb_primaries_are_the_ones_of_bt709() {
         assert_eq!(
             named_chromaticities(Primaries::Srgb),
-            Some([[640_000, 330_000], [300_000, 600_000], [150_000, 60_000], [312_700, 329_000]])
+            Some([
+                [640_000, 330_000],
+                [300_000, 600_000],
+                [150_000, 60_000],
+                [312_700, 329_000]
+            ])
         );
         assert_eq!(named_chromaticities(Primaries::Ntsc), None);
     }
