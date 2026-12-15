@@ -450,10 +450,13 @@ Check with `cargo metadata` that the package resolves to `path+file://`, not to 
 
 ## 11. `backend/renderer`, read function by function (in progress)
 
-Read so far: `renderer/mod.rs`, `renderer/utils/wayland.rs`, and in `gles/mod.rs` the shm, memory, dmabuf,
-copy, bind, blit, frame and texture-draw paths (lines 860–3120). Not read yet: `gles/mod.rs` from 3120
-(pixel shader, tests), `gles/{texture,uniform,shaders,profiler,error,version,format}`, `multigpu/`,
-`element/`, `damage/`, `sync/`, `test.rs`, `utils/mod.rs`.
+Read so far: `renderer/mod.rs`, `renderer/utils/{mod,wayland}.rs`, `gles/{mod,texture,format,uniform,version}.rs`,
+`gles/shaders/{mod,implicit/mod}.rs`, `damage/{mod,shaper}.rs`, `element/surface.rs`, the
+`PrimaryScanoutOutput` code of `element/mod.rs`, and in `multigpu/mod.rs` the manager, `render`, and the
+dmabuf and memory copy paths (lines 208–730, 1160–1520, 2331–2975). Not read yet: the rest of `element/`
+(`mod.rs`, `utils/elements.rs`, `memory.rs`, `texture.rs`, `solid.rs`), `gles/{error,profiler}.rs`, the GLSL
+files, `sync/`, `test.rs`, and in `multigpu/` the `gbm.rs` backend, `MultiFrame`, `MultiTexture` and the
+texture mappings.
 
 **Bugs confirmed by reading (none fixed yet)**
 
@@ -502,3 +505,46 @@ copy, bind, blit, frame and texture-draw paths (lines 860–3120). Not read yet:
 fixed order), the shm size check against the pool (`assert!` relies on the shm module, which validates it
 with checked arithmetic), `RendererSurfaceState` damage and opaque-region handling, `Bind<Dmabuf>` (the
 `transmute` of the lifetime holds because the texture is cloned inside the target).
+
+### 11.2 Second part
+
+**Bugs confirmed by reading (none fixed yet)**
+
+- Client damage is unbounded. `handlers.rs` pushes every `wl_surface.damage_buffer` into a `Vec` with no
+  cap, `DamageBag` keeps all of it, and three consumers cost more than linear in it: `import_shm_buffer`
+  does one `TexSubImage2D` per rectangle, and `multigpu::early_import` and `mem_copy` merge rectangles with
+  a `partition` per rectangle (quadratic). A client that sends 100,000 disjoint rectangles in one commit
+  stalls the compositor for seconds. Fix: when a commit has more than a fixed number of rectangles
+  (for example 64), replace them by their bounding box in `update_buffer`.
+- `gles::map_texture` (see 11.1) also breaks the cross-GPU memory copy: `mem_copy` picks the format of the
+  source texture, so a 16-bit float texture gives a mapping half as long as the data and the copy fails
+  with `UnexpectedSize` on the second GPU.
+- `texture_program` and `link_program` leak the shader or program objects already built when a later
+  variant fails to compile. Only reached with a user shader that does not compile.
+- `compile_custom_texture_shader` documents the marker as `//_DEFINES`, but the code replaces
+  `//_DEFINES_` (with the trailing underscore). A shader written as documented gets no `#define` at all:
+  the `NO_ALPHA` and `EXTERNAL` variants compile as the plain one and external textures render black.
+  Fix the documentation (sysdeck does not use custom texture shaders).
+- `GlesTexProgram::variant_for_format` panics (`"Unknown texture type"`) for an internal format outside
+  the five it lists, for example a texture made with `GlesTexture::from_raw` with `RGB8`.
+- `multigpu::dma_shadow_copy` transmutes `&[Rectangle<i32, Buffer>]` to `&[Rectangle<i32, Physical>]`.
+  Both have the same layout today, but nothing guarantees it; map the rectangles instead.
+- `MultiRenderer::render` keeps a raw pointer to `self.render` while a frame borrowed from the same
+  field is alive. It works, but it is not sound under the aliasing rules.
+
+**Smaller findings**
+
+- `WaylandSurfaceRenderElement::opaque_regions` rounds the location of each region on its own, while the
+  damage and the geometry go through the surface scale. With a fractional scale an opaque region can
+  reach one pixel past the drawn area and hide what is below it. To check with a fractional scale.
+- `GlVersion` parsing can overflow `u32` on a very long version string (driver controlled).
+- `multigpu::renderer` and `cross_renderer` repeat the device lookup and enumeration code; `DamageBag`
+  and friends have three identical `Debug` implementations each (`Buffer`, `Physical`, `Logical`).
+- `damage_output_internal` clones the damage vector of every frame to keep it as old damage.
+- Dropping a `GlesFrame` waits on the sync point, which blocks the compositor if a frame is dropped by mistake.
+
+**Read and fine**: `OutputDamageTracker` (element state, opaque regions, buffer age, error recovery,
+backdrop effects), the damage shaper (it terminates and is bounded), `CommitCounter` wrap-around,
+`DamageBag` truncation, `PrimaryScanoutOutput`, the dmabuf import and cache of `GlesRenderer`,
+`import_on_src_node`, the `texture_copy` fallbacks (dma, then cpu, then 8-bit),
+`create_shared_dma_framebuffer`, the format tables of `gles/format.rs` (they round-trip).
