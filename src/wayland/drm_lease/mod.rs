@@ -143,8 +143,14 @@ pub struct DrmLeaseBuilder {
 impl DrmLeaseBuilder {
     /// Create a new builder from a DRM Device
     pub fn new(drm: &DrmDevice) -> DrmLeaseBuilder {
+        Self::from_device_fd(drm.device_fd().clone())
+    }
+
+    /// Create a new builder from the descriptor of a DRM device alone, for a compositor that
+    /// keeps the [`DrmDevice`] elsewhere than where lease requests are answered
+    pub fn from_device_fd(drm: DrmDeviceFd) -> DrmLeaseBuilder {
         DrmLeaseBuilder {
-            drm: drm.device_fd().clone(),
+            drm,
             planes: HashMap::new(),
             connectors: HashSet::new(),
             crtcs: HashSet::new(),
