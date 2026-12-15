@@ -208,6 +208,12 @@ impl<D: XdgDialogHandler> Dispatch2<XdgDialogV1, D> for ToplevelSurface {
     ) {
         use xdg_dialog_v1::Request;
 
+        // Once its toplevel or its surfaces are gone the dialog object is inert: asking the
+        // compositor for the state of a destroyed surface would panic.
+        if !self.alive() || !self.xdg_toplevel().is_alive() {
+            return;
+        }
+
         match request {
             Request::SetModal => {
                 if set_dialog_hint(self.wl_surface(), ToplevelDialogHint::Modal) {

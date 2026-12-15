@@ -616,6 +616,9 @@ where
                         .to_i32_round();
                 })
             }
+            // Without its parent a subsurface is inert (it is unmapped): nothing to place, no error.
+            wl_subsurface::Request::PlaceAbove { .. } | wl_subsurface::Request::PlaceBelow { .. }
+                if PrivateSurfaceData::get_parent(&self.surface).is_none() => {}
             wl_subsurface::Request::PlaceAbove { sibling } => {
                 if let Err(()) = PrivateSurfaceData::reorder(&self.surface, Location::After, &sibling) {
                     subsurface.post_error(

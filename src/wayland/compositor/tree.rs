@@ -488,7 +488,7 @@ impl PrivateSurfaceData {
         }
 
         let mut parent_guard = Self::lock_user_data(&parent);
-        let my_index = index_of(surface, &parent_guard.children).unwrap();
+        let my_index = index_of(surface, &parent_guard.children).ok_or(())?;
         let mut other_index = match index_of(relative_to, &parent_guard.children) {
             Some(idx) => idx,
             None => return Err(()),
@@ -674,5 +674,24 @@ mod tests {
             &surfaces[0],
             surfaces.last().unwrap()
         ));
+    }
+
+    #[test]
+    fn a_sibling_is_placed_above_another() {
+        let server = TestServer::new();
+        let (root, first, second) = (server.surface(), server.surface(), server.surface());
+        PrivateSurfaceData::set_parent(&first, &root).unwrap();
+        PrivateSurfaceData::set_parent(&second, &root).unwrap();
+
+        assert!(PrivateSurfaceData::reorder(&first, Location::After, &second).is_ok());
+        assert_eq!(PrivateSurfaceData::get_children(&root), vec![second, first]);
+    }
+
+    #[test]
+    fn a_surface_with_no_parent_is_not_placed_and_nothing_panics() {
+        let server = TestServer::new();
+        let (orphan, other) = (server.surface(), server.surface());
+        assert!(PrivateSurfaceData::reorder(&orphan, Location::After, &other).is_err());
+        assert!(PrivateSurfaceData::get_parent(&orphan).is_none());
     }
 }
