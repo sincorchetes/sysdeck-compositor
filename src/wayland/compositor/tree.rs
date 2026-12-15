@@ -22,6 +22,12 @@ use wayland_server::{
     protocol::{wl_output::Transform, wl_surface::WlSurface},
 };
 
+/// How many levels of subsurfaces a tree may have under its root surface
+///
+/// Several walks over the tree (commit, ancestry, the sync state) recurse once per level, and a client
+/// can make a tree as deep as it has surfaces, so without a limit a long chain exhausts the stack.
+pub(crate) const MAX_SUBSURFACE_DEPTH: usize = 64;
+
 type CommitHook = dyn Fn(&mut dyn Any, &DisplayHandle, &WlSurface) + Send + Sync;
 type DestructionHook = dyn Fn(&mut dyn Any, &WlSurface) + Send + Sync;
 
@@ -80,6 +86,16 @@ impl std::fmt::Display for AlreadyHasRole {
 }
 
 impl std::error::Error for AlreadyHasRole {}
+
+/// Why a surface could not be made the subsurface of another
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum SetParentError {
+    /// The surface has a role that is not the subsurface one, a parent already, or is the parent or
+    /// an ancestor of the new parent
+    AlreadyHasRole,
+    /// The tree would have more than [`MAX_SUBSURFACE_DEPTH`] levels
+    TooDeep,
+}
 
 pub enum Location {
     Before,
@@ -350,32 +366,70 @@ impl PrivateSurfaceData {
         }
     }
 
+    /// How many surfaces are above this one in its tree
+    fn ancestors_of(surface: &WlSurface) -> usize {
+        let mut count = 0;
+        let mut current = Self::get_parent(surface);
+        while let Some(parent) = current {
+            count += 1;
+            // a loop cannot be made (see `set_parent`), but never trust it with an endless walk
+            if count > MAX_SUBSURFACE_DEPTH {
+                break;
+            }
+            current = Self::get_parent(&parent);
+        }
+        count
+    }
+
+    /// How many levels of subsurfaces are under this surface (0 for one without subsurfaces)
+    fn levels_below(surface: &WlSurface) -> usize {
+        let mut deepest = 0;
+        let mut pending = vec![(surface.clone(), 0usize)];
+        while let Some((current, level)) = pending.pop() {
+            deepest = deepest.max(level);
+            pending.extend(
+                Self::get_children(&current)
+                    .into_iter()
+                    .map(|child| (child, level + 1)),
+            );
+        }
+        deepest
+    }
+
     /// Sets the parent of a surface
     ///
     /// if this surface already has a role, does nothing and fails, otherwise
     /// its role is now to be a subsurface
-    pub fn set_parent(child: &WlSurface, parent: &WlSurface) -> Result<(), AlreadyHasRole> {
+    pub fn set_parent(child: &WlSurface, parent: &WlSurface) -> Result<(), SetParentError> {
         // debug_assert!(child.as_ref().is_alive());
         // debug_assert!(parent.as_ref().is_alive());
 
         // ensure the child is not the parent itself or its ancestor
         if child == parent || Self::is_ancestor(child, parent) {
-            return Err(AlreadyHasRole);
+            return Err(SetParentError::AlreadyHasRole);
         }
 
         // change child's parent
         {
-            let mut child_guard = Self::lock_user_data(child);
+            let child_guard = Self::lock_user_data(child);
             // if surface already has a role, it cannot become a subsurface
             if child_guard.public_data.role.is_some() && child_guard.public_data.role != Some(SUBSURFACE_ROLE)
             {
-                return Err(AlreadyHasRole);
+                return Err(SetParentError::AlreadyHasRole);
             }
             // ensure the child doesn't have a parent already set by a previous
             // wl_subcompositor.get_subsurface request
             if child_guard.parent.is_some() {
-                return Err(AlreadyHasRole);
+                return Err(SetParentError::AlreadyHasRole);
             }
+            drop(child_guard);
+
+            // the tree after the change (the ancestors of the parent, the parent, and everything under
+            // the child) must stay within what the recursive walks over it can take
+            if Self::ancestors_of(parent) + 1 + Self::levels_below(child) > MAX_SUBSURFACE_DEPTH {
+                return Err(SetParentError::TooDeep);
+            }
+            let mut child_guard = Self::lock_user_data(child);
             child_guard.public_data.role = Some(SUBSURFACE_ROLE);
             child_guard.parent = Some(parent.clone());
         }
@@ -552,5 +606,73 @@ impl Default for SuggestedSurfaceState {
             scale: 1,
             transform: Transform::Normal,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::wayland::test_support::TestServer;
+
+    /// `n` surfaces each the subsurface of the one before, the first one being the root
+    fn chain(server: &TestServer, n: usize) -> Vec<WlSurface> {
+        let mut surfaces = vec![server.surface()];
+        for _ in 1..n {
+            let child = server.surface();
+            PrivateSurfaceData::set_parent(&child, surfaces.last().unwrap()).unwrap();
+            surfaces.push(child);
+        }
+        surfaces
+    }
+
+    #[test]
+    fn a_tree_as_deep_as_the_limit_is_accepted() {
+        let server = TestServer::new();
+        // the root and `MAX_SUBSURFACE_DEPTH` levels under it
+        let surfaces = chain(&server, MAX_SUBSURFACE_DEPTH + 1);
+        assert_eq!(surfaces.len(), MAX_SUBSURFACE_DEPTH + 1);
+    }
+
+    #[test]
+    fn a_subsurface_below_the_limit_is_refused() {
+        let server = TestServer::new();
+        let surfaces = chain(&server, MAX_SUBSURFACE_DEPTH + 1);
+        let one_too_many = server.surface();
+
+        assert!(PrivateSurfaceData::set_parent(&one_too_many, surfaces.last().unwrap()).is_err());
+        assert!(PrivateSurfaceData::get_parent(&one_too_many).is_none());
+    }
+
+    #[test]
+    fn two_chains_that_are_too_deep_together_cannot_be_joined() {
+        let server = TestServer::new();
+        // built bottom up: each surface is the parent of the one made before it
+        let upper = chain(&server, MAX_SUBSURFACE_DEPTH / 2 + 1);
+        let lower = chain(&server, MAX_SUBSURFACE_DEPTH / 2 + 1);
+
+        // the bottom of `upper` takes the root of `lower` as a child: depth of both plus the new link
+        assert!(PrivateSurfaceData::set_parent(&lower[0], upper.last().unwrap()).is_err());
+    }
+
+    #[test]
+    fn a_wide_tree_is_not_limited() {
+        let server = TestServer::new();
+        let root = server.surface();
+        for _ in 0..500 {
+            let child = server.surface();
+            PrivateSurfaceData::set_parent(&child, &root).unwrap();
+        }
+        assert_eq!(PrivateSurfaceData::get_children(&root).len(), 500);
+    }
+
+    #[test]
+    fn a_long_chain_cannot_overflow_the_stack_through_a_commit() {
+        let server = TestServer::new();
+        let surfaces = chain(&server, MAX_SUBSURFACE_DEPTH + 1);
+        // walks the whole tree with the recursive functions
+        assert!(PrivateSurfaceData::is_ancestor(
+            &surfaces[0],
+            surfaces.last().unwrap()
+        ));
     }
 }

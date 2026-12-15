@@ -23,10 +23,10 @@ use crate::utils::{
 use crate::wayland::{Dispatch2, GlobalData, GlobalDispatch2};
 
 use super::{
-    AlreadyHasRole, BufferAssignment, CompositorHandler, Damage, Rectangle, RectangleKind, RegionAttributes,
+    BufferAssignment, CompositorHandler, Damage, Rectangle, RectangleKind, RegionAttributes,
     SurfaceAttributes,
     cache::Cacheable,
-    tree::{Location, PrivateSurfaceData},
+    tree::{Location, PrivateSurfaceData, SetParentError},
 };
 
 use tracing::trace;
@@ -472,10 +472,20 @@ where
     ) {
         match request {
             wl_subcompositor::Request::GetSubsurface { id, surface, parent } => {
-                if let Err(AlreadyHasRole) = PrivateSurfaceData::set_parent(&surface, &parent) {
-                    subcompositor
-                        .post_error(wl_subcompositor::Error::BadSurface, "Surface already has a role.");
-                    return;
+                match PrivateSurfaceData::set_parent(&surface, &parent) {
+                    Ok(()) => {}
+                    Err(SetParentError::AlreadyHasRole) => {
+                        subcompositor
+                            .post_error(wl_subcompositor::Error::BadSurface, "Surface already has a role.");
+                        return;
+                    }
+                    Err(SetParentError::TooDeep) => {
+                        subcompositor.post_error(
+                            wl_subcompositor::Error::BadParent,
+                            "The tree of subsurfaces would be too deep.",
+                        );
+                        return;
+                    }
                 }
 
                 data_init.init(
