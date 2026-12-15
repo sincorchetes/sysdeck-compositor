@@ -1066,3 +1066,71 @@ search, `text_input/*`, `input_method/*`, `ext_data_control`, `color_management/
 `input/pointer/cursor_image.rs`, `input/dnd/mod.rs`, `utils/geometry.rs` outside 1210-1500, `utils/user_data.rs` 215-387,
 `xdg/mod.rs` 1-1480 and 1740-1880 (geometry solver and positioner), `xdg/handlers/{positioner, wm_base}.rs`,
 `wlr_layer/types.rs`, `dmabuf/mod.rs` outside `create`/`create_dmabuf`/`ImportNotifier`, `output/xdg.rs`.
+
+## 18. Fourth reading pass: xdg popups and positioner, color management, text input, selections
+
+Read: `shell/xdg/mod.rs` 540-1480 (positioner state, popup solver, state sets, shell state), `xdg/handlers/{positioner,
+wm_base}.rs`, `wlr_layer/types.rs`, `output/xdg.rs`, `input/keyboard/{keymap_file, xkb_config, repeat}.rs`,
+`input/pointer/cursor_image.rs`, `input/dnd/mod.rs`, `color_management/{manager, surface, mod}.rs`,
+`selection/ext_data_control/{device, source}.rs`, `text_input/text_input_handle.rs`,
+`input_method/input_method_popup_surface.rs`, and a search of `backend/winit/input.rs`. New items: B-144 to B-148,
+R-022, R-023, and the correction below.
+
+### 18.1 Correction: what sysdeck-wm uses
+
+Sections 15 and 16 and the first version of `R-017` said that `text_input`, `input_method` and `tablet_manager` are not
+used by sysdeck-wm. That is wrong. `crates/sysdeck-wm/src/typing.rs` creates `TextInputManagerState`,
+`InputMethodManagerState` (gated by `may_type`) and `VirtualKeyboardManagerState` (same gate); `pointer.rs` creates
+`TabletManagerState`. Clipboard control uses `ext` and `wlr` `DataControlState` (`clipboard.rs`). So B-105, B-147, the
+virtual keyboard item B-138 and the tablet code are live, and `R-017` is withdrawn. `IdleNotifierState`, `KeyRepeat` and
+`Signaler` are still not named anywhere in `crates/`; `render_elements!` is used (`screen/elements.rs`,
+`screen/tty/mirror.rs`), `space_elements!` is not.
+
+### 18.2 Popup positioner and solver
+
+- `xdg_positioner` requests: `set_size`, `set_anchor_rect` and `set_parent_size` raise `invalid_input`; `set_anchor`,
+  `set_gravity` and `set_constraint_adjustment` ignore a value they do not know (S-014). `set_offset` is stored as it
+  comes.
+- `get_geometry`: the anchor point, the gravity and the offset follow the text of the protocol, with integer halving for the
+  centered cases (an odd size is placed one pixel to the right or below the exact center).
+- `get_unconstrained_geometry`: flip, slide and resize are applied in that order, a flip is kept only if it removes the
+  constraint on that axis, slide keeps the near edge visible and the resize clamps what is left. I could not find a
+  case that differs from the order in the protocol text. `compute_offsets` adds `loc + size` without saturating
+  (B-134).
+- `ToplevelStateSet::into_filtered_states` returns the whole list when the client is at version 4 or later, so `Suspended`
+  (version 6) reaches clients of version 4 and 5 (B-145).
+- `WmCapabilitySet` is a `HashSet`: the capabilities are sent in an order that changes from run to run; harmless.
+- `xdg_wm_base`: `pong` compares with the single pending ping; `destroy` with surfaces alive is `defunct_surfaces`.
+  `get_xdg_surface` does not check whether the `wl_surface` already has an `xdg_surface` (see B-131).
+
+### 18.3 Color management (the part written for the fork)
+
+- `manager.rs`: `get_surface` uses a per-surface mark to raise `surface_exists`, released when the object is destroyed;
+  `get_information` raises `not_ready` or `no_information` as the protocol says and queues the answer for
+  `flush_information` because the last event destroys the object. The queue cap is global, not per client (B-144).
+- `surface.rs`: the description is double buffered through `ColorSurfaceCachedState`, `unset` on destroy; `inert` is
+  raised when the surface is gone; a render intent other than perceptual is `render_intent`.
+- `mod.rs`: `output_changed` and `preferred_changed` prune dead watchers on each call.
+  `OutputData` holds an `Output` strongly (B-142). No other defect.
+
+### 18.4 Text input and selections
+
+- `text_input_handle.rs`: requests before an input method exists are dropped, as the protocol allows, and the compositor
+  hatch `set_compositor_input_method` lets `commit` through. Not handled: a destroyed text input that is the active one
+  (B-147); negative `cursor`/`anchor` of `set_surrounding_text` (B-146).
+- `ext_data_control`: same shape as the wlr one; `used_sources` makes a source usable once, `destroyed` clears the
+  selection if the source was the selection. The mime list of `offer` is not capped (B-102 covers all selection sources).
+- `input/keyboard/keymap_file.rs`: the keymap is a sealed memfd; for a `wl_keyboard` older than version 7 a fresh
+  `tempfile` is written for each send, in `XDG_RUNTIME_DIR`. Fine. `repeat.rs`: the timer is removed on drop and on
+  every new key; it keeps running if the keyboard loses focus (the caller has to call `stop`); unused by sysdeck-wm (R-022).
+- `dnd/mod.rs`: traits only.
+- `winit/input.rs`: `button_code` for buttons other than the five named ones (B-148); `amount_v120` only for line
+  deltas, pixel deltas go through `amount`.
+
+### Still unread after this pass
+`input_method/{input_method_handle, input_method_keyboard_grab, mod}.rs` (read in 15; B-105), `text_input/mod.rs`,
+`tablet_manager/*` apart from the panic search, `input/tablet/*`, `backend/{input, libinput}/tablet.rs`,
+`wlr` data control (same shape as ext), `desktop/space/element/mod.rs` 330-546 (macro), `utils/geometry.rs` outside
+1210-1500, `utils/user_data.rs` 215-387 (the `AppendList`), the rest of `dmabuf/mod.rs` (`DmabufFeedbackBuilder`,
+`DmabufState` globals), `xdg/mod.rs` 1-540 (types of the positioner) and 1740-1880, `winit/input.rs` apart from the
+search, the rest of `backend/winit/mod.rs` if any.
