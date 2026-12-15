@@ -1050,7 +1050,6 @@ where
     overlay_plane_element_ids: OverlayPlaneElementIds,
     damage_tracker: OutputDamageTracker,
     primary_is_opaque: bool,
-    primary_plane_element_id: Id,
     primary_plane_damage_bag: DamageBag<i32, BufferCoords>,
     supports_fencing: bool,
     reset_pending: bool,
@@ -1218,7 +1217,6 @@ where
                     let current_frame = FrameState::from_planes(surface.plane(), &planes);
 
                     let drm_renderer = DrmCompositor {
-                        primary_plane_element_id: Id::new(),
                         primary_plane_damage_bag: DamageBag::new(4),
                         primary_is_opaque: is_opaque,
                         reset_pending: true,
@@ -1382,7 +1380,6 @@ where
         let current_frame = FrameState::from_planes(surface.plane(), &planes);
 
         let drm_renderer = DrmCompositor {
-            primary_plane_element_id: Id::new(),
             primary_plane_damage_bag: DamageBag::new(4),
             primary_is_opaque: is_opaque,
             reset_pending: true,
@@ -2365,7 +2362,6 @@ where
             overlay_elements: overlay_plane_elements.into_values().collect(),
             cursor_element: cursor_plane_element,
             states: render_element_states,
-            primary_plane_element_id: self.primary_plane_element_id.clone(),
             supports_fencing: self.supports_fencing,
         };
 

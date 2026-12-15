@@ -13,8 +13,6 @@ use drm::control::{Device as ControlDevice, Mode, connector, crtc, framebuffer, 
 use libc::dev_t;
 
 pub(super) mod atomic;
-#[cfg(feature = "backend_gbm")]
-pub(super) mod gbm;
 use super::{DrmDeviceFd, PlaneClaim, PlaneInfo, Planes, device::PlaneClaimStorage, error::Error};
 use crate::utils::{Buffer, Physical, Rectangle, Transform};
 use atomic::AtomicDrmSurface;
@@ -446,13 +444,6 @@ impl DrmSurface {
     pub fn is_active(&self) -> bool {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.active.load(Ordering::SeqCst),
-        }
-    }
-
-    #[cfg(feature = "backend_gbm")]
-    pub(super) fn span(&self) -> &tracing::Span {
-        match &*self.internal {
-            DrmSurfaceInternal::Atomic(surf) => &surf.span,
         }
     }
 

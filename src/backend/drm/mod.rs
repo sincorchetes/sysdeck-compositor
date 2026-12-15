@@ -52,7 +52,7 @@
 //! ## Rendering
 //!
 //! The drm infrastructure makes no assumptions about the used renderer and does not interface with them directly.
-//! It just provides a way to create framebuffers from various buffer types (mainly `DumbBuffer`s and hardware-backed gbm `BufferObject`s).
+//! It just provides a way to create framebuffers from various buffer types (hardware-backed gbm `BufferObject`s).
 //!
 //! Buffer management and details about the various types can be found in the [`allocator`-Module](crate::backend::allocator) and
 //! rendering abstractions, which can target these buffers can be found in the [`renderer`-Module](crate::backend::renderer).
@@ -73,8 +73,6 @@
 #[cfg(all(feature = "wayland_frontend", feature = "backend_gbm"))]
 pub mod compositor;
 pub(crate) mod device;
-#[cfg(feature = "backend_drm")]
-pub mod dumb;
 mod error;
 pub mod exporter;
 #[cfg(feature = "backend_gbm")]
@@ -96,8 +94,6 @@ use drm_fourcc::{DrmFormat, DrmFourcc, DrmModifier};
 pub use error::AccessError as DrmAccessError;
 pub use error::Error as DrmError;
 use indexmap::IndexSet;
-#[cfg(feature = "backend_gbm")]
-pub use surface::gbm::{Error as GbmBufferedSurfaceError, GbmBufferedSurface};
 pub use surface::{DrmSurface, PlaneConfig, PlaneDamageClips, PlaneState, VrrSupport};
 
 use drm::{

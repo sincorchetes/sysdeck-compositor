@@ -4,11 +4,9 @@
 //! buffer creation and handling from various sources.
 //!
 //! Allocators provided:
-//! - Dumb Buffers through [`crate::backend::drm::DrmDevice`]
 //! - Gbm Buffers through [`::gbm::Device`]
 //!
 //! Buffer types supported:
-//! - [DumbBuffers](dumb::DumbBuffer)
 //! - [GbmBuffers](::gbm::BufferObject)
 //! - [DmaBufs](dmabuf::Dmabuf)
 //!
@@ -16,8 +14,6 @@
 //! - [`Swapchain`] to help with buffer management for framebuffers
 
 pub mod dmabuf;
-#[cfg(feature = "backend_drm")]
-pub mod dumb;
 pub mod format;
 #[cfg(feature = "backend_gbm")]
 pub mod gbm;
