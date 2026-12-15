@@ -10,11 +10,7 @@ use drm::control::{
     AtomicCommitFlags, Mode, PlaneType, connector, crtc, dumbbuffer::DumbBuffer, framebuffer, plane, property,
 };
 
-#[cfg(debug_assertions)]
-use std::collections::HashMap;
 use std::collections::HashSet;
-#[cfg(debug_assertions)]
-use std::fmt;
 use std::os::unix::io::AsRawFd;
 use std::sync::{
     Arc, Mutex, RwLock,
@@ -78,7 +74,9 @@ impl State {
         // A better fix would probably be making mode an `Option`, but that would mean
         // we need to be sure, we require a mode to always be set without relying on the compiler.
         // So we cheat, because it works and is easier to handle later.
-        let current_mode = crtc_info.mode().unwrap_or_else(|| unsafe { std::mem::zeroed() });
+        let current_mode = crtc_info
+            .mode()
+            .unwrap_or_else(|| Mode::from(drm_ffi::drm_mode_modeinfo::default()));
         let current_blob = match crtc_info.mode() {
             Some(mode) => fd.create_property_blob(&mode).map_err(|source| {
                 Error::Access(AccessError {
@@ -158,7 +156,7 @@ impl State {
     }
 
     fn clear(&mut self) {
-        self.mode = unsafe { std::mem::zeroed() };
+        self.mode = Mode::from(drm_ffi::drm_mode_modeinfo::default());
         self.blob = property::Value::Unknown(0);
         self.connectors.clear();
         self.active = false;
@@ -1113,231 +1111,12 @@ impl From<Transform> for DrmRotation {
     }
 }
 
-#[cfg(debug_assertions)]
-struct AtomicRequest<'a> {
-    mapping: &'a PropMapping,
-    crtc_props: HashMap<crtc::Handle, HashMap<&'static str, property::Value<'a>>>,
-    connector_props: HashMap<connector::Handle, HashMap<&'static str, property::Value<'a>>>,
-    plane_props: HashMap<plane::Handle, HashMap<&'static str, property::Value<'a>>>,
-}
-
-#[cfg(not(debug_assertions))]
-#[cfg_attr(not(debug_assertions), derive(Debug))]
+#[derive(Debug)]
 struct AtomicRequest<'a> {
     mapping: &'a PropMapping,
     request: AtomicModeReq,
 }
 
-#[cfg(debug_assertions)]
-impl fmt::Debug for AtomicRequest<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("AtomicRequest")
-            .field("crtcs", &self.crtc_props)
-            .field("connectors", &self.connector_props)
-            .field("plane", &self.plane_props)
-            .finish()
-    }
-}
-
-#[cfg(debug_assertions)]
-impl<'a> AtomicRequest<'a> {
-    fn new(mapping: &'a PropMapping) -> AtomicRequest<'a> {
-        AtomicRequest {
-            mapping,
-            crtc_props: HashMap::new(),
-            connector_props: HashMap::new(),
-            plane_props: HashMap::new(),
-        }
-    }
-
-    fn set_connector(&mut self, conn: connector::Handle, crtc: crtc::Handle) -> Result<(), Error> {
-        let connector_props = self.connector_props.entry(conn).or_default();
-        connector_props.insert("CRTC_ID", property::Value::CRTC(Some(crtc)));
-        Ok(())
-    }
-
-    fn reset_connector(&mut self, conn: connector::Handle) -> Result<(), Error> {
-        let connector_props = self.connector_props.entry(conn).or_default();
-        connector_props.insert("CRTC_ID", property::Value::CRTC(None));
-        Ok(())
-    }
-
-    fn set_crtc(
-        &mut self,
-        crtc: crtc::Handle,
-        mode: Option<property::Value<'static>>,
-        vrr: bool,
-    ) -> Result<(), Error> {
-        let crtc_props = self.crtc_props.entry(crtc).or_default();
-
-        crtc_props.insert("ACTIVE", property::Value::Boolean(true));
-        if let Some(blob) = mode {
-            crtc_props.insert("MODE_ID", blob);
-        }
-        if self.mapping.crtc_prop_handle(crtc, "VRR_ENABLED").is_ok() {
-            crtc_props.insert("VRR_ENABLED", property::Value::Boolean(vrr));
-        } else if vrr {
-            return Err(Error::UnknownProperty {
-                handle: crtc.into(),
-                name: "VRR_ENABLED",
-            });
-        }
-
-        Ok(())
-    }
-
-    fn reset_crtc(&mut self, crtc: crtc::Handle) -> Result<(), Error> {
-        let crtc_props = self.crtc_props.entry(crtc).or_default();
-
-        crtc_props.insert("ACTIVE", property::Value::Boolean(false));
-        crtc_props.insert("MODE_ID", property::Value::Blob(0));
-        if self.mapping.crtc_prop_handle(crtc, "VRR_ENABLED").is_ok() {
-            crtc_props.insert("VRR_ENABLED", property::Value::Boolean(false));
-        }
-        Ok(())
-    }
-
-    fn set_plane(&mut self, crtc: crtc::Handle, plane_state: &PlaneState<'a>) -> Result<(), Error> {
-        let handle = plane_state.handle;
-        let plane_props = self.plane_props.entry(handle).or_default();
-
-        if let Some(config) = plane_state.config.as_ref() {
-            plane_props.insert("CRTC_ID", property::Value::CRTC(Some(crtc)));
-            plane_props.insert("FB_ID", property::Value::Framebuffer(Some(config.fb)));
-            // these are 16.16. fixed point
-            plane_props.insert(
-                "SRC_X",
-                property::Value::UnsignedRange(to_fixed(config.src.loc.x) as u64),
-            );
-            plane_props.insert(
-                "SRC_Y",
-                property::Value::UnsignedRange(to_fixed(config.src.loc.y) as u64),
-            );
-            plane_props.insert(
-                "SRC_W",
-                property::Value::UnsignedRange(to_fixed(config.src.size.w) as u64),
-            );
-            plane_props.insert(
-                "SRC_H",
-                property::Value::UnsignedRange(to_fixed(config.src.size.h) as u64),
-            );
-
-            plane_props.insert("CRTC_X", property::Value::SignedRange(config.dst.loc.x as i64));
-            plane_props.insert("CRTC_Y", property::Value::SignedRange(config.dst.loc.y as i64));
-            plane_props.insert("CRTC_W", property::Value::UnsignedRange(config.dst.size.w as u64));
-            plane_props.insert("CRTC_H", property::Value::UnsignedRange(config.dst.size.h as u64));
-
-            if self.mapping.plane_prop_handle(handle, "rotation").is_ok() {
-                plane_props.insert(
-                    "rotation",
-                    property::Value::Bitmask(DrmRotation::from(config.transform).bits() as u64),
-                );
-            } else if config.transform != Transform::Normal {
-                // if we are missing the rotation property we can no rely on
-                // the driver to report a non working configuration and can
-                // only guarantee that Transform::Normal (no rotation) will
-                // work
-                return Err(Error::UnknownProperty {
-                    handle: handle.into(),
-                    name: "rotation",
-                });
-            }
-            if self.mapping.plane_prop_handle(handle, "alpha").is_ok() {
-                plane_props.insert(
-                    "alpha",
-                    property::Value::UnsignedRange((config.alpha * u16::MAX as f32).round() as u64),
-                );
-            } else if config.alpha != 1.0 {
-                // if we are missing the alpha property we can not display any transparent alpha values
-                return Err(Error::UnknownProperty {
-                    handle: handle.into(),
-                    name: "alpha",
-                });
-            }
-            if self.mapping.plane_prop_handle(handle, "FB_DAMAGE_CLIPS").is_ok() {
-                if let Some(damage) = config.damage_clips.as_ref() {
-                    plane_props.insert("FB_DAMAGE_CLIPS", *damage);
-                } else {
-                    plane_props.insert("FB_DAMAGE_CLIPS", property::Value::Blob(0));
-                }
-            }
-            if self.mapping.plane_prop_handle(handle, "IN_FENCE_FD").is_ok() {
-                if let Some(fence) = config.fence.as_ref().map(|f| f.as_raw_fd()) {
-                    plane_props.insert("IN_FENCE_FD", property::Value::SignedRange(fence as i64));
-                } else {
-                    plane_props.insert("IN_FENCE_FD", property::Value::SignedRange(-1));
-                }
-            } else if config.fence.is_some() {
-                return Err(Error::UnknownProperty {
-                    handle: handle.into(),
-                    name: "IN_FENCE_FD",
-                });
-            }
-        } else {
-            self.reset_plane(handle)?;
-        }
-
-        Ok(())
-    }
-
-    fn reset_plane(&mut self, plane: plane::Handle) -> Result<(), Error> {
-        let plane_props = self.plane_props.entry(plane).or_default();
-
-        plane_props.insert("CRTC_ID", property::Value::CRTC(None));
-        plane_props.insert("FB_ID", property::Value::Framebuffer(None));
-        // these are 16.16. fixed point
-        plane_props.insert("SRC_X", property::Value::UnsignedRange(0u64));
-        plane_props.insert("SRC_Y", property::Value::UnsignedRange(0u64));
-        plane_props.insert("SRC_W", property::Value::UnsignedRange(0u64));
-        plane_props.insert("SRC_H", property::Value::UnsignedRange(0u64));
-
-        plane_props.insert("CRTC_X", property::Value::SignedRange(0i64));
-        plane_props.insert("CRTC_Y", property::Value::SignedRange(0i64));
-        plane_props.insert("CRTC_W", property::Value::UnsignedRange(0u64));
-        plane_props.insert("CRTC_H", property::Value::UnsignedRange(0u64));
-
-        if self.mapping.plane_prop_handle(plane, "rotation").is_ok() {
-            plane_props.insert(
-                "rotation",
-                property::Value::Bitmask(DrmRotation::from(Transform::Normal).bits() as u64),
-            );
-        }
-        if self.mapping.plane_prop_handle(plane, "alpha").is_ok() {
-            plane_props.insert("alpha", property::Value::UnsignedRange(0xffff));
-        }
-        if self.mapping.plane_prop_handle(plane, "FB_DAMAGE_CLIPS").is_ok() {
-            plane_props.insert("FB_DAMAGE_CLIPS", property::Value::Blob(0));
-        }
-        if self.mapping.plane_prop_handle(plane, "IN_FENCE_FD").is_ok() {
-            plane_props.insert("IN_FENCE_FD", property::Value::SignedRange(-1));
-        }
-        Ok(())
-    }
-
-    fn build(&self) -> Result<AtomicModeReq, Error> {
-        let mut req = AtomicModeReq::new();
-
-        for (crtc, props) in &self.crtc_props {
-            for (name, value) in props {
-                req.add_property(*crtc, self.mapping.crtc_prop_handle(*crtc, name)?, *value);
-            }
-        }
-        for (conn, props) in &self.connector_props {
-            for (name, value) in props {
-                req.add_property(*conn, self.mapping.conn_prop_handle(*conn, name)?, *value);
-            }
-        }
-        for (plane, props) in &self.plane_props {
-            for (name, value) in props {
-                req.add_property(*plane, self.mapping.plane_prop_handle(*plane, name)?, *value);
-            }
-        }
-
-        Ok(req)
-    }
-}
-
-#[cfg(not(debug_assertions))]
 impl<'a> AtomicRequest<'a> {
     fn new(mapping: &'a PropMapping) -> AtomicRequest<'a> {
         AtomicRequest {

@@ -304,6 +304,10 @@ error instead of `unreachable!`). **R-004 is deferred**: the dead branch is tied
 multi-GPU path is not tested here. Step 4 removed R-022 (`KeyRepeat` and the compositor-side key repeat: `KeyboardTarget::key_repeat`,
 `KeyboardGrab::input_repeat`, `set_compositor_side_repeat` and friends). **R-013 is kept**: the nested mode (`winit`) is a
 way to try sysdeck-wm in a window, and its touch and gesture events cost about 300 lines but break nothing.
+Step 5 removed R-010 (one `AtomicRequest`: the debug-build copy kept per-name maps and the release copy built the request
+directly, so tests and dev builds ran different code from the shipped one), R-011 (`mem::zeroed` for `Mode`, now
+`Mode::from(drm_mode_modeinfo::default())`) and the unused half of R-012 (`DrmCompositor::with_format`, 150 lines duplicated
+from `new`; the `multigpu` constructors and the `Debug` impls of the damage bags stay, they are used).
 Later steps mark their items here too.
 
 | ID | What | Size | Touches |
