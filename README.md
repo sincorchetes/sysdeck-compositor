@@ -4,7 +4,7 @@ Building blocks for Wayland compositors in Rust, developed for sysdeck.
 
 ## Origin and license
 
-sysdeck-compositor is **derived from [Smithay](https://github.com/Smithay/smithay)**
+sysdeck-compositor is **based on [Smithay](https://github.com/Smithay/smithay)**
 (MIT). It began as a copy of Smithay's `master` at commit `66ded2f1`
 (2026-12-04) and keeps the full history, so every original author stays
 credited. It is an independent project, not affiliated with or endorsed by
@@ -95,5 +95,3 @@ If you have questions or want to discuss the project with us, our main chatroom 
 General notes on contributing to Smithay can be found [here](https://github.com/Smithay/smithay/blob/master/CONTRIBUTING.md).
 
 Please note that to submit code to Smithay, you must agree to our [Developer Certificate of Origin](https://github.com/Smithay/smithay/blob/master/DCO.md).
-
-If you are used to using generative AI, please ensure you read our [Policy](https://github.com/Smithay/smithay/blob/master/AI.md) before starting.

@@ -3,7 +3,7 @@ Copyright (C) 2026 Álvaro Castillo and sysdeck-compositor contributors
 
 Origin
 ------
-sysdeck-compositor is derived from Smithay
+sysdeck-compositor is based on Smithay
 (https://github.com/Smithay/smithay), a library for building Wayland
 compositors in Rust. It started as a copy of Smithay's `master` branch at
 commit 66ded2f1 (2026-12-04) and keeps its full git history.
