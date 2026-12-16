@@ -79,6 +79,22 @@ fn asking_for_a_fractional_scale_tells_the_compositor() {
 }
 
 #[test]
+fn a_client_that_binds_the_manager_through_the_registry_can_ask_for_a_scale_and_destroy_the_manager() {
+    // a client takes its ids one after the other: the registry is 2, so the manager is 3
+    const MANAGER: u32 = 3;
+    const MANAGER_DESTROY: u16 = 0;
+    let mut client = RawClient::new();
+    client.bind_interface("wp_fractional_scale_manager_v1", 1, MANAGER);
+    let surface = client.surface();
+
+    client.send(MANAGER, GET_FRACTIONAL_SCALE, &[4, RawClient::id_of(&surface)]);
+    client.send(MANAGER, MANAGER_DESTROY, &[]);
+
+    assert_eq!(client.protocol_error(), None);
+    assert_eq!(client.state().fractional_scales, 1);
+}
+
+#[test]
 fn a_second_fractional_scale_for_the_same_surface_is_a_protocol_error() {
     let mut fixture = Fixture::new();
     fixture.get_fractional_scale(SCALE_OBJECT);

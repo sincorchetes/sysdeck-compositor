@@ -251,6 +251,8 @@ pub use notifier::*;
 pub use state::*;
 pub use surface_feedback::*;
 #[cfg(test)]
+mod bind_tests;
+#[cfg(test)]
 mod feedback_tests;
 #[cfg(test)]
 mod notifier_tests;

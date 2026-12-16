@@ -97,5 +97,6 @@ impl Fixture {
     }
 }
 
+mod bind;
 mod requests;
 mod validity;

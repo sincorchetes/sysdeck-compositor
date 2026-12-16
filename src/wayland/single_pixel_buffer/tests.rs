@@ -59,6 +59,27 @@ fn the_compositor_is_told_when_the_client_destroys_the_buffer() {
 }
 
 #[test]
+fn a_client_that_binds_the_manager_through_the_registry_can_ask_for_a_buffer_and_keep_it_after_destroying_it()
+{
+    // a client takes its ids one after the other: the registry is 2, so the manager is 3
+    const MANAGER: u32 = 3;
+    const MANAGER_DESTROY: u16 = 0;
+    let mut client = RawClient::new();
+    client.bind_interface("wp_single_pixel_buffer_manager_v1", 1, MANAGER);
+
+    client.send(MANAGER, CREATE_BUFFER, &[4, 1, 2, 3, 4]);
+    client.send(MANAGER, MANAGER_DESTROY, &[]);
+
+    assert_eq!(client.protocol_error(), None);
+    let buffer = client
+        .client
+        .object_from_protocol_id::<WlBuffer>(&client.handle(), 4)
+        .unwrap();
+    let data = get_single_pixel_buffer(&buffer).unwrap();
+    assert_eq!((data.r, data.g, data.b, data.a), (1, 2, 3, 4));
+}
+
+#[test]
 fn a_pixel_is_opaque_only_when_alpha_is_at_its_maximum() {
     assert!(!pixel(0, 0, 0, u32::MAX).has_alpha());
     assert!(pixel(0, 0, 0, u32::MAX - 1).has_alpha());

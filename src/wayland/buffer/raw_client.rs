@@ -31,7 +31,9 @@ use crate::{
             CompositorClientState, CompositorHandler, CompositorState, SurfaceUserData, tree_init_for_tests,
         },
         dmabuf::{DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier},
-        fractional_scale::FractionalScaleHandler,
+        fractional_scale::{FractionalScaleHandler, FractionalScaleManagerState},
+        single_pixel_buffer::SinglePixelBufferState,
+        viewporter::ViewporterState,
     },
 };
 
@@ -50,7 +52,7 @@ pub(crate) struct RawState {
     compositor: CompositorState,
     pub(crate) destroyed_buffers: usize,
     pub(crate) fractional_scales: usize,
-    dmabuf: DmabufState,
+    pub(crate) dmabuf: DmabufState,
     pub(crate) dmabuf_global: DmabufGlobal,
     pub(crate) imported_dmabufs: usize,
 }
@@ -126,6 +128,10 @@ impl RawClient {
                 modifier: Modifier::Linear,
             }],
         );
+        // the globals a client can `bind` through the registry (they stay in the display after the states drop)
+        ViewporterState::new::<RawState>(&handle);
+        SinglePixelBufferState::new::<RawState>(&handle);
+        FractionalScaleManagerState::new::<RawState>(&handle);
         let state = RawState {
             compositor: CompositorState::new::<RawState>(&handle),
             destroyed_buffers: 0,
@@ -154,7 +160,6 @@ impl RawClient {
     pub(crate) fn state(&self) -> &RawState {
         &self.state
     }
-
     /// A surface the way `wl_compositor.create_surface` leaves it
     pub(crate) fn surface(&self) -> WlSurface {
         let surface = self

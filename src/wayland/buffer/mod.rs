@@ -12,6 +12,8 @@ use wayland_server::protocol::wl_buffer;
 
 #[cfg(test)]
 pub(crate) mod raw_client;
+#[cfg(test)]
+pub(crate) mod raw_registry;
 
 /// Handler trait for associating data with a [`WlBuffer`](wayland_server::protocol::wl_buffer::WlBuffer).
 ///
