@@ -6,40 +6,63 @@
 
 use super::*;
 
-/// The sigbus handler will be placed only once
-pub(super) unsafe fn place_sigbus_handler() {
-    let _ = OLD_SIGBUS_HANDLER.get_or_init(|| {
-        // create our sigbus handler
-        unsafe {
-            // We use `mem::zeroed()` because regular struct init as well as struct update syntax require all fields to be public
-            // and libc does not guarantee that for all targets
-            let mut action: libc::sigaction = mem::zeroed();
-            action.sa_sigaction = sigbus_handler as *const () as _;
-            action.sa_flags = libc::SA_SIGINFO | libc::SA_NODEFER;
+/// Installs the SIGBUS handler, once for the whole process.
+///
+/// A failure of `sigaction` is an error, not a panic: it is a reply of the kernel. The accesses
+/// to a pool must refuse to run without the handler, since a client that truncates its file would
+/// otherwise kill the compositor.
+pub(super) fn place_sigbus_handler() -> Result<(), ()> {
+    OLD_SIGBUS_HANDLER
+        .get_or_init(|| {
+            // SAFETY: `sigaction` is zeroed because a plain struct initializer needs every field to
+            // be public, and libc does not promise that for all targets; an all-zero `sigaction`
+            // is a valid value. `sigbus_handler` has the signature that `SA_SIGINFO` expects, and
+            // both pointers passed to `libc::sigaction` point to live, writable locals.
+            unsafe {
+                let mut action: libc::sigaction = mem::zeroed();
+                action.sa_sigaction = sigbus_handler as *const () as _;
+                action.sa_flags = libc::SA_SIGINFO | libc::SA_NODEFER;
 
-            let mut old_action = mem::zeroed();
-            if libc::sigaction(libc::SIGBUS, &action, &mut old_action) == -1 {
-                let e = rustix::io::Errno::from_raw_os_error(errno::errno().0);
-                panic!("sigaction failed for SIGBUS handler: {e:?}");
+                let mut old_action = mem::zeroed();
+                if libc::sigaction(libc::SIGBUS, &action, &mut old_action) == -1 {
+                    let e = rustix::io::Errno::from_raw_os_error(errno::errno().0);
+                    tracing::error!("sigaction failed for the SIGBUS handler: {e:?}");
+                    return None;
+                }
+
+                Some(old_action)
             }
-
-            old_action
-        }
-    });
+        })
+        .as_ref()
+        .map(|_| ())
+        .ok_or(())
 }
 
+/// Puts back the handler that was installed before ours and raises SIGBUS again, so that the
+/// fault is not hidden when it is not one that we know how to recover from.
+///
+/// # Safety
+///
+/// Meant to be called from the SIGBUS handler: it ends the process, or the previous handler does.
 pub(super) unsafe fn reraise_sigbus() {
-    // reset the old sigaction
+    // SAFETY: the old action was filled by `sigaction` in `place_sigbus_handler`, and the null
+    // pointer for the previous action is allowed. This runs in a signal handler, so it must not
+    // allocate or panic: there is no `unwrap` here.
     unsafe {
-        libc::sigaction(libc::SIGBUS, OLD_SIGBUS_HANDLER.get().unwrap(), ptr::null_mut());
+        if let Some(Some(old_action)) = OLD_SIGBUS_HANDLER.get() {
+            libc::sigaction(libc::SIGBUS, old_action, ptr::null_mut());
+        }
         libc::raise(libc::SIGBUS);
     }
 }
 
 extern "C" fn sigbus_handler(_signum: libc::c_int, info: *mut libc::siginfo_t, _context: *mut libc::c_void) {
+    // SAFETY: the kernel gives a valid `siginfo_t` to a handler installed with `SA_SIGINFO`.
     let faulty_ptr = unsafe { siginfo_si_addr(info) } as *mut u8;
     SIGBUS_GUARD.with(|guard| {
         let (memmap, _) = guard.get();
+        // SAFETY: the pointer is either null or the map that this thread is accessing right now;
+        // `AccessGuard` keeps it set only while the pool is locked, so the map is alive.
         match unsafe { memmap.as_ref() }.map(|m| (m, m.contains(faulty_ptr))) {
             Some((m, true)) => {
                 // we are in a faulty memory pool !
@@ -48,11 +71,13 @@ extern "C" fn sigbus_handler(_signum: libc::c_int, info: *mut libc::siginfo_t, _
                 // nullify the pool
                 if m.nullify().is_err() {
                     // something terrible occurred !
+                    // SAFETY: see `reraise_sigbus`.
                     unsafe { reraise_sigbus() }
                 }
             }
             _ => {
                 // something else occurred, let's die honorably
+                // SAFETY: see `reraise_sigbus`.
                 unsafe { reraise_sigbus() }
             }
         }
@@ -75,10 +100,13 @@ pub(super) unsafe fn siginfo_si_addr(info: *mut libc::siginfo_t) -> *mut libc::c
         si_addr: *mut libc::c_void,
     }
 
+    // SAFETY: on Linux the fault address follows the three ints of the header, which is what the
+    // struct above describes.
     unsafe { (*(info as *const siginfo_t)).si_addr }
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "android")))]
 pub(super) unsafe fn siginfo_si_addr(info: *mut libc::siginfo_t) -> *mut libc::c_void {
+    // SAFETY: `info` is the `siginfo_t` that the kernel gave to the handler.
     unsafe { (*info).si_addr as _ }
 }
