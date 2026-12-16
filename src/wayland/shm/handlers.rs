@@ -244,3 +244,6 @@ where
         data.buffer_destroyed(buffer);
     }
 }
+
+#[cfg(test)]
+mod tests;
