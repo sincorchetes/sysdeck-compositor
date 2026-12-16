@@ -3,3 +3,9 @@ Cargo.lock
 *.bk
 .vscode
 .vagga
+
+# devenv: the shell is in the repository, what it generates is not
+.devenv*
+devenv.local.nix
+devenv.local.yaml
+.pre-commit-config.yaml
