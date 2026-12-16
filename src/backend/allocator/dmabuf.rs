@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT AND GPL-3.0-or-later
+// Copyright (c) 2017 Victor Berger, Victoria Brekenfeld and the Smithay contributors (MIT)
+// Copyright (C) 2026 Álvaro Castillo, for the changes made since the fork (GPL-3.0-or-later)
+
 //! Module for [dmabuf](https://docs.kernel.org/driver-api/dma-buf.html) buffers.
 //!
 //! `Dmabuf`s act alike to smart pointers and can be freely cloned and passed around.
