@@ -1,0 +1,9 @@
+# Settings for `cargo mutants` (mutation testing). Run it from the devenv:
+#   devenv shell -- cargo mutants --in-place -f 'src/wayland/shm/**'
+# The doctests are left out: six of them do not build with these features.
+additional_cargo_args = [
+    "--no-default-features",
+    "--features",
+    "backend_drm backend_egl backend_gbm backend_libinput backend_session_libseat backend_udev backend_winit desktop renderer_gl renderer_multi wayland_frontend",
+]
+additional_cargo_test_args = ["--lib"]
