@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT AND GPL-3.0-or-later
+// Copyright (c) 2017 Victor Berger, Victoria Brekenfeld and the Smithay contributors (MIT)
+// Copyright (C) 2026 Álvaro Castillo, for the changes made since the fork (GPL-3.0-or-later)
+
 //! Utilities for graphics tablet support
 //!
 //! This module provides you with utilities for handling the tablet manager globals and the
