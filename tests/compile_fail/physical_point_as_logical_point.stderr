@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+  --> tests/compile_fail/physical_point_as_logical_point.rs:10:20
+   |
+10 |     move_on_screen(physical);
+   |     -------------- ^^^^^^^^ expected `Point<i32, Logical>`, found `Point<i32, Physical>`
+   |     |
+   |     arguments to this function are incorrect
+   |
+   = note: expected struct `Point<i32, smithay::utils::Logical>`
+              found struct `Point<i32, smithay::utils::Physical>`
+note: function defined here
+  --> tests/compile_fail/physical_point_as_logical_point.rs:6:4
+   |
+ 6 | fn move_on_screen(_at: Point<i32, Logical>) {}
+   |    ^^^^^^^^^^^^^^ ------------------------

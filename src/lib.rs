@@ -73,6 +73,8 @@ pub mod backend;
 pub mod desktop;
 pub mod input;
 pub mod output;
+#[cfg(test)]
+mod type_tests;
 pub mod utils;
 #[cfg(feature = "wayland_frontend")]
 pub mod wayland;
