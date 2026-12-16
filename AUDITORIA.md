@@ -1,6 +1,6 @@
 # AUDITORIA: audit of sysdeck-compositor
 
-Started 2026-12-15 on `main` at `14517cf1` (94,000 lines of Rust). This file is the record of the audit:
+Started 2026-12-15 on `main` at `76711c08` (94,000 lines of Rust). This file is the record of the audit:
 what was found, how, and what is still to read. **The audit is not finished.** Section 8 says what is
 covered and what is not; do not read an absence of findings as a clean bill of health outside it.
 

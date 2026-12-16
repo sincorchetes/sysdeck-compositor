@@ -17,7 +17,7 @@ It needs the system libraries of the `sysdeck` devenv (`libwayland`, `libxkbcomm
 
 ## Origin and license
 
-sysdeck-compositor began as a copy of Smithay's `master` at commit `66ded2f1` (2026-12-04) and keeps the full history, so every original author stays credited. It is not affiliated with or endorsed by Smithay.
+sysdeck-compositor began as a copy of Smithay's `master` at commit `d2d9bbba` (2026-12-04) and keeps the full history, so every original author stays credited. It is not affiliated with or endorsed by Smithay.
 
 - Code that comes from Smithay stays under the MIT license ([`LICENSE-MIT`](LICENSE-MIT)).
 - Changes made here are licensed under the **GPL-3.0-or-later** ([`LICENSE`](LICENSE)).

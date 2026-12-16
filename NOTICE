@@ -6,7 +6,7 @@ Origin
 sysdeck-compositor is based on Smithay
 (https://github.com/Smithay/smithay), a library for building Wayland
 compositors in Rust. It started as a copy of Smithay's `master` branch at
-commit 66ded2f1 (2026-12-04) and keeps its full git history.
+commit d2d9bbba (2026-12-04) and keeps its full git history.
 
 Smithay is not affiliated with, and does not endorse, this project.
 
