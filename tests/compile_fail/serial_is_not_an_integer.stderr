@@ -1,0 +1,12 @@
+error[E0308]: mismatched types
+ --> tests/compile_fail/serial_is_not_an_integer.rs:8:23
+  |
+8 |     let _plain: u32 = serial;
+  |                 ---   ^^^^^^ expected `u32`, found `Serial`
+  |                 |
+  |                 expected due to this
+  |
+help: call `Into::into` on this expression to convert `smithay::utils::Serial` into `u32`
+  |
+8 |     let _plain: u32 = serial.into();
+  |                             +++++++
