@@ -137,6 +137,13 @@ fn a_height_that_overflows_the_size_a_stride_allows_is_an_error() {
 }
 
 #[test]
+fn the_tallest_height_a_stride_allows_is_only_too_big_for_the_pool() {
+    let (code, message) = rejected([0, 1, 7, 0x1000_0000], ARGB8888);
+
+    assert_eq!((code, message.as_str()), (INVALID_STRIDE, "offset is too large"));
+}
+
+#[test]
 fn a_format_the_global_does_not_offer_is_an_invalid_format() {
     let (code, message) = rejected([0, 8, 8, 16], RGB565);
 
