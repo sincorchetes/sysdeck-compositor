@@ -5,7 +5,7 @@ use crate::{
     utils::{Buffer, Physical, Point, Rectangle, Scale, user_data::UserDataMap},
 };
 
-use super::{CommitCounter, Element, Id, RenderElement, Wrap};
+use super::{CommitCounter, Element, Id, RenderElement, Wrap, render_elements};
 
 render_elements! {
     ImportMemTest<R> where R: ImportMem;
