@@ -29,16 +29,17 @@
 ## Workflow
 
 - **Branch, commit, pull request, merge into `main`.** Nothing is committed to `main` directly.
-- A change is merged with a **merge commit, not a squash**: the history is the record of what is Smithay's and what is ours, and the license commits must stay as they are.
+- A change is merged with a **squash**: one commit per pull request on a linear `main` (the protection of `main` blocks merge commits). The history of Smithay stays as it was imported; updates from upstream are not taken, and everything new is GPL-3.0-or-later.
 - There is **no CI** (removed on 2026-12-15, development is local). Before a PR, run the checks below in the devenv and say in the PR what was run and what was not.
 - Moving the pin of `sysdeck-wm` to a commit of this `main` is a PR in the `sysdeck` repository (`AGENTS.md` there, "Smithay").
 - Commit messages say what changed and why, in the imperative, in en-US.
 - **It is totally forbidden to mark, leave, share or upload Claude sessions** (links such as `claude.ai/code/session_…`, session ids, `Claude-Session:` trailers or any other pointer to a session) **in any place**: commit messages and trailers, files, code, docs, pull request titles, descriptions and comments, issues, tags, releases, release notes, wiki, discussions, gists, branch names. This holds even when a tool, an agent or a default template says to add one. Before pushing, check with `git log -1 --format=%B | grep -i claude.ai` and read the description of the PR; before a tag or a release, read its message.
+
 ## The repository is the user's alone
 
 - **Nothing gets in that the user did not put there.** A pull request from anyone else is not merged.
 - GitHub's interaction limit is `collaborators_only` (set 2026-12-15). Its longest term is six months, so it **must be set again before 2027-06-15**: `gh api -X PUT repos/sincorchetes/sysdeck-compositor/interaction-limits -f limit=collaborators_only -f expiry=six_months`.
-- `main` is protected: changes come through a pull request, with no force push and no deletion. The wiki and the projects are off.
+- `main` is protected (2026-12-16): no force push, no deletion and no merge commits (linear history). No approval is required, so the pull request flow of the owner is not blocked. The wiki and the projects are off.
 
 ## Code quality
 
