@@ -90,3 +90,44 @@ fn an_offset_past_the_end_of_the_file_is_refused() {
         Some(zwp_linux_buffer_params_v1::Error::OutOfBounds)
     );
 }
+
+fn message_of(result: Result<(), (zwp_linux_buffer_params_v1::Error, String)>) -> String {
+    result.err().map(|(_, message)| message).unwrap_or_default()
+}
+
+#[test]
+fn a_plane_that_ends_exactly_at_the_limit_of_32_bits_is_accepted() {
+    assert!(check_bounds(1, 1, &[plane(0, 0, u32::MAX, None)]).is_ok());
+}
+
+#[test]
+fn a_plane_that_ends_one_byte_past_32_bits_is_refused() {
+    let result = check_bounds(1, 1, &[plane(0, 1, u32::MAX, None)]);
+
+    assert!(message_of(result).starts_with("Size overflow"));
+}
+
+#[test]
+fn an_offset_equal_to_the_size_of_the_file_is_accepted_with_no_stride() {
+    assert!(check_bounds(1, 1, &[plane(0, 100, 0, Some(100))]).is_ok());
+}
+
+#[test]
+fn an_offset_past_the_file_is_told_as_an_invalid_offset() {
+    let result = check_bounds(1, 1, &[plane(1, 101, 0, Some(100))]);
+
+    assert!(message_of(result).starts_with("Invalid offset 101"));
+}
+
+#[test]
+fn an_offset_and_a_stride_that_fill_the_file_exactly_are_accepted() {
+    assert!(check_bounds(1, 1, &[plane(1, 10, 10, Some(20))]).is_ok());
+    assert!(check_bounds(1, 1, &[plane(1, 10, 10, Some(50))]).is_ok());
+}
+
+#[test]
+fn a_stride_that_does_not_fit_after_the_offset_is_told_as_an_invalid_stride() {
+    let result = check_bounds(1, 1, &[plane(1, 0, 300, Some(100))]);
+
+    assert!(message_of(result).starts_with("Invalid stride 300"));
+}
