@@ -56,12 +56,12 @@
 
 ## Development environment
 
-- **devenv** (NixOS), the one of the `sysdeck` repository: the system libraries (`libwayland`, `libxkbcommon`, `libgbm`, `libinput`, `libseat`, `libudev`…) are there, and `cargo` is not in the plain shell.
-- The features `sysdeck-wm` uses are: `backend_drm backend_egl backend_gbm backend_libinput backend_session_libseat backend_udev backend_winit desktop renderer_gl renderer_multi wayland_frontend`. From the `sysdeck` folder, with this repository next to it:
+- **devenv** (NixOS), with `devenv.nix`, `devenv.yaml` and `devenv.lock` in this repository (copied from the `sysdeck` repository, which has the same shell): the system libraries (`libwayland`, `libxkbcommon`, `libgbm`, `libinput`, `libseat`, `libudev`…) are there, and `cargo` and `python3` are not in the plain shell. `.devenv/` and `.pre-commit-config.yaml` are generated and ignored.
+- The features `sysdeck-wm` uses are: `backend_drm backend_egl backend_gbm backend_libinput backend_session_libseat backend_udev backend_winit desktop renderer_gl renderer_multi wayland_frontend`. From this folder:
 
   ```
-  devenv shell -- cargo clippy --manifest-path ../sysdeck-compositor/Cargo.toml --no-default-features --features "<the features above>" -- -D warnings
-  devenv shell -- cargo test --manifest-path ../sysdeck-compositor/Cargo.toml --no-default-features --features "<the features above>"
+  devenv shell -- cargo clippy --no-default-features --features "<the features above>" -- -D warnings
+  devenv shell -- cargo test --no-default-features --features "<the features above>"
   ```
 
 - To check `sysdeck-wm` against this tree, patch its dependency with `--config 'patch."https://github.com/sincorchetes/sysdeck-compositor".sysdeck-compositor.path="<path>"'`, after `cargo update -p sysdeck-compositor` with the same `--config` (a patch is ignored when the version in the lock file does not match). `AUDITORIA.md`, section 10, has the details.
