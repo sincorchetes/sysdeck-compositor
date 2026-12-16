@@ -9,6 +9,9 @@ mod geometry;
 pub(crate) mod ids;
 pub mod user_data;
 
+#[cfg(test)]
+mod tests;
+
 pub(crate) mod alive_tracker;
 pub use self::alive_tracker::IsAlive;
 

@@ -227,3 +227,5 @@ impl Default for UserDataMap {
 mod list;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_list;

@@ -23,6 +23,18 @@ mod transform;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_arithmetic;
+#[cfg(all(test, feature = "wayland_frontend"))]
+mod tests_client;
+#[cfg(test)]
+mod tests_coordinate;
+#[cfg(test)]
+mod tests_frame_extents;
+#[cfg(test)]
+mod tests_properties;
+#[cfg(test)]
+mod tests_transform;
 
 pub use self::coordinate::Coordinate;
 pub use self::frame_extents::FrameExtents;
