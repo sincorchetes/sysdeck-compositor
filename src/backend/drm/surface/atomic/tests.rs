@@ -4,8 +4,6 @@
 
 //! Unit tests of the atomic surface
 
-use super::*;
-
 use crate::{
     backend::drm::surface::atomic::to_fixed,
     utils::{Physical, Rectangle},
