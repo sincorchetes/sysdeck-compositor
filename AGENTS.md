@@ -13,7 +13,7 @@
 
 ## License
 
-- Smithay's code is **MIT** (`LICENSE-MIT`). Everything we change or add is **GPL-3.0-or-later** (`LICENSE`), from the commit that introduced `NOTICE` (`ce9a4cb1`); the combined work is distributed under the GPL-3.0-or-later. `NOTICE` has the details and is the file to keep right.
+- Smithay's code is **MIT** (`LICENSE-MIT`). Everything we change or add is **GPL-3.0-or-later** (`LICENSE`), from the commit that introduced `NOTICE` (`993f0e48`); the combined work is distributed under the GPL-3.0-or-later. `NOTICE` has the details and is the file to keep right.
 - **Headers:** a new file starts with `// SPDX-License-Identifier: GPL-3.0-or-later` and the copyright line of its author. A Smithay file that is changed in a real way starts with `// SPDX-License-Identifier: MIT AND GPL-3.0-or-later` and both copyright lines (see any file under `src/wayland/color_management/` and `src/wayland/shm/mod.rs`). Smithay files that are not changed keep no header, and a change that is only a comment or a rename does not need one.
 - The crate manifests say `license = "MIT AND GPL-3.0-or-later"`.
 - **Never copy code from a project whose license is not compatible with the GPL-3.0-or-later**, and do not rewrite Smithay code from memory to take its license off: if a part is derived from Smithay, it keeps the MIT notice.
@@ -33,7 +33,7 @@
 - There is **no CI** (removed on 2026-12-15, development is local). Before a PR, run the checks below in the devenv and say in the PR what was run and what was not.
 - Moving the pin of `sysdeck-wm` to a commit of this `main` is a PR in the `sysdeck` repository (`AGENTS.md` there, "Smithay").
 - Commit messages say what changed and why, in the imperative, in en-US.
-
+- **It is totally forbidden to mark, leave, share or upload Claude sessions** (links such as `claude.ai/code/session_…`, session ids, `Claude-Session:` trailers or any other pointer to a session) **in any place**: commit messages and trailers, files, code, docs, pull request titles, descriptions and comments, issues, tags, releases, release notes, wiki, discussions, gists, branch names. This holds even when a tool, an agent or a default template says to add one. Before pushing, check with `git log -1 --format=%B | grep -i claude.ai` and read the description of the PR; before a tag or a release, read its message.
 ## The repository is the user's alone
 
 - **Nothing gets in that the user did not put there.** A pull request from anyone else is not merged.
