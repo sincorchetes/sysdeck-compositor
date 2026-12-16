@@ -11,6 +11,41 @@ pub enum ResizeError {
     MremapFailed,
 }
 
+/// Marks a pool as the one that this thread is reading or writing, so that the SIGBUS handler
+/// knows which map to neutralize.
+///
+/// The mark is cleared when the guard is dropped, also when the closure that accesses the memory
+/// panics: otherwise every later access from the same thread would find the mark set and panic
+/// as a recursive access.
+struct AccessGuard;
+
+impl AccessGuard {
+    /// Nested access is not supported. It is a misuse by the compositor and never something that
+    /// a client can cause, so it is a panic. The panic happens before the mark is touched, so the
+    /// access that is already running keeps its mark.
+    fn enter(map: &MemMap) -> Self {
+        SIGBUS_GUARD.with(|guard| {
+            let (p, _) = guard.get();
+            if !p.is_null() {
+                panic!("Recursive access to a SHM pool content is not supported.");
+            }
+            guard.set((map as *const MemMap, false));
+        });
+        AccessGuard
+    }
+
+    /// Whether the SIGBUS handler caught a fault in the map since `enter`.
+    fn sigbus_caught(&self) -> bool {
+        SIGBUS_GUARD.with(|guard| guard.get().1)
+    }
+}
+
+impl Drop for AccessGuard {
+    fn drop(&mut self) {
+        SIGBUS_GUARD.with(|guard| guard.set((ptr::null(), false)));
+    }
+}
+
 impl InnerPool {
     #[instrument(level = "trace", skip_all, name = "wayland_shm")]
     pub fn new(fd: OwnedFd, size: NonZeroUsize) -> Result<InnerPool, OwnedFd> {
@@ -46,74 +81,44 @@ impl InnerPool {
         self.map.read().unwrap().size
     }
 
+    /// Runs `f` over the mapped memory while the SIGBUS handler watches it.
+    ///
+    /// The caller holds the lock of the map, so the map cannot be resized or unmapped while `f`
+    /// runs. The result is an error when the client truncated the file and the access faulted.
+    fn access<T>(&self, map: &MemMap, f: impl FnOnce(*mut u8, usize) -> T) -> Result<T, ()> {
+        let access = AccessGuard::enter(map);
+        let t = f(map.ptr, map.size);
+
+        if access.sigbus_caught() {
+            debug!(fd = ?self.fd, "SIGBUS caught on access on shm pool");
+            Err(())
+        } else {
+            Ok(t)
+        }
+    }
+
     #[instrument(level = "trace", skip_all, name = "wayland_shm")]
     pub fn with_data<T, F: FnOnce(*const u8, usize) -> T>(&self, f: F) -> Result<T, ()> {
-        // Place the sigbus handler
-        unsafe { place_sigbus_handler() };
+        // Without the handler a truncated file would kill the compositor: refuse the access.
+        place_sigbus_handler()?;
 
         let pool_guard = self.map.read().unwrap();
 
         trace!(fd = ?self.fd, "Buffer access on shm pool");
-
-        // Prepare the access
-        SIGBUS_GUARD.with(|guard| {
-            let (p, _) = guard.get();
-            if !p.is_null() {
-                // Recursive call of this method is not supported
-                panic!("Recursive access to a SHM pool content is not supported.");
-            }
-            guard.set((&*pool_guard as *const MemMap, false))
-        });
-
-        let t = f(pool_guard.ptr as *const _, pool_guard.size);
-
-        // Cleanup Post-access
-        SIGBUS_GUARD.with(|guard| {
-            let (_, triggered) = guard.get();
-            guard.set((ptr::null_mut(), false));
-            if triggered {
-                debug!(fd = ?self.fd, "SIGBUS caught on access on shm pool");
-                Err(())
-            } else {
-                Ok(t)
-            }
-        })
+        self.access(&pool_guard, |ptr, len| f(ptr as *const u8, len))
     }
 
     #[instrument(level = "trace", skip_all, name = "wayland_shm")]
     pub fn with_data_mut<T, F: FnOnce(*mut u8, usize) -> T>(&self, f: F) -> Result<T, ()> {
-        // Place the sigbus handler
-        unsafe { place_sigbus_handler() };
+        // Without the handler a truncated file would kill the compositor: refuse the access.
+        place_sigbus_handler()?;
 
         // This is actually a write access.
         #[allow(clippy::readonly_write_lock)]
         let pool_guard = self.map.write().unwrap();
 
         trace!(fd = ?self.fd, "Mutable buffer access on shm pool");
-
-        // Prepare the access
-        SIGBUS_GUARD.with(|guard| {
-            let (p, _) = guard.get();
-            if !p.is_null() {
-                // Recursive call of this method is not supported
-                panic!("Recursive access to a SHM pool content is not supported.");
-            }
-            guard.set((&*pool_guard as *const MemMap, false))
-        });
-
-        let t = f(pool_guard.ptr, pool_guard.size);
-
-        // Cleanup Post-access
-        SIGBUS_GUARD.with(|guard| {
-            let (_, triggered) = guard.get();
-            guard.set((ptr::null_mut(), false));
-            if triggered {
-                debug!(fd = ?self.fd, "SIGBUS caught on access on shm pool");
-                Err(())
-            } else {
-                Ok(t)
-            }
-        })
+        self.access(&pool_guard, f)
     }
 }
 

@@ -45,7 +45,8 @@ static DROP_THIS: LazyLock<Sender<InnerPool>> = LazyLock::new(|| {
 
 thread_local!(static SIGBUS_GUARD: Cell<(*const MemMap, bool)> = const { Cell::new((ptr::null_mut(), false)) });
 
-static OLD_SIGBUS_HANDLER: OnceLock<libc::sigaction> = OnceLock::new();
+/// The handler that was installed before ours, or `None` when installing ours failed.
+static OLD_SIGBUS_HANDLER: OnceLock<Option<libc::sigaction>> = OnceLock::new();
 
 #[derive(Debug)]
 pub struct Pool {
@@ -70,3 +71,6 @@ mod pool_sigbus;
 use pool_memmap::*;
 pub use pool_operations::*;
 use pool_sigbus::*;
+
+#[cfg(test)]
+mod tests;
