@@ -250,3 +250,5 @@ pub use handler::*;
 pub use notifier::*;
 pub use state::*;
 pub use surface_feedback::*;
+#[cfg(test)]
+mod params_tests;
