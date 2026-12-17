@@ -74,3 +74,6 @@ mod viewport;
 
 pub use global::*;
 pub use state::*;
+
+#[cfg(test)]
+mod tests;

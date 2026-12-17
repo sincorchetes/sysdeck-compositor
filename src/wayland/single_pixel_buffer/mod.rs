@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT AND GPL-3.0-or-later
+// Copyright (c) 2017 Victor Berger, Victoria Brekenfeld and the Smithay contributors (MIT)
+// Copyright (C) 2026 Álvaro Castillo, for the changes made since the fork (GPL-3.0-or-later)
+
 //! Utilities for handling the `wp_single_pixel_buffer` protocol
 //!
 //! ## How to use it
@@ -142,3 +146,6 @@ pub fn get_single_pixel_buffer(buffer: &WlBuffer) -> Result<&SinglePixelBufferUs
         .data::<SinglePixelBufferUserData>()
         .ok_or(BufferAccessError::NotManaged)
 }
+
+#[cfg(test)]
+mod tests;

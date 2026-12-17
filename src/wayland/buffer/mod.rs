@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT AND GPL-3.0-or-later
+// Copyright (c) 2017 Victor Berger, Victoria Brekenfeld and the Smithay contributors (MIT)
+// Copyright (C) 2026 Álvaro Castillo, for the changes made since the fork (GPL-3.0-or-later)
+
 //! Buffer management traits.
 //!
 //! This module provides the [`BufferHandler`] trait to notify compositors that a
@@ -5,6 +9,11 @@
 //! Smithay has been destroyed.
 
 use wayland_server::protocol::wl_buffer;
+
+#[cfg(test)]
+pub(crate) mod raw_client;
+#[cfg(test)]
+pub(crate) mod raw_registry;
 
 /// Handler trait for associating data with a [`WlBuffer`](wayland_server::protocol::wl_buffer::WlBuffer).
 ///
