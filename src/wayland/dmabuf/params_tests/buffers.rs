@@ -57,6 +57,19 @@ fn a_format_the_global_does_not_offer_is_a_protocol_error() {
     assert_eq!(fixture.error_code(), Some(INVALID_FORMAT));
 }
 
+/// A fourcc that the `drm-fourcc` crate lists but cannot print: formatting it for the message of the
+/// error panicked, and the compositor with it
+#[test]
+fn a_format_that_is_a_fourcc_the_crate_cannot_print_is_a_protocol_error_and_not_a_panic() {
+    const BIG_ENDIAN_FLAG: u32 = 0x8000_0000;
+    let mut fixture = Fixture::new();
+    fixture.add_plane_of_a_64_pixel_square(0);
+
+    fixture.create(64, 64, BIG_ENDIAN_FLAG);
+
+    assert_eq!(fixture.error_code(), Some(INVALID_FORMAT));
+}
+
 #[test]
 fn a_size_that_is_not_positive_is_a_protocol_error() {
     for (width, height) in [(0, 64), (64, 0), (-1, 64), (64, -1), (i32::MIN, i32::MIN)] {
