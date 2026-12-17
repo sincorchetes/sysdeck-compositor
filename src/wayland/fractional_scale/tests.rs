@@ -107,7 +107,6 @@ fn a_second_fractional_scale_for_the_same_surface_is_a_protocol_error() {
 }
 
 #[test]
-#[ignore = "bug: fractional_scale_exists is an error of the manager but is posted on the wl_surface"]
 fn the_error_of_a_second_fractional_scale_is_posted_on_the_manager() {
     let mut fixture = Fixture::new();
     fixture.get_fractional_scale(SCALE_OBJECT);
