@@ -8,13 +8,11 @@ use std::{
     os::{fd::AsFd, unix::net::UnixStream},
 };
 
-use wayland_server::{
-    Client, Display,
-    backend::protocol::{Interface, MessageDesc},
-};
+use wayland_server::{Client, Display, backend::protocol::MessageDesc};
 
 use super::{
     args::{self, Target},
+    pick::{self, Object},
     rng::Rng,
     state::FuzzState,
 };
@@ -28,12 +26,8 @@ const GET_REGISTRY: u16 = 1;
 const REGISTRY: u32 = 2;
 const REGISTRY_BIND: u16 = 0;
 const REGISTRY_GLOBAL: u16 = 0;
-
-struct Object {
-    id: u32,
-    interface: &'static Interface,
-    version: u32,
-}
+const CREATE_SURFACE: u16 = 0;
+const SURFACES_AT_THE_START: usize = 8;
 
 pub(super) struct FuzzClient {
     display: Display<FuzzState>,
@@ -92,11 +86,22 @@ impl FuzzClient {
 
     /// Binds each global the compositor offers, at its newest version, so a run starts with the managers
     fn bind_every_global(&mut self) {
+        let mut compositor = None;
         for global in self.globals.clone() {
+            if global.interface == "wl_compositor" {
+                compositor = Some(self.next_id);
+            }
             let words =
                 raw_registry::bind_words(global.name, &global.interface, global.version, self.next_id);
             self.next_id += 1;
             self.write(REGISTRY, REGISTRY_BIND, &words, &[]);
+        }
+        // the requests that take a surface need several, and each protocol allows one extension per surface
+        if let Some(compositor) = compositor {
+            for _ in 0..SURFACES_AT_THE_START {
+                self.write(compositor, CREATE_SURFACE, &[self.next_id], &[]);
+                self.next_id += 1;
+            }
         }
     }
 
@@ -197,12 +202,12 @@ impl FuzzClient {
         };
         self.seen
             .extend(objects.iter().map(|object| object.interface.name));
-        let object = rng.pick(&objects);
+        let object = pick::choose(rng, &objects);
         let requests = object.interface.requests;
         if requests.is_empty() {
             return;
         }
-        let opcode = Self::opcode(rng, object);
+        let opcode = pick::opcode(rng, object);
         self.requests += 1;
 
         if object.id == REGISTRY && opcode == usize::from(REGISTRY_BIND) {
@@ -215,27 +220,6 @@ impl FuzzClient {
             if let Message::ProtocolError { code, .. } = message {
                 *self.errors.entry(format!("{sent} -> {code}")).or_default() += 1;
             }
-        }
-    }
-
-    /// The request to send: mostly one the object's version has, often one that makes a new object (the
-    /// requests that reach deep need objects to work on), now and then any at all
-    fn opcode(rng: &mut Rng, object: &Object) -> usize {
-        let requests = object.interface.requests;
-        let known: Vec<usize> = (0..requests.len())
-            .filter(|at| requests[*at].since <= object.version)
-            .collect();
-        let making: Vec<usize> = known
-            .iter()
-            .copied()
-            .filter(|at| requests[*at].child_interface.is_some())
-            .collect();
-        if rng.chance(10) || known.is_empty() {
-            rng.below(requests.len())
-        } else if !making.is_empty() && rng.chance(2) {
-            *rng.pick(&making)
-        } else {
-            *rng.pick(&known)
         }
     }
 

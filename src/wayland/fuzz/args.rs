@@ -89,7 +89,7 @@ fn object(rng: &mut Rng, expected: Option<&str>, objects: &[Target], used: &[u32
     if !others.is_empty() && !rng.chance(10) {
         candidates = others;
     }
-    match rng.below(10) {
+    match rng.below(40) {
         0 => 0,
         1 => number(rng),
         2 => rng.pick(objects).id,
