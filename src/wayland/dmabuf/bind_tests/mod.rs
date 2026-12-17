@@ -3,10 +3,6 @@
 
 //! Tests of a client that binds `zwp_linux_dmabuf_v1` through the registry, the way a real one does
 
-use std::os::fd::AsFd;
-
-use rustix::fs::{MemfdFlags, ftruncate, memfd_create};
-
 use super::feedback_tests::*;
 use super::*;
 use crate::wayland::buffer::{
@@ -154,31 +150,6 @@ fn a_version_3_client_gets_both_halves_of_a_modifier() {
 }
 
 #[test]
-fn a_plane_with_a_modifier_that_has_a_high_part_makes_a_buffer_of_that_modifier() {
-    let mut client = bound_with_a_vendor_modifier(3);
-    client.messages();
-    client.send(DMABUF, CREATE_PARAMS, &[PARAMS]);
-    let file = memfd_create("plane", MemfdFlags::CLOEXEC).unwrap();
-    ftruncate(&file, 256 * 64).unwrap();
-
-    client.send_with_fds(PARAMS, PARAMS_ADD, &[0, 0, 256, 0x0100_0000, 1], &[file.as_fd()]);
-    client.send(PARAMS, PARAMS_CREATE_IMMED, &[BUFFER, 64, 64, XRGB8888, 0]);
-
-    assert_eq!(client.protocol_error(), None);
-    assert_eq!(client.state().imported_dmabufs, 1);
-}
-
-#[test]
-fn a_client_can_destroy_the_params_it_asked_for() {
-    let mut client = bound_at(3);
-    client.send(DMABUF, CREATE_PARAMS, &[PARAMS]);
-
-    client.send(PARAMS, DESTROY, &[]);
-
-    assert_eq!(client.protocol_error(), None);
-}
-
-#[test]
 fn a_format_that_only_has_other_modifiers_is_not_sent_to_a_client_that_knows_no_modifiers() {
     let mut client = RawClient::new();
     let mut state = DmabufState::new();
@@ -242,80 +213,5 @@ fn a_client_can_destroy_the_dmabuf_object() {
     assert_eq!(client.protocol_error(), None);
 }
 
-#[test]
-fn a_buffer_made_through_the_real_objects_is_imported_and_its_destruction_is_reported() {
-    let mut client = bound_at(3);
-    client.messages();
-    client.send(DMABUF, CREATE_PARAMS, &[PARAMS]);
-    let file = memfd_create("plane", MemfdFlags::CLOEXEC).unwrap();
-    ftruncate(&file, 256 * 64).unwrap();
-    client.send_with_fds(PARAMS, PARAMS_ADD, &[0, 0, 256, 0, 0], &[file.as_fd()]);
-    client.send(PARAMS, PARAMS_CREATE_IMMED, &[BUFFER, 64, 64, ARGB8888, 0]);
-    assert_eq!(client.protocol_error(), None);
-    assert_eq!(client.state().imported_dmabufs, 1);
-    assert_eq!(client.state().destroyed_buffers, 0);
-
-    client.send(BUFFER, DESTROY, &[]);
-
-    assert_eq!(client.protocol_error(), None);
-    assert_eq!(client.state().destroyed_buffers, 1);
-}
-
-#[test]
-fn a_default_feedback_is_sent_at_once_and_forgotten_when_the_client_destroys_it() {
-    let (mut client, state, global) = bound_with_feedback();
-    client.messages();
-
-    client.send(DMABUF, GET_DEFAULT_FEEDBACK, &[FEEDBACK]);
-
-    let events = events_of(&mut client, FEEDBACK);
-    assert!(
-        events.iter().any(|(opcode, _)| *opcode == FEEDBACK_DONE),
-        "{events:?}"
-    );
-    let known = || {
-        state.globals[&global.id]
-            .known_default_feedbacks
-            .lock()
-            .unwrap()
-            .len()
-    };
-    assert_eq!(known(), 1);
-
-    client.send(FEEDBACK, DESTROY, &[]);
-
-    assert_eq!(client.protocol_error(), None);
-    assert_eq!(known(), 0);
-}
-
-#[test]
-fn a_surface_feedback_is_sent_at_once_and_forgotten_when_the_client_destroys_it() {
-    let (mut client, _state, _global) = bound_with_feedback();
-    let surface = client.surface();
-    client.messages();
-
-    client.send(
-        DMABUF,
-        GET_SURFACE_FEEDBACK,
-        &[FEEDBACK, RawClient::id_of(&surface)],
-    );
-
-    assert!(
-        events_of(&mut client, FEEDBACK)
-            .iter()
-            .any(|(opcode, _)| *opcode == FEEDBACK_DONE)
-    );
-    let instances = || {
-        compositor::with_states(&surface, |states| {
-            let state = states.data_map.get::<SurfaceDmabufFeedbackState>().unwrap();
-            let inner = state.inner.lock().unwrap();
-            inner.known_instances.len()
-        })
-    };
-    assert_eq!(instances(), 1);
-
-    client.send(FEEDBACK, DESTROY, &[]);
-
-    assert_eq!(client.protocol_error(), None);
-    assert_eq!(instances(), 0);
-}
+mod buffers;
+mod feedback;
