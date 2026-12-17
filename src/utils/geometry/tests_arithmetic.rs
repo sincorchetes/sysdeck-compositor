@@ -249,6 +249,39 @@ fn rectangles_scale_by_location_and_size() {
 }
 
 #[test]
+fn subtracting_from_a_rectangle_with_no_area_that_does_not_overlap_gives_it_back_whole() {
+    let other = R::new((0, 0).into(), (10, 10).into());
+
+    // no overlap, so the original is returned, as the documentation says, empty or not
+    let outside = R::new((50, 50).into(), (0, 0).into());
+    assert_eq!(outside.subtract_rect(other), vec![outside]);
+    let on_the_edge = R::new((10, 3).into(), (0, 0).into());
+    assert_eq!(on_the_edge.subtract_rect(other), vec![on_the_edge]);
+    let same = R::new((0, 0).into(), (0, 0).into());
+    assert_eq!(same.subtract_rect(same), vec![same]);
+}
+
+#[test]
+fn subtracting_a_rectangle_with_no_area_that_lies_inside_the_other_leaves_nothing() {
+    let other = R::new((0, 0).into(), (10, 10).into());
+    let inside = R::new((5, 5).into(), (0, 0).into());
+
+    assert_eq!(inside.subtract_rect(other), vec![]);
+}
+
+#[test]
+fn a_rectangle_with_no_width_inside_another_overlaps_it_with_an_empty_intersection() {
+    let outer = R::new((0, 0).into(), (10, 10).into());
+    let line = R::new((5, 0).into(), (0, 10).into());
+
+    // how the comparison of the edges behaves today, written down so a change of it is noticed
+    assert!(outer.overlaps(line));
+    let shared = outer.intersection(line).unwrap();
+    assert!(shared.is_empty());
+    assert_eq!(shared, line);
+}
+
+#[test]
 fn debug_output_names_the_space_and_the_fields() {
     let point = format!("{:?}", P::new(1, 2));
     assert!(point.contains("Logical") && point.contains("x: 1") && point.contains("y: 2"));
