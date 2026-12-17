@@ -189,3 +189,6 @@ fn invert_gravity_y(gravity: Gravity) -> Gravity {
         x => x,
     }
 }
+
+#[cfg(test)]
+mod tests;
