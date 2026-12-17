@@ -28,6 +28,8 @@ const GET_REGISTRY: u16 = 1;
 const REGISTRY: u32 = 2;
 const REGISTRY_BIND: u16 = 0;
 const REGISTRY_GLOBAL: u16 = 0;
+const CREATE_SURFACE: u16 = 0;
+const SURFACES_AT_THE_START: usize = 8;
 
 struct Object {
     id: u32,
@@ -92,11 +94,22 @@ impl FuzzClient {
 
     /// Binds each global the compositor offers, at its newest version, so a run starts with the managers
     fn bind_every_global(&mut self) {
+        let mut compositor = None;
         for global in self.globals.clone() {
+            if global.interface == "wl_compositor" {
+                compositor = Some(self.next_id);
+            }
             let words =
                 raw_registry::bind_words(global.name, &global.interface, global.version, self.next_id);
             self.next_id += 1;
             self.write(REGISTRY, REGISTRY_BIND, &words, &[]);
+        }
+        // the requests that take a surface need several, and each protocol allows one extension per surface
+        if let Some(compositor) = compositor {
+            for _ in 0..SURFACES_AT_THE_START {
+                self.write(compositor, CREATE_SURFACE, &[self.next_id], &[]);
+                self.next_id += 1;
+            }
         }
     }
 
@@ -197,7 +210,7 @@ impl FuzzClient {
         };
         self.seen
             .extend(objects.iter().map(|object| object.interface.name));
-        let object = rng.pick(&objects);
+        let object = Self::choose(rng, &objects);
         let requests = object.interface.requests;
         if requests.is_empty() {
             return;
@@ -215,6 +228,26 @@ impl FuzzClient {
             if let Message::ProtocolError { code, .. } = message {
                 *self.errors.entry(format!("{sent} -> {code}")).or_default() += 1;
             }
+        }
+    }
+
+    /// The object to talk to: half of the time one that can make other objects, so that the run does not
+    /// spend itself on the leaves of a long list of managers
+    fn choose<'a>(rng: &mut Rng, objects: &'a [Object]) -> &'a Object {
+        let makers: Vec<_> = objects
+            .iter()
+            .filter(|object| {
+                object
+                    .interface
+                    .requests
+                    .iter()
+                    .any(|request| request.since <= object.version && request.child_interface.is_some())
+            })
+            .collect();
+        if makers.is_empty() || rng.chance(2) {
+            rng.pick(objects)
+        } else {
+            *rng.pick(&makers)
         }
     }
 

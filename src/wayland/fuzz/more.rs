@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Álvaro Castillo
+
+//! The rest of the protocols that take a request from a client and keep state for it
+
+use super::state::FuzzState;
+use crate::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode;
+use wayland_server::{DisplayHandle, protocol::wl_surface::WlSurface};
+
+use crate::wayland::{
+    alpha_modifier::AlphaModifierState,
+    commit_timing::CommitTimingManagerState,
+    content_type::ContentTypeState,
+    fifo::FifoManagerState,
+    foreign_toplevel_list::{ForeignToplevelListHandler, ForeignToplevelListState},
+    idle_inhibit::{IdleInhibitHandler, IdleInhibitManagerState},
+    keyboard_shortcuts_inhibit::{KeyboardShortcutsInhibitHandler, KeyboardShortcutsInhibitState},
+    pointer_gestures::PointerGesturesState,
+    presentation::PresentationState,
+    shell::xdg::{
+        ToplevelSurface,
+        decoration::{XdgDecorationHandler, XdgDecorationState},
+    },
+    tablet_manager::TabletManagerState,
+    xdg_activation::{XdgActivationHandler, XdgActivationState, XdgActivationToken, XdgActivationTokenData},
+    xdg_foreign::{XdgForeignHandler, XdgForeignState},
+    xdg_system_bell::{XdgSystemBellHandler, XdgSystemBellState},
+};
+
+/// The states the compositor keeps for these protocols
+pub(super) struct More {
+    pub(super) activation: XdgActivationState,
+    pub(super) foreign: XdgForeignState,
+    pub(super) keyboard_shortcuts_inhibit: KeyboardShortcutsInhibitState,
+    pub(super) toplevel_list: ForeignToplevelListState,
+}
+
+impl More {
+    pub(super) fn new(display: &DisplayHandle) -> Self {
+        // the globals that are only offered: they stay in the display after their states drop
+        AlphaModifierState::new::<FuzzState>(display);
+        CommitTimingManagerState::new::<FuzzState>(display);
+        ContentTypeState::new::<FuzzState>(display);
+        FifoManagerState::new::<FuzzState>(display);
+        IdleInhibitManagerState::new::<FuzzState>(display);
+        PointerGesturesState::new::<FuzzState>(display);
+        PresentationState::new::<FuzzState>(display, 1);
+        TabletManagerState::new::<FuzzState>(display);
+        XdgSystemBellState::new::<FuzzState>(display);
+        XdgDecorationState::new::<FuzzState>(display);
+        Self {
+            activation: XdgActivationState::new::<FuzzState>(display),
+            foreign: XdgForeignState::new::<FuzzState>(display),
+            keyboard_shortcuts_inhibit: KeyboardShortcutsInhibitState::new::<FuzzState>(display),
+            toplevel_list: ForeignToplevelListState::new::<FuzzState>(display),
+        }
+    }
+}
+
+impl XdgActivationHandler for FuzzState {
+    fn activation_state(&mut self) -> &mut XdgActivationState {
+        &mut self.more.activation
+    }
+
+    fn request_activation(
+        &mut self,
+        _token: XdgActivationToken,
+        _data: XdgActivationTokenData,
+        _surface: WlSurface,
+    ) {
+    }
+}
+
+impl XdgDecorationHandler for FuzzState {
+    fn new_decoration(&mut self, toplevel: ToplevelSurface) {
+        toplevel.with_pending_state(|state| state.decoration_mode = Some(Mode::ServerSide));
+        toplevel.send_configure();
+    }
+
+    fn request_mode(&mut self, toplevel: ToplevelSurface, mode: Mode) {
+        toplevel.with_pending_state(|state| state.decoration_mode = Some(mode));
+        toplevel.send_configure();
+    }
+
+    fn unset_mode(&mut self, toplevel: ToplevelSurface) {
+        toplevel.with_pending_state(|state| state.decoration_mode = None);
+        toplevel.send_configure();
+    }
+
+    fn decoration_destroyed(&mut self, _toplevel: ToplevelSurface) {}
+}
+
+impl XdgForeignHandler for FuzzState {
+    fn xdg_foreign_state(&mut self) -> &mut XdgForeignState {
+        &mut self.more.foreign
+    }
+}
+
+impl KeyboardShortcutsInhibitHandler for FuzzState {
+    fn keyboard_shortcuts_inhibit_state(&mut self) -> &mut KeyboardShortcutsInhibitState {
+        &mut self.more.keyboard_shortcuts_inhibit
+    }
+}
+
+impl IdleInhibitHandler for FuzzState {
+    fn inhibit(&mut self, _surface: WlSurface) {}
+
+    fn uninhibit(&mut self, _surface: WlSurface) {}
+}
+
+impl XdgSystemBellHandler for FuzzState {
+    fn ring(&mut self, _surface: Option<WlSurface>) {}
+}
+
+impl ForeignToplevelListHandler for FuzzState {
+    fn foreign_toplevel_list_state(&mut self) -> &mut ForeignToplevelListState {
+        &mut self.more.toplevel_list
+    }
+}
