@@ -133,8 +133,11 @@ enum GlesTargetInternal<'a> {
         surface: &'a mut EGLSurface,
     },
     Texture {
-        texture: GlesTexture,
+        // The guard borrows from the texture: fields are dropped in the order they are written, so it has
+        // to come first. `bind` of a dmabuf extends its lifetime, and what keeps the texture alive then is
+        // the reference this variant holds (and the cache of the renderer), never the caller.
         sync_lock: RwLockWriteGuard<'a, TextureSync>,
+        texture: GlesTexture,
         fbo: ffi::types::GLuint,
         destruction_callback_sender: Sender<CleanupResource>,
     },

@@ -22,8 +22,10 @@ impl Bind<Dmabuf> for GlesRenderer {
 
             if let Ok(target) = self
                 .bind_texture(&texture)
-                // SAFETY: The lifetime of the target only depends on the dmabuf,
-                // as the GlesTexture is cloned internally.
+                // SAFETY: The target holds its own reference to the texture (`texture` is cloned into it),
+                // and its write guard is dropped before that reference (see `GlesTargetInternal::Texture`),
+                // so the target does not depend on the local `texture`. What is left to bound its lifetime
+                // is the dmabuf, which the target borrows.
                 .map(|tex| unsafe { std::mem::transmute::<GlesTarget<'_>, GlesTarget<'a>>(tex) })
             {
                 return Ok(target);
