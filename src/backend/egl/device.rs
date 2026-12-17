@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT AND GPL-3.0-or-later
+// Copyright (c) 2017 Victor Berger, Victoria Brekenfeld and the Smithay contributors (MIT)
+// Copyright (C) 2026 Álvaro Castillo, for the changes made since the fork (GPL-3.0-or-later)
+
 use std::{ffi::CStr, os::raw::c_void, path::PathBuf, ptr};
 
 use super::{
@@ -8,6 +12,7 @@ use super::{
 
 #[cfg(feature = "backend_drm")]
 use crate::backend::drm::{DrmNode, NodeType};
+use crate::backend::egl::driver_count;
 
 /// safe EGLDevice wrapper
 #[derive(Debug, Clone)]
@@ -51,22 +56,23 @@ impl EGLDevice {
         })
         .map_err(Error::QueryDevices)?;
 
-        let mut devices = Vec::with_capacity(device_amount as usize);
+        let reserved = driver_count::reserve(device_amount);
+        let mut devices = Vec::with_capacity(reserved);
 
         wrap_egl_call_bool(|| unsafe {
             // SAFETY:
             // - Vector used as pointer is correct size.
             // - Device amount will accommodate all available devices because we have checked the size earlier.
-            ffi::egl::QueryDevicesEXT(device_amount, devices.as_mut_ptr(), &mut device_amount)
+            ffi::egl::QueryDevicesEXT(reserved as i32, devices.as_mut_ptr(), &mut device_amount)
         })
         .map_err(Error::QueryDevices)?;
 
         // Set the length of the vec so that rust does not think it is still empty.
 
         // SAFETY:
-        // 1) the vector is pre-allocated to the same size as the amount of returned devices.
-        // 2) EGL has initialized every value in the vector.
-        unsafe { devices.set_len(device_amount as usize) };
+        // 1) no more than the elements that were reserved are kept, whatever the driver says.
+        // 2) EGL has initialized every value it said it wrote.
+        unsafe { devices.set_len(driver_count::written(device_amount, reserved)) };
 
         Ok(devices
             .into_iter()

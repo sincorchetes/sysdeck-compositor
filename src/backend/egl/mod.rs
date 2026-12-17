@@ -27,6 +27,7 @@ use std::fmt;
 pub mod context;
 pub use self::context::EGLContext;
 mod device;
+mod driver_count;
 mod error;
 pub use self::error::*;
 use crate::backend::SwapBuffersError as GraphicsSwapBuffersError;
