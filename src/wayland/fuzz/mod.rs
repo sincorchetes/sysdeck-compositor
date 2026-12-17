@@ -12,6 +12,7 @@
 //! `FUZZ_SEED=<seed> cargo test fuzz_replay` runs it again.
 
 mod args;
+mod capture;
 mod client;
 mod input;
 mod more;

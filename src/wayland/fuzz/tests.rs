@@ -78,6 +78,8 @@ fn the_client_gets_past_the_first_checks_into_the_protocols() {
         "xdg_toplevel",
         "xdg_positioner",
         "wp_viewport",
+        "ext_image_capture_source_v1",
+        "wp_color_management_surface_v1",
     ] {
         assert!(seen.contains(interface), "no run made a {interface}: {seen:?}");
     }

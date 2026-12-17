@@ -11,7 +11,7 @@ use wayland_server::{
     protocol::{wl_buffer::WlBuffer, wl_seat::WlSeat, wl_surface::WlSurface},
 };
 
-use super::{input::Input, more::More, tools::Tools};
+use super::{capture::Capture, input::Input, more::More, tools::Tools};
 use crate::{
     utils::Serial,
     wayland::{
@@ -42,6 +42,7 @@ pub(super) struct FuzzState {
     pub(super) input: Input,
     pub(super) more: More,
     pub(super) tools: Tools,
+    pub(super) capture: Capture,
 }
 
 impl FuzzState {
@@ -57,6 +58,7 @@ impl FuzzState {
             input: Input::new(display),
             more: More::new(display),
             tools: Tools::new(display),
+            capture: Capture::new(display),
         }
     }
 
