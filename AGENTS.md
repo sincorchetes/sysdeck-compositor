@@ -70,9 +70,13 @@
 
 ## Known work
 
+Measured on 2026-12-18 (the protocol fuzzer, the mutants and a read of the `unsafe`):
+
+- **`Transform::Flipped90` and `Flipped270` are inconsistent.** They are the two diagonal reflections, so each is its own inverse. The matrices of the renderer, `transform_point_in` and the rotation of the DRM planes agree on that, but `Transform::invert` answers the other one, `transform_rect_in` has the two swapped, and the table of `apply_output_transform` (`drm/compositor/helpers.rs`) does not follow the matrices either (16 of its 64 entries). Two tests are `#[ignore]`d in `utils/geometry/tests_transform.rs` and one in `renderer/transform/tests.rs`. `sysdeck-wm` never makes an output of those two (it only reads 0, 90, 180 and 270), but a client can ask for them with `wl_surface.set_buffer_transform`. A fix has to change `invert`, the rectangles and that table together, and it needs a screen to look at: it is not done.
+- The `unwrap`, `expect` and `panic!` of `drm/compositor` and `renderer/multigpu` are all invariants of the code (an `Option` that was just filled, a lock), none that a client or the hardware can reach. `src/xwayland/` is gone.
+- The fuzzer (`src/wayland/fuzz/`) offers the protocols of a client except `drm_lease` (it needs a DRM device) and what runs on a GL renderer.
+
 From a read of the code on 2026-12-15, **not measured yet**:
 
-- `RenderElement::capture_framebuffer` ends in `unimplemented!()` by default (`src/backend/renderer/element/mod.rs`): an element that says it is a framebuffer effect without implementing it takes the compositor down. It should be an error.
-- `src/backend/drm/compositor/mod.rs`, `src/backend/renderer/multigpu/mod.rs` and `src/xwayland/xwm/` have many `unwrap`, `expect` and `panic!`; see which are reachable.
 - `wp_color_management_v1` is only the protocol (`src/wayland/color_management/`); the renderers do not apply a color transform yet.
 - Open TODOs in the vulkan allocator and in the winit input (tablet events, high-resolution scroll).

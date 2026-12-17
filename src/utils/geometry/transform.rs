@@ -25,10 +25,16 @@ pub enum Transform {
     /// Plane is flipped vertically
     Flipped,
     /// Plane is flipped vertically and rotated by 90 degrees
+    ///
+    /// **Known problem:** it is the reflection on the main diagonal, so it is its own inverse, but
+    /// [`Transform::invert`] answers [`Transform::Flipped270`], and [`Transform::transform_rect_in`] gives the
+    /// result of the other diagonal. Do not use it until that is settled (`AGENTS.md`, "Known work").
     Flipped90,
     /// Plane is flipped vertically and rotated by 180 degrees
     Flipped180,
     /// Plane is flipped vertically and rotated by 270 degrees
+    ///
+    /// **Known problem:** the same as [`Transform::Flipped90`], with the other diagonal.
     Flipped270,
 }
 

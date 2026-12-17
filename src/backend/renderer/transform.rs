@@ -50,3 +50,6 @@ impl From<wayland_server::protocol::wl_output::Transform> for Transform {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
