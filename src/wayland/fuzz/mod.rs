@@ -15,6 +15,7 @@ mod args;
 mod client;
 mod input;
 mod more;
+mod pick;
 mod rng;
 mod state;
 #[cfg(test)]

@@ -8,13 +8,11 @@ use std::{
     os::{fd::AsFd, unix::net::UnixStream},
 };
 
-use wayland_server::{
-    Client, Display,
-    backend::protocol::{Interface, MessageDesc},
-};
+use wayland_server::{Client, Display, backend::protocol::MessageDesc};
 
 use super::{
     args::{self, Target},
+    pick::{self, Object},
     rng::Rng,
     state::FuzzState,
 };
@@ -30,12 +28,6 @@ const REGISTRY_BIND: u16 = 0;
 const REGISTRY_GLOBAL: u16 = 0;
 const CREATE_SURFACE: u16 = 0;
 const SURFACES_AT_THE_START: usize = 8;
-
-struct Object {
-    id: u32,
-    interface: &'static Interface,
-    version: u32,
-}
 
 pub(super) struct FuzzClient {
     display: Display<FuzzState>,
@@ -210,12 +202,12 @@ impl FuzzClient {
         };
         self.seen
             .extend(objects.iter().map(|object| object.interface.name));
-        let object = Self::choose(rng, &objects);
+        let object = pick::choose(rng, &objects);
         let requests = object.interface.requests;
         if requests.is_empty() {
             return;
         }
-        let opcode = Self::opcode(rng, object);
+        let opcode = pick::opcode(rng, object);
         self.requests += 1;
 
         if object.id == REGISTRY && opcode == usize::from(REGISTRY_BIND) {
@@ -228,47 +220,6 @@ impl FuzzClient {
             if let Message::ProtocolError { code, .. } = message {
                 *self.errors.entry(format!("{sent} -> {code}")).or_default() += 1;
             }
-        }
-    }
-
-    /// The object to talk to: half of the time one that can make other objects, so that the run does not
-    /// spend itself on the leaves of a long list of managers
-    fn choose<'a>(rng: &mut Rng, objects: &'a [Object]) -> &'a Object {
-        let makers: Vec<_> = objects
-            .iter()
-            .filter(|object| {
-                object
-                    .interface
-                    .requests
-                    .iter()
-                    .any(|request| request.since <= object.version && request.child_interface.is_some())
-            })
-            .collect();
-        if makers.is_empty() || rng.chance(2) {
-            rng.pick(objects)
-        } else {
-            *rng.pick(&makers)
-        }
-    }
-
-    /// The request to send: mostly one the object's version has, often one that makes a new object (the
-    /// requests that reach deep need objects to work on), now and then any at all
-    fn opcode(rng: &mut Rng, object: &Object) -> usize {
-        let requests = object.interface.requests;
-        let known: Vec<usize> = (0..requests.len())
-            .filter(|at| requests[*at].since <= object.version)
-            .collect();
-        let making: Vec<usize> = known
-            .iter()
-            .copied()
-            .filter(|at| requests[*at].child_interface.is_some())
-            .collect();
-        if rng.chance(10) || known.is_empty() {
-            rng.below(requests.len())
-        } else if !making.is_empty() && rng.chance(2) {
-            *rng.pick(&making)
-        } else {
-            *rng.pick(&known)
         }
     }
 
