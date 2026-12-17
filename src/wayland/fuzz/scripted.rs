@@ -87,3 +87,13 @@ fn interface_name<I: Resource>() -> &'static str {
     let interface: &Interface = I::interface();
     interface.name
 }
+
+impl FuzzClient {
+    /// Whether the compositor still has the object the client knows by `id`
+    #[cfg(test)]
+    pub(crate) fn has_object<I: Resource + 'static>(&self, id: u32) -> bool {
+        self.client
+            .object_from_protocol_id::<I>(&self.display.handle(), id)
+            .is_ok()
+    }
+}
