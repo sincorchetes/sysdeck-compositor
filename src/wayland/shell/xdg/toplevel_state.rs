@@ -219,3 +219,6 @@ impl Cacheable for SurfaceCachedState {
         *into = self;
     }
 }
+
+#[cfg(test)]
+mod tests;
