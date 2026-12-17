@@ -272,7 +272,6 @@ fn the_wayland_transform_has_the_protocol_value_of_each_transform() {
 }
 
 #[test]
-#[ignore = "bug: rounding a rectangle inwards when no whole pixel is inside builds a negative size (panics in debug)"]
 fn a_rectangle_with_no_whole_pixel_inside_rounds_down_to_an_empty_one() {
     let rect = R::new((1, 1).into(), (1, 1).into());
     let down: Rectangle<i32, Physical> = rect.to_physical_precise_down(0.2);

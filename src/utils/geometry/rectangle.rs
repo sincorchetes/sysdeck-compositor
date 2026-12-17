@@ -75,7 +75,11 @@ impl<Kind> Rectangle<f64, Kind> {
     #[inline]
     #[must_use = "this returns the result of the operation, without modifying the original"]
     pub fn to_i32_down<N: Coordinate>(self) -> Rectangle<N, Kind> {
-        Rectangle::from_extremities(self.loc.to_i32_ceil(), (self.loc + self.size).to_i32_floor())
+        let start: Point<N, Kind> = self.loc.to_i32_ceil();
+        let end: Point<N, Kind> = (self.loc + self.size).to_i32_floor();
+        // with no whole unit inside, the end would fall behind the start: the rectangle is empty instead
+        let end = Point::from((end.x.max(start.x), end.y.max(start.y)));
+        Rectangle::from_extremities(start, end)
     }
 
     /// Convert to i32 by returning the smallest integet-space rectangle encapsulating the float-based rectangle

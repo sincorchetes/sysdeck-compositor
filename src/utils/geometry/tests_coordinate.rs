@@ -122,7 +122,6 @@ fn downscale_of_an_integer_truncates_towards_zero() {
 }
 
 #[test]
-#[ignore = "bug: the downscale of a Saturating integer by zero panics, the plain integers saturate"]
 fn downscale_of_a_saturating_integer_by_zero_saturates() {
     assert_eq!(
         Coordinate::downscale(Saturating(7i32), Saturating(0)),
@@ -131,7 +130,29 @@ fn downscale_of_a_saturating_integer_by_zero_saturates() {
 }
 
 #[test]
-#[ignore = "bug: the absolute value of the minimum overflows (panics in debug)"]
 fn the_absolute_value_of_the_minimum_saturates() {
     assert_eq!(Coordinate::abs(i32::MIN), i32::MAX);
+}
+
+#[test]
+fn a_saturating_integer_keeps_the_rules_of_the_plain_one_for_downscale_and_abs() {
+    assert_eq!(
+        Coordinate::downscale(Saturating(-7i32), Saturating(0)),
+        Saturating(i32::MIN)
+    );
+    assert_eq!(
+        Coordinate::downscale(Saturating(i64::MIN), Saturating(-1)),
+        Saturating(i64::MAX)
+    );
+    assert_eq!(Coordinate::abs(Saturating(i8::MIN)), Saturating(i8::MAX));
+    assert_eq!(Coordinate::abs(Saturating(-5i16)), Saturating(5));
+}
+
+#[test]
+fn the_absolute_value_of_a_point_at_the_minimum_does_not_overflow() {
+    use super::{Logical, Point};
+
+    let size = Point::<i32, Logical>::new(i32::MIN, -3).to_size_abs();
+
+    assert_eq!((size.w, size.h), (i32::MAX, 3));
 }
