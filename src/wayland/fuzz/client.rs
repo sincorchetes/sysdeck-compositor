@@ -29,13 +29,13 @@ const REGISTRY_GLOBAL: u16 = 0;
 const CREATE_SURFACE: u16 = 0;
 const SURFACES_AT_THE_START: usize = 8;
 
-pub(super) struct FuzzClient {
-    display: Display<FuzzState>,
+pub(crate) struct FuzzClient {
+    pub(super) display: Display<FuzzState>,
     state: FuzzState,
-    client: Client,
+    pub(super) client: Client,
     peer: UnixStream,
-    globals: Vec<Global>,
-    next_id: u32,
+    pub(super) globals: Vec<Global>,
+    pub(super) next_id: u32,
     /// How many connections the compositor has ended with an error, and the client started over
     pub(super) reconnections: usize,
     pub(super) requests: usize,
@@ -46,7 +46,7 @@ pub(super) struct FuzzClient {
 }
 
 impl FuzzClient {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let display = Display::<FuzzState>::new().unwrap();
         let mut handle = display.handle();
         let state = FuzzState::new(&handle);
@@ -118,57 +118,14 @@ impl FuzzClient {
         self.errors = errors;
     }
 
-    #[cfg(test)]
-    pub(super) fn interfaces_offered(&self) -> Vec<&str> {
-        self.globals
-            .iter()
-            .map(|global| global.interface.as_str())
-            .collect()
-    }
-
-    /// Binds the global of `interface` at its newest version and returns the id of the new object
-    #[cfg(test)]
-    pub(super) fn bind_global(&mut self, interface: &str) -> u32 {
-        let global = self
-            .globals
-            .iter()
-            .find(|global| global.interface == interface)
-            .unwrap_or_else(|| panic!("{interface} is not offered"))
-            .clone();
-        let id = self.next_id;
-        self.next_id += 1;
-        let words = raw_registry::bind_words(global.name, interface, global.version, id);
-        self.write(REGISTRY, REGISTRY_BIND, &words, &[]);
-        id
-    }
-
-    /// Sends one request that makes an object and returns the id of the new object
-    #[cfg(test)]
-    pub(super) fn make(&mut self, object: u32, opcode: u16, before: &[u32], after: &[u32]) -> u32 {
-        let id = self.next_id;
-        self.next_id += 1;
-        let words: Vec<u32> = [before, &[id], after].concat();
-        self.write(object, opcode, &words, &[]);
-        id
-    }
-
-    /// The protocol error the compositor ended the connection with, if it did
-    #[cfg(test)]
-    pub(super) fn protocol_error(&mut self) -> Option<(u32, u32)> {
-        self.read().into_iter().find_map(|message| match message {
-            Message::ProtocolError { object, code } => Some((object, code)),
-            Message::Event { .. } => None,
-        })
-    }
-
-    fn write(&mut self, object: u32, opcode: u16, words: &[u32], fds: &[std::os::fd::OwnedFd]) {
+    pub(super) fn write(&mut self, object: u32, opcode: u16, words: &[u32], fds: &[std::os::fd::OwnedFd]) {
         let borrowed: Vec<_> = fds.iter().map(AsFd::as_fd).collect();
         wire::write(&self.peer, &wire::encode(object, opcode, words), &borrowed);
         self.display.dispatch_clients(&mut self.state).unwrap();
         self.display.flush_clients().unwrap();
     }
 
-    fn read(&mut self) -> Vec<Message> {
+    pub(super) fn read(&mut self) -> Vec<Message> {
         self.display.flush_clients().unwrap();
         wire::read_messages(&self.peer)
     }
