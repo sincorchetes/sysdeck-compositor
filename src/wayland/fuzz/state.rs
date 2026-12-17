@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Álvaro Castillo
+
+//! A compositor that offers a client the protocols under test and does nothing with what it asks
+
+use std::sync::Arc;
+
+use wayland_server::{
+    Client, DisplayHandle,
+    backend::{ClientData, ClientId, DisconnectReason},
+    protocol::{wl_buffer::WlBuffer, wl_seat::WlSeat, wl_surface::WlSurface},
+};
+
+use super::input::Input;
+use crate::{
+    utils::Serial,
+    wayland::{
+        buffer::BufferHandler,
+        compositor::{CompositorClientState, CompositorHandler, CompositorState},
+        fractional_scale::{FractionalScaleHandler, FractionalScaleManagerState},
+        shell::xdg::{PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState},
+        shm::{ShmHandler, ShmState},
+        single_pixel_buffer::SinglePixelBufferState,
+        viewporter::ViewporterState,
+    },
+};
+
+#[derive(Default)]
+pub(super) struct FuzzClientData {
+    compositor: CompositorClientState,
+}
+
+impl ClientData for FuzzClientData {
+    fn initialized(&self, _client_id: ClientId) {}
+    fn disconnected(&self, _client_id: ClientId, _reason: DisconnectReason) {}
+}
+
+pub(super) struct FuzzState {
+    compositor: CompositorState,
+    shm: ShmState,
+    xdg_shell: XdgShellState,
+    pub(super) input: Input,
+}
+
+impl FuzzState {
+    pub(super) fn new(display: &DisplayHandle) -> Self {
+        // the globals that are only offered: they stay in the display after their states drop
+        ViewporterState::new::<Self>(display);
+        SinglePixelBufferState::new::<Self>(display);
+        FractionalScaleManagerState::new::<Self>(display);
+        Self {
+            compositor: CompositorState::new::<Self>(display),
+            shm: ShmState::new::<Self>(display, []),
+            xdg_shell: XdgShellState::new::<Self>(display),
+            input: Input::new(display),
+        }
+    }
+
+    pub(super) fn client_data() -> Arc<FuzzClientData> {
+        Arc::new(FuzzClientData::default())
+    }
+}
+
+impl CompositorHandler for FuzzState {
+    fn compositor_state(&mut self) -> &mut CompositorState {
+        &mut self.compositor
+    }
+
+    fn client_compositor_state<'a>(&self, client: &'a Client) -> &'a CompositorClientState {
+        &client.get_data::<FuzzClientData>().unwrap().compositor
+    }
+
+    fn commit(&mut self, _surface: &WlSurface) {}
+}
+
+impl ShmHandler for FuzzState {
+    fn shm_state(&self) -> &ShmState {
+        &self.shm
+    }
+}
+
+impl BufferHandler for FuzzState {
+    fn buffer_destroyed(&mut self, _buffer: &WlBuffer) {}
+}
+
+impl FractionalScaleHandler for FuzzState {
+    fn new_fractional_scale(&mut self, _surface: WlSurface) {}
+}
+
+impl XdgShellHandler for FuzzState {
+    fn xdg_shell_state(&mut self) -> &mut XdgShellState {
+        &mut self.xdg_shell
+    }
+
+    fn new_toplevel(&mut self, _surface: ToplevelSurface) {}
+
+    fn new_popup(&mut self, _surface: PopupSurface, _positioner: PositionerState) {}
+
+    fn grab(&mut self, _surface: PopupSurface, _seat: WlSeat, _serial: Serial) {}
+
+    fn reposition_request(&mut self, _surface: PopupSurface, _positioner: PositionerState, _token: u32) {}
+}
+
+crate::delegate_dispatch2!(FuzzState);
