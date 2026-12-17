@@ -38,7 +38,16 @@ fn word_at(bytes: &[u8], at: usize) -> u32 {
     u32::from_ne_bytes(bytes[at..at + 4].try_into().unwrap())
 }
 
-fn parse_global(args: &[u8]) -> Global {
+/// The words of `wl_registry.bind`: the name of the global, the interface and version, and the new id
+pub(crate) fn bind_words(name: u32, interface: &str, version: u32, id: u32) -> Vec<u32> {
+    let mut words = vec![name];
+    words.extend(string_words(interface));
+    words.extend([version, id]);
+    words
+}
+
+/// What `wl_registry.global` says, from the arguments of the event
+pub(crate) fn parse_global(args: &[u8]) -> Global {
     let length = word_at(args, 4) as usize;
     let text = &args[8..8 + length - 1];
     Global {
@@ -79,9 +88,7 @@ impl RawClient {
 
     /// `wl_registry.bind`: makes the object `id` from the global `name`, at `version`
     pub(crate) fn bind(&mut self, registry: u32, global: &Global, version: u32, id: u32) {
-        let mut words = vec![global.name];
-        words.extend(string_words(&global.interface));
-        words.extend([version, id]);
+        let words = bind_words(global.name, &global.interface, version, id);
         self.send(registry, REGISTRY_BIND, &words);
     }
 }

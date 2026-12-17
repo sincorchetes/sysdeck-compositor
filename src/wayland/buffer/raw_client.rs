@@ -10,13 +10,10 @@
 //! (a protocol error, an event) is read back from the socket.
 
 use std::{
-    io::{IoSlice, Read, Write},
-    mem::MaybeUninit,
     os::{fd::BorrowedFd, unix::net::UnixStream},
     sync::Arc,
 };
 
-use rustix::net::{SendAncillaryBuffer, SendAncillaryMessage, SendFlags, sendmsg};
 use wayland_server::{
     Client, Display, DisplayHandle, Resource,
     backend::{ClientData, ClientId, DisconnectReason},
@@ -34,6 +31,7 @@ use crate::{
         fractional_scale::{FractionalScaleHandler, FractionalScaleManagerState},
         single_pixel_buffer::SinglePixelBufferState,
         viewporter::ViewporterState,
+        wire,
     },
 };
 
@@ -97,20 +95,7 @@ impl FractionalScaleHandler for RawState {
 
 crate::delegate_dispatch2!(RawState);
 
-/// What the server wrote to the client: an event, or the error that ends the connection
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Message {
-    /// `wl_display.error`
-    ProtocolError {
-        object: u32,
-        code: u32,
-    },
-    Event {
-        object: u32,
-        opcode: u16,
-        args: Vec<u8>,
-    },
-}
+pub(crate) use crate::wayland::wire::Message;
 
 pub(crate) struct RawClient {
     display: Display<RawState>,
@@ -190,27 +175,7 @@ impl RawClient {
 
     /// Writes one request that carries file descriptors, which travel apart from the words
     pub(crate) fn send_with_fds(&mut self, object: u32, opcode: u16, words: &[u32], fds: &[BorrowedFd<'_>]) {
-        let size = 8 + 4 * words.len();
-        let mut bytes = Vec::with_capacity(size);
-        bytes.extend_from_slice(&object.to_ne_bytes());
-        bytes.extend_from_slice(&((size as u32) << 16 | u32::from(opcode)).to_ne_bytes());
-        for word in words {
-            bytes.extend_from_slice(&word.to_ne_bytes());
-        }
-        if fds.is_empty() {
-            // a client the compositor already ended with an error cannot be written to
-            let _ = self.peer.write_all(&bytes);
-        } else {
-            let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(4))];
-            let mut ancillary = SendAncillaryBuffer::new(&mut space);
-            assert!(ancillary.push(SendAncillaryMessage::ScmRights(fds)));
-            let _ = sendmsg(
-                &self.peer,
-                &[IoSlice::new(&bytes)],
-                &mut ancillary,
-                SendFlags::empty(),
-            );
-        }
+        wire::write(&self.peer, &wire::encode(object, opcode, words), fds);
         self.display.dispatch_clients(&mut self.state).unwrap();
         self.display.flush_clients().unwrap();
     }
@@ -218,29 +183,7 @@ impl RawClient {
     /// Everything the server has written since the last call
     pub(crate) fn messages(&mut self) -> Vec<Message> {
         self.display.flush_clients().unwrap();
-        let mut raw = Vec::new();
-        let _ = self.peer.read_to_end(&mut raw);
-        let mut messages = Vec::new();
-        let mut rest = raw.as_slice();
-        while rest.len() >= 8 {
-            let object = u32::from_ne_bytes(rest[0..4].try_into().unwrap());
-            let word = u32::from_ne_bytes(rest[4..8].try_into().unwrap());
-            let (size, opcode) = ((word >> 16) as usize, (word & 0xffff) as u16);
-            if size < 8 || size > rest.len() {
-                break;
-            }
-            let args = rest[8..size].to_vec();
-            messages.push(if object == 1 && opcode == 0 {
-                Message::ProtocolError {
-                    object: u32::from_ne_bytes(args[0..4].try_into().unwrap()),
-                    code: u32::from_ne_bytes(args[4..8].try_into().unwrap()),
-                }
-            } else {
-                Message::Event { object, opcode, args }
-            });
-            rest = &rest[size..];
-        }
-        messages
+        wire::read_messages(&self.peer)
     }
 
     /// The protocol error the client was disconnected with, if any
