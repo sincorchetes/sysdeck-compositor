@@ -242,3 +242,6 @@ mod positioner_complete_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod tests;
