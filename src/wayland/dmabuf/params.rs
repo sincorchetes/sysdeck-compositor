@@ -62,7 +62,9 @@ impl DmabufParamsData {
         if !self.formats.contains_key(&format) {
             params.post_error(
                 zwp_linux_buffer_params_v1::Error::InvalidFormat,
-                format!("Format {format:?}/{:x} is not supported.", format as u32),
+                // not `{format:?}`: the crate cannot print every value it lists as a fourcc (the big-endian
+                // flag alone is one) and panics, and the value comes from the client
+                format!("Format {:x} is not supported.", format as u32),
             );
             return None;
         }
