@@ -99,8 +99,8 @@ impl<N: Coordinate, Kind> Point<N, Kind> {
         let rect = rect.into();
 
         Point {
-            x: self.x.max(rect.loc.x).min(rect.loc.x + rect.size.w),
-            y: self.y.max(rect.loc.y).min(rect.loc.y + rect.size.h),
+            x: self.x.max(rect.loc.x).min(rect.loc.x.saturating_add(rect.size.w)),
+            y: self.y.max(rect.loc.y).min(rect.loc.y.saturating_add(rect.size.h)),
             _kind: std::marker::PhantomData,
         }
     }

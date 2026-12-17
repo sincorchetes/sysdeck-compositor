@@ -122,7 +122,8 @@ macro_rules! signed_coordinate_impl {
 
             #[inline]
             fn abs(self) -> Self {
-                self.abs()
+                // the absolute value of the minimum saturates instead of overflowing
+                self.saturating_abs()
             }
 
             #[inline]
@@ -144,7 +145,8 @@ macro_rules! signed_coordinate_impl {
 
             #[inline]
             fn downscale(self, scale: Self) -> Self {
-                self / scale
+                // the same saturation as the plain integer: a zero scale does not panic
+                Saturating(<$ty as Coordinate>::downscale(self.0, scale.0))
             }
 
             #[inline]
@@ -169,7 +171,7 @@ macro_rules! signed_coordinate_impl {
 
             #[inline]
             fn abs(self) -> Self {
-                self.abs()
+                Saturating(self.0.saturating_abs())
             }
 
             #[inline]

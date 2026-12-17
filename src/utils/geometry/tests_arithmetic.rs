@@ -65,7 +65,6 @@ fn a_point_is_constrained_to_the_rectangle() {
 }
 
 #[test]
-#[ignore = "bug: constrain adds the location and the size without saturating, so it panics in debug"]
 fn constraining_to_a_rectangle_at_the_edge_of_the_range_does_not_overflow() {
     let rect = R::new((i32::MAX, 0).into(), (1, 1).into());
     assert_eq!(P::new(0, 0).constrain(rect), P::new(i32::MAX, 0));
