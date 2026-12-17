@@ -15,7 +15,6 @@ fn a_second_viewport_for_the_same_surface_is_a_protocol_error() {
 }
 
 #[test]
-#[ignore = "bug: viewport_exists is an error of wp_viewporter but is posted on the wl_surface"]
 fn the_error_of_a_second_viewport_is_posted_on_the_viewporter() {
     let mut fixture = Fixture::new();
 

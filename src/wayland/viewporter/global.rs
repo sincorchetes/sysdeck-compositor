@@ -62,7 +62,7 @@ where
         &self,
         _state: &mut D,
         _client: &wayland_server::Client,
-        _resource: &wp_viewporter::WpViewporter,
+        resource: &wp_viewporter::WpViewporter,
         request: <wp_viewporter::WpViewporter as wayland_server::Resource>::Request,
         _dhandle: &DisplayHandle,
         data_init: &mut wayland_server::DataInit<'_, D>,
@@ -78,7 +78,8 @@ where
                 });
 
                 if already_has_viewport {
-                    surface.post_error(
+                    // the error belongs to `wp_viewporter`, so it is posted on it and not on the surface
+                    resource.post_error(
                         wp_viewporter::Error::ViewportExists,
                         "the surface already has a viewport object associated",
                     );
