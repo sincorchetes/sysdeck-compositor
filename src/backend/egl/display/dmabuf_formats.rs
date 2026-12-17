@@ -5,6 +5,7 @@
 //! The dmabuf formats of an EGL display
 
 use super::*;
+use crate::backend::egl::driver_count;
 
 pub(super) fn get_dmabuf_formats(
     display: &ffi::egl::types::EGLDisplay,
@@ -31,17 +32,19 @@ pub(super) fn get_dmabuf_formats(
             if num == 0 {
                 return Ok((FormatSet::default(), FormatSet::default()));
             }
-            let mut formats: Vec<u32> = Vec::with_capacity(num as usize);
+            let reserved = driver_count::reserve(num);
+            let mut formats: Vec<u32> = Vec::with_capacity(reserved);
             wrap_egl_call_bool(|| unsafe {
                 ffi::egl::QueryDmaBufFormatsEXT(
                     *display,
-                    num,
+                    reserved as i32,
                     formats.as_mut_ptr() as *mut _,
                     &mut num as *mut _,
                 )
             })?;
+            // SAFETY: the driver wrote `num` elements of the `reserved` ones, and no more than that is kept.
             unsafe {
-                formats.set_len(num as usize);
+                formats.set_len(driver_count::written(num, reserved));
             }
             formats
                 .into_iter()
@@ -89,23 +92,26 @@ pub(super) fn get_dmabuf_formats(
         };
 
         if num != 0 {
-            let mut mods: Vec<u64> = Vec::with_capacity(num as usize);
-            let mut external: Vec<ffi::egl::types::EGLBoolean> = Vec::with_capacity(num as usize);
+            let reserved = driver_count::reserve(num);
+            let mut mods: Vec<u64> = Vec::with_capacity(reserved);
+            let mut external: Vec<ffi::egl::types::EGLBoolean> = Vec::with_capacity(reserved);
 
             wrap_egl_call_bool(|| unsafe {
                 ffi::egl::QueryDmaBufModifiersEXT(
                     *display,
                     fourcc as i32,
-                    num,
+                    reserved as i32,
                     mods.as_mut_ptr(),
                     external.as_mut_ptr(),
                     &mut num as *mut _,
                 )
             })?;
 
+            // SAFETY: the driver wrote `num` elements of the `reserved` ones, and no more than that is kept.
+            let written = driver_count::written(num, reserved);
             unsafe {
-                mods.set_len(num as usize);
-                external.set_len(num as usize);
+                mods.set_len(written);
+                external.set_len(written);
             }
 
             for (modifier, external_only) in mods.into_iter().zip(external) {

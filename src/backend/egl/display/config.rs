@@ -5,6 +5,7 @@
 //! Choosing a config and reading its pixel format
 
 use super::*;
+use crate::backend::egl::driver_count;
 
 impl EGLDisplay {
     /// Finds a compatible EGLConfig for a given set of requirements
@@ -78,19 +79,21 @@ impl EGLDisplay {
             return Err(Error::NoAvailablePixelFormat);
         }
 
-        let mut config_ids: Vec<ffi::egl::types::EGLConfig> = Vec::with_capacity(num_configs as usize);
+        let reserved = driver_count::reserve(num_configs);
+        let mut config_ids: Vec<ffi::egl::types::EGLConfig> = Vec::with_capacity(reserved);
         wrap_egl_call_bool(|| unsafe {
             ffi::egl::ChooseConfig(
                 **self.display,
                 descriptor.as_ptr(),
                 config_ids.as_mut_ptr(),
-                num_configs,
+                reserved as i32,
                 &mut num_configs,
             )
         })
         .map_err(Error::ConfigFailed)?;
+        // SAFETY: the driver wrote `num_configs` elements of the `reserved` ones, and no more than that is kept.
         unsafe {
-            config_ids.set_len(num_configs as usize);
+            config_ids.set_len(driver_count::written(num_configs, reserved));
         }
 
         if config_ids.is_empty() {
