@@ -96,4 +96,18 @@ impl FuzzClient {
             .object_from_protocol_id::<I>(&self.display.handle(), id)
             .is_ok()
     }
+
+    /// The ids of the objects of `interface` the client has, oldest first
+    #[cfg(test)]
+    pub(crate) fn objects_of(&self, interface: &str) -> Vec<u32> {
+        let mut ids: Vec<u32> = self
+            .objects()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|object| object.interface.name == interface)
+            .map(|object| object.id)
+            .collect();
+        ids.sort_unstable();
+        ids
+    }
 }

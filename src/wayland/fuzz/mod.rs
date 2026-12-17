@@ -15,10 +15,13 @@ mod args;
 mod capture;
 pub(crate) mod client;
 mod input;
+mod intents;
 mod more;
 mod pick;
+mod reads;
 mod rng;
 mod scripted;
+mod shells;
 mod state;
 #[cfg(test)]
 mod tests;
