@@ -75,16 +75,7 @@ pub fn send_toplevel_configure(
 ) {
     let data = resource.data::<XdgShellSurfaceUserData>().unwrap();
     let (width, height) = configure.state.size.unwrap_or_default().into();
-    // convert the Vec<State> (which is really a Vec<u32>) into Vec<u8>
-    let states = {
-        let mut states: Vec<xdg_toplevel::State> =
-            configure.state.states.into_filtered_states(resource.version());
-        let ptr = states.as_mut_ptr();
-        let len = states.len();
-        let cap = states.capacity();
-        ::std::mem::forget(states);
-        unsafe { Vec::from_raw_parts(ptr as *mut u8, len * 4, cap * 4) }
-    };
+    let states = words_as_bytes(configure.state.states.into_filtered_states(resource.version()));
     let serial = configure.serial;
 
     // send bounds if requested
@@ -95,19 +86,7 @@ pub fn send_toplevel_configure(
 
     // send the capabilities if requested
     if send_capabilities && resource.version() >= xdg_toplevel::EVT_WM_CAPABILITIES_SINCE {
-        let mut capabilities = configure
-            .state
-            .capabilities
-            .capabilities()
-            .copied()
-            .collect::<Vec<_>>();
-        let capabilities = {
-            let ptr = capabilities.as_mut_ptr();
-            let len = capabilities.len();
-            let cap = capabilities.capacity();
-            ::std::mem::forget(capabilities);
-            unsafe { Vec::from_raw_parts(ptr as *mut u8, len * 4, cap * 4) }
-        };
+        let capabilities = words_as_bytes(configure.state.capabilities.capabilities().copied());
         resource.wm_capabilities(capabilities);
     }
 
@@ -118,3 +97,16 @@ pub fn send_toplevel_configure(
     // The configure as finished
     data.xdg_surface.configure(serial.into());
 }
+
+/// The bytes of an array of enum values, each a 32-bit word, as the wire carries them
+///
+/// The wire format of an `array` is the bytes of the words in the order of the machine.
+fn words_as_bytes<T: Into<u32>>(values: impl IntoIterator<Item = T>) -> Vec<u8> {
+    values
+        .into_iter()
+        .flat_map(|value| value.into().to_ne_bytes())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests;

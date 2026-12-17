@@ -24,6 +24,7 @@ use crate::{
         viewporter::ViewporterState,
     },
 };
+use wayland_protocols::xdg::shell::server::xdg_toplevel;
 
 #[derive(Default)]
 pub(super) struct FuzzClientData {
@@ -98,7 +99,15 @@ impl XdgShellHandler for FuzzState {
         &mut self.xdg_shell
     }
 
-    fn new_toplevel(&mut self, _surface: ToplevelSurface) {}
+    fn new_toplevel(&mut self, surface: ToplevelSurface) {
+        // what a compositor does with a new window: gives it a size and the focus, and configures it
+        surface.with_pending_state(|state| {
+            state.size = Some((800, 600).into());
+            state.bounds = Some((1920, 1080).into());
+            state.states.set(xdg_toplevel::State::Activated);
+        });
+        surface.send_configure();
+    }
 
     fn new_popup(&mut self, _surface: PopupSurface, _positioner: PositionerState) {}
 

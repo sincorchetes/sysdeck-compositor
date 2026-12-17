@@ -13,11 +13,12 @@
 
 mod args;
 mod capture;
-mod client;
+pub(crate) mod client;
 mod input;
 mod more;
 mod pick;
 mod rng;
+mod scripted;
 mod state;
 #[cfg(test)]
 mod tests;
