@@ -22,6 +22,10 @@ fn a_plane_with_a_modifier_that_has_a_high_part_makes_a_buffer_of_that_modifier(
 
     assert_eq!(client.protocol_error(), None);
     assert_eq!(client.state().imported_dmabufs, 1);
+    assert_eq!(
+        client.state().imported_modifier,
+        Some(Modifier::from(VENDOR_MODIFIER))
+    );
 }
 
 #[test]

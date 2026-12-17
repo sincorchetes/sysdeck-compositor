@@ -24,7 +24,7 @@ use wayland_server::{
 };
 
 use crate::{
-    backend::allocator::{Format, Fourcc, Modifier, dmabuf::Dmabuf},
+    backend::allocator::{Buffer, Format, Fourcc, Modifier, dmabuf::Dmabuf},
     wayland::{
         buffer::BufferHandler,
         compositor::{
@@ -55,6 +55,8 @@ pub(crate) struct RawState {
     pub(crate) dmabuf: DmabufState,
     pub(crate) dmabuf_global: DmabufGlobal,
     pub(crate) imported_dmabufs: usize,
+    /// The modifier of the last buffer the client asked to import
+    pub(crate) imported_modifier: Option<Modifier>,
 }
 
 impl DmabufHandler for RawState {
@@ -62,8 +64,9 @@ impl DmabufHandler for RawState {
         &mut self.dmabuf
     }
 
-    fn dmabuf_imported(&mut self, _global: &DmabufGlobal, _dmabuf: Dmabuf, notifier: ImportNotifier) {
+    fn dmabuf_imported(&mut self, _global: &DmabufGlobal, dmabuf: Dmabuf, notifier: ImportNotifier) {
         self.imported_dmabufs += 1;
+        self.imported_modifier = Some(Buffer::format(&dmabuf).modifier);
         let _ = notifier.successful::<RawState>();
     }
 }
@@ -139,6 +142,7 @@ impl RawClient {
             dmabuf,
             dmabuf_global,
             imported_dmabufs: 0,
+            imported_modifier: None,
         };
         let (server_end, peer) = UnixStream::pair().unwrap();
         peer.set_nonblocking(true).unwrap();
