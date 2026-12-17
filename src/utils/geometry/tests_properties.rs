@@ -57,7 +57,10 @@ proptest! {
         if let Some(shared) = ab {
             prop_assert!(a.contains_rect(shared));
             prop_assert!(b.contains_rect(shared));
-            prop_assert!(!shared.is_empty());
+            // a rectangle with no area inside the other still "overlaps" it, with an empty intersection
+            if !a.is_empty() && !b.is_empty() {
+                prop_assert!(!shared.is_empty());
+            }
         }
     }
 
@@ -89,6 +92,8 @@ proptest! {
     fn subtracting_leaves_disjoint_pieces_that_make_up_the_difference(
         a in small_rect(), b in small_rect()
     ) {
+        // rectangles with no area are left out: they are returned as they are (see the tests of the empty ones)
+        prop_assume!(!a.is_empty() && !b.is_empty());
         let pieces = a.subtract_rect(b);
         let area = |r: &R| i64::from(r.size.w) * i64::from(r.size.h);
         let shared = a.intersection(b).map(|r| area(&r)).unwrap_or(0);
