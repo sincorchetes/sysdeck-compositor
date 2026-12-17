@@ -160,6 +160,11 @@ impl RawClient {
     pub(crate) fn state(&self) -> &RawState {
         &self.state
     }
+
+    pub(crate) fn state_mut(&mut self) -> &mut RawState {
+        &mut self.state
+    }
+
     /// A surface the way `wl_compositor.create_surface` leaves it
     pub(crate) fn surface(&self) -> WlSurface {
         let surface = self

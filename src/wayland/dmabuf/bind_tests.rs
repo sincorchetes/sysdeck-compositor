@@ -119,8 +119,63 @@ fn a_version_3_client_gets_the_modifiers_of_each_format_and_no_format_event() {
 fn a_version_4_client_gets_no_format_events() {
     let (mut client, _state, _global) = bound_with_feedback();
 
+    // nothing at all: no event, and no error either
+    assert_eq!(client.messages(), vec![]);
+}
+
+const VENDOR_MODIFIER: u64 = 0x0100_0000_0000_0001;
+const XRGB8888: u32 = 0x3432_5258;
+
+/// A client that bound, at `version`, a global that offers one format with a modifier that has a high part
+fn bound_with_a_vendor_modifier(version: u32) -> RawClient {
+    let mut client = RawClient::new();
+    let format = Format {
+        code: Fourcc::Xrgb8888,
+        modifier: Modifier::from(VENDOR_MODIFIER),
+    };
+    // in the state of the fake compositor, so that it knows the global when a buffer is imported
+    let handle = client.handle();
+    client
+        .state_mut()
+        .dmabuf
+        .create_global::<RawState>(&handle, [format]);
+    let global = dmabuf_globals(&mut client).pop().unwrap();
+    client.bind(REGISTRY, &global, version, DMABUF);
+    client
+}
+
+#[test]
+fn a_version_3_client_gets_both_halves_of_a_modifier() {
+    let mut client = bound_with_a_vendor_modifier(3);
+
+    let events = events_of(&mut client, DMABUF);
+
+    assert_eq!(events, vec![(MODIFIER, vec![XRGB8888, 0x0100_0000, 1])]);
+}
+
+#[test]
+fn a_plane_with_a_modifier_that_has_a_high_part_makes_a_buffer_of_that_modifier() {
+    let mut client = bound_with_a_vendor_modifier(3);
+    client.messages();
+    client.send(DMABUF, CREATE_PARAMS, &[PARAMS]);
+    let file = memfd_create("plane", MemfdFlags::CLOEXEC).unwrap();
+    ftruncate(&file, 256 * 64).unwrap();
+
+    client.send_with_fds(PARAMS, PARAMS_ADD, &[0, 0, 256, 0x0100_0000, 1], &[file.as_fd()]);
+    client.send(PARAMS, PARAMS_CREATE_IMMED, &[BUFFER, 64, 64, XRGB8888, 0]);
+
     assert_eq!(client.protocol_error(), None);
-    assert_eq!(events_of(&mut client, DMABUF), vec![]);
+    assert_eq!(client.state().imported_dmabufs, 1);
+}
+
+#[test]
+fn a_client_can_destroy_the_params_it_asked_for() {
+    let mut client = bound_at(3);
+    client.send(DMABUF, CREATE_PARAMS, &[PARAMS]);
+
+    client.send(PARAMS, DESTROY, &[]);
+
+    assert_eq!(client.protocol_error(), None);
 }
 
 #[test]
