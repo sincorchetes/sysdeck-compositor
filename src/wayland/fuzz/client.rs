@@ -28,6 +28,9 @@ const REGISTRY_BIND: u16 = 0;
 const REGISTRY_GLOBAL: u16 = 0;
 const CREATE_SURFACE: u16 = 0;
 const SURFACES_AT_THE_START: usize = 8;
+const CREATE_POOL: u16 = 0;
+const CREATE_BUFFER: u16 = 0;
+const POOL_SIZE: u32 = 8192;
 
 pub(crate) struct FuzzClient {
     pub(super) display: Display<FuzzState>,
@@ -87,9 +90,12 @@ impl FuzzClient {
     /// Binds each global the compositor offers, at its newest version, so a run starts with the managers
     fn bind_every_global(&mut self) {
         let mut compositor = None;
+        let mut shm = None;
         for global in self.globals.clone() {
-            if global.interface == "wl_compositor" {
-                compositor = Some(self.next_id);
+            match global.interface.as_str() {
+                "wl_compositor" => compositor = Some(self.next_id),
+                "wl_shm" => shm = Some(self.next_id),
+                _ => {}
             }
             let words =
                 raw_registry::bind_words(global.name, &global.interface, global.version, self.next_id);
@@ -102,6 +108,32 @@ impl FuzzClient {
                 self.write(compositor, CREATE_SURFACE, &[self.next_id], &[]);
                 self.next_id += 1;
             }
+        }
+        if let Some(shm) = shm {
+            self.seed_buffers(shm);
+        }
+    }
+
+    /// Makes a pool and two buffers that are valid, because a surface only gets as far as its pixels
+    /// when a request names a buffer that exists, and a random size and stride seldom make one
+    fn seed_buffers(&mut self, shm: u32) {
+        let Ok(file) = tempfile::tempfile() else { return };
+        if file.set_len(POOL_SIZE as u64).is_err() {
+            return;
+        }
+        let pool = self.next_id;
+        self.next_id += 1;
+        self.write(
+            shm,
+            CREATE_POOL,
+            &[pool, POOL_SIZE],
+            &[std::os::fd::OwnedFd::from(file)],
+        );
+        for offset in [0, POOL_SIZE / 2] {
+            let buffer = self.next_id;
+            self.next_id += 1;
+            // 16 by 16 pixels of 4 bytes, in the format 0 (argb8888)
+            self.write(pool, CREATE_BUFFER, &[buffer, offset, 16, 16, 64, 0], &[]);
         }
     }
 
@@ -131,7 +163,7 @@ impl FuzzClient {
     }
 
     /// The objects the compositor says this client has, or `None` once it has ended the connection
-    fn objects(&self) -> Option<Vec<Object>> {
+    pub(super) fn objects(&self) -> Option<Vec<Object>> {
         let handle = self.display.handle();
         let backend = handle.backend_handle();
         let mut ids = Vec::new();
@@ -159,6 +191,12 @@ impl FuzzClient {
         };
         self.seen
             .extend(objects.iter().map(|object| object.interface.name));
+        if rng.chance(12) {
+            self.requests += 1;
+            self.show(rng);
+            self.read();
+            return;
+        }
         let object = pick::choose(rng, &objects);
         let requests = object.interface.requests;
         if requests.is_empty() {

@@ -11,7 +11,9 @@ use wayland_server::{
     protocol::{wl_buffer::WlBuffer, wl_seat::WlSeat, wl_surface::WlSurface},
 };
 
-use super::{capture::Capture, input::Input, more::More, tools::Tools};
+use super::{
+    capture::Capture, input::Input, more::More, reads::read_committed_buffer, shells::Shells, tools::Tools,
+};
 use crate::{
     utils::Serial,
     wayland::{
@@ -43,6 +45,7 @@ pub(super) struct FuzzState {
     pub(super) input: Input,
     pub(super) more: More,
     pub(super) tools: Tools,
+    pub(super) shells: Shells,
     pub(super) capture: Capture,
 }
 
@@ -59,6 +62,7 @@ impl FuzzState {
             input: Input::new(display),
             more: More::new(display),
             tools: Tools::new(display),
+            shells: Shells::new(display),
             capture: Capture::new(display),
         }
     }
@@ -77,7 +81,9 @@ impl CompositorHandler for FuzzState {
         &client.get_data::<FuzzClientData>().unwrap().compositor
     }
 
-    fn commit(&mut self, _surface: &WlSurface) {}
+    fn commit(&mut self, surface: &WlSurface) {
+        read_committed_buffer(surface);
+    }
 }
 
 impl ShmHandler for FuzzState {

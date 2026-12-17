@@ -80,9 +80,15 @@ fn the_client_gets_past_the_first_checks_into_the_protocols() {
         "wp_viewport",
         "ext_image_capture_source_v1",
         "wp_color_management_surface_v1",
+        "zwlr_layer_surface_v1",
+        "wp_linux_drm_syncobj_surface_v1",
     ] {
         assert!(seen.contains(interface), "no run made a {interface}: {seen:?}");
     }
+    assert!(
+        super::reads::BUFFERS_READ.load(std::sync::atomic::Ordering::Relaxed) > 0,
+        "no run committed a buffer the compositor could read"
+    );
 }
 
 #[test]
@@ -115,4 +121,20 @@ proptest! {
 
         prop_assert!(finished.is_some(), "seed {seed} panicked or did not finish in time");
     }
+}
+
+#[test]
+fn a_surface_that_commits_a_buffer_of_the_seeded_pool_has_its_pixels_read() {
+    use std::sync::atomic::Ordering;
+
+    let mut client = FuzzClient::new();
+    let surface = client.objects_of("wl_surface")[0];
+    let buffer = client.objects_of("wl_buffer")[0];
+    let before = super::reads::BUFFERS_READ.load(Ordering::Relaxed);
+
+    client.send(surface, 1, &[buffer, 0, 0]);
+    client.send(surface, 6, &[]);
+
+    assert_eq!(client.protocol_error(), None);
+    assert!(super::reads::BUFFERS_READ.load(Ordering::Relaxed) > before);
 }
