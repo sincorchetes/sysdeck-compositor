@@ -30,7 +30,10 @@ mod seat_api;
 mod seat_input;
 pub(crate) mod selection;
 mod session_lock;
+#[cfg(test)]
+pub(crate) use more::IdleCall;
 pub(crate) use more_api::ActivationCall;
+mod small_api;
 pub(crate) use session_lock::{LOCK_SURFACE_SIZE, LockCall};
 pub(crate) use text_input::TextCall;
 pub(crate) use xdg::XdgCall;

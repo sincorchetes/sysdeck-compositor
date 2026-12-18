@@ -92,7 +92,7 @@ where
         &self,
         _state: &mut D,
         _client: &wayland_server::Client,
-        _resource: &WpCommitTimingManagerV1,
+        resource: &WpCommitTimingManagerV1,
         request: wp_commit_timing_manager_v1::Request,
         _dhandle: &DisplayHandle,
         data_init: &mut DataInit<'_, D>,
@@ -109,7 +109,8 @@ where
 
                 // The protocol mandates that only a single commit timer object is associated with a surface at all times
                 if has_active_commit_timer {
-                    surface.post_error(
+                    // the error belongs to `wp_commit_timing_manager_v1`, so it is posted on it and not on the surface
+                    resource.post_error(
                         wp_commit_timing_manager_v1::Error::CommitTimerExists,
                         "the surface has already a commit timer object associated",
                     );

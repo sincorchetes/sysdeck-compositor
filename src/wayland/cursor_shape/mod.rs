@@ -142,3 +142,6 @@ mod manager;
 
 pub use device::*;
 pub use manager::*;
+
+#[cfg(test)]
+mod wire_tests;

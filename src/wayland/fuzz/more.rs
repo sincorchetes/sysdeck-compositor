@@ -6,7 +6,7 @@
 use super::state::FuzzState;
 use super::xdg::XdgCall;
 use crate::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode;
-use wayland_server::{DisplayHandle, protocol::wl_surface::WlSurface};
+use wayland_server::{DisplayHandle, Resource, protocol::wl_surface::WlSurface};
 
 use crate::wayland::{
     alpha_modifier::AlphaModifierState,
@@ -38,6 +38,15 @@ pub(super) struct More {
     pub(super) activation_calls: Vec<super::more_api::ActivationCall>,
     /// Whether the compositor refuses the tokens clients make
     pub(super) reject_tokens: bool,
+    /// What the clients did with idle inhibitors
+    pub(super) idle_calls: Vec<IdleCall>,
+}
+
+/// A call of the compositor for an idle inhibitor, with the protocol id of the surface
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum IdleCall {
+    Inhibit(u32),
+    Uninhibit(u32),
 }
 
 impl More {
@@ -60,6 +69,7 @@ impl More {
             toplevel_list: ForeignToplevelListState::new::<FuzzState>(display),
             activation_calls: Vec::new(),
             reject_tokens: false,
+            idle_calls: Vec::new(),
         }
     }
 }
@@ -130,9 +140,17 @@ impl KeyboardShortcutsInhibitHandler for FuzzState {
 }
 
 impl IdleInhibitHandler for FuzzState {
-    fn inhibit(&mut self, _surface: WlSurface) {}
+    fn inhibit(&mut self, surface: WlSurface) {
+        self.more
+            .idle_calls
+            .push(IdleCall::Inhibit(surface.id().protocol_id()));
+    }
 
-    fn uninhibit(&mut self, _surface: WlSurface) {}
+    fn uninhibit(&mut self, surface: WlSurface) {
+        self.more
+            .idle_calls
+            .push(IdleCall::Uninhibit(surface.id().protocol_id()));
+    }
 }
 
 impl XdgSystemBellHandler for FuzzState {
