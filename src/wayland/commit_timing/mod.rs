@@ -113,3 +113,6 @@ mod timer;
 pub use manager::*;
 pub use state::*;
 pub use timer::*;
+
+#[cfg(test)]
+mod wire_tests;

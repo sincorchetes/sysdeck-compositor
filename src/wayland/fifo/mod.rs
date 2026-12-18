@@ -107,3 +107,6 @@ mod state;
 pub use manager::*;
 pub use object::*;
 pub use state::*;
+
+#[cfg(test)]
+mod wire_tests;
