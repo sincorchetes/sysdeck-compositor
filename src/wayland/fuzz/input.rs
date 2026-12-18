@@ -7,7 +7,7 @@ use wayland_server::{DisplayHandle, protocol::wl_surface::WlSurface};
 
 use super::state::FuzzState;
 use crate::{
-    input::{SeatHandler, SeatState, tablet::TabletSeatHandler},
+    input::{SeatHandler, SeatState, pointer::CursorImageStatus, tablet::TabletSeatHandler},
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
     wayland::{
         cursor_shape::CursorShapeManagerState,
@@ -27,6 +27,8 @@ pub(super) struct Input {
     pub(super) seat_state: SeatState<FuzzState>,
     pub(super) data_device: DataDeviceState,
     pub(super) primary_selection: PrimarySelectionState,
+    /// The cursor images the clients asked for
+    pub(super) cursor: Vec<CursorImageStatus>,
 }
 
 impl Input {
@@ -65,6 +67,7 @@ impl Input {
             seat_state,
             data_device: DataDeviceState::new::<FuzzState>(display),
             primary_selection: PrimarySelectionState::new::<FuzzState>(display),
+            cursor: Vec::new(),
         }
     }
 }
@@ -73,6 +76,10 @@ impl SeatHandler for FuzzState {
     type KeyboardFocus = WlSurface;
     type PointerFocus = WlSurface;
     type TouchFocus = WlSurface;
+
+    fn cursor_image(&mut self, _seat: &crate::input::Seat<Self>, image: CursorImageStatus) {
+        self.input.cursor.push(image);
+    }
 
     fn seat_state(&mut self) -> &mut SeatState<Self> {
         &mut self.input.seat_state

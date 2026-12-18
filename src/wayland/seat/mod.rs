@@ -109,6 +109,8 @@ use super::compositor::CompositorHandler;
 mod focus;
 mod seat_dispatch;
 mod seat_state;
+#[cfg(test)]
+mod wire_tests;
 
 pub use focus::*;
 pub use seat_dispatch::*;

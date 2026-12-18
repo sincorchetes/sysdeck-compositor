@@ -22,6 +22,8 @@ mod pick;
 mod reads;
 mod rng;
 mod scripted;
+mod seat_api;
+mod seat_input;
 pub(crate) mod selection;
 mod selection_client;
 mod shells;
