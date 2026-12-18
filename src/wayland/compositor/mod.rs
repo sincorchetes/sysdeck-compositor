@@ -150,6 +150,8 @@ mod state;
 mod surface_fns;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wire_tests;
 
 pub use attributes::*;
 pub use handler::*;

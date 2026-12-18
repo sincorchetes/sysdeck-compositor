@@ -26,6 +26,7 @@ pub(crate) mod selection;
 mod selection_client;
 mod shells;
 mod state;
+mod surfaces;
 #[cfg(test)]
 mod tests;
 mod tools;

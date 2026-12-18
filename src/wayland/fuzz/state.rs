@@ -13,7 +13,7 @@ use wayland_server::{
 
 use super::{
     capture::Capture, input::Input, more::More, reads::read_committed_buffer, selection::Selection,
-    shells::Shells, tools::Tools,
+    shells::Shells, surfaces::Surfaces, tools::Tools,
 };
 use crate::{
     utils::Serial,
@@ -49,6 +49,7 @@ pub(super) struct FuzzState {
     pub(super) shells: Shells,
     pub(super) capture: Capture,
     pub(super) selection: Selection,
+    pub(super) surfaces: Surfaces,
 }
 
 impl FuzzState {
@@ -60,7 +61,7 @@ impl FuzzState {
         let input = Input::new(display);
         let selection = Selection::new(display, &input.primary_selection);
         Self {
-            compositor: CompositorState::new::<Self>(display),
+            compositor: CompositorState::new_v6::<Self>(display),
             shm: ShmState::new::<Self>(display, []),
             xdg_shell: XdgShellState::new::<Self>(display),
             input,
@@ -69,6 +70,7 @@ impl FuzzState {
             shells: Shells::new(display),
             capture: Capture::new(display),
             selection,
+            surfaces: Surfaces::default(),
         }
     }
 
@@ -86,8 +88,21 @@ impl CompositorHandler for FuzzState {
         &client.get_data::<FuzzClientData>().unwrap().compositor
     }
 
+    fn new_surface(&mut self, surface: &WlSurface) {
+        self.surfaces.created.push(surface.clone());
+    }
+
+    fn new_subsurface(&mut self, surface: &WlSurface, parent: &WlSurface) {
+        self.surfaces.subsurfaces.push((surface.clone(), parent.clone()));
+    }
+
     fn commit(&mut self, surface: &WlSurface) {
+        self.surfaces.committed.push(surface.clone());
         read_committed_buffer(surface);
+    }
+
+    fn destroyed(&mut self, _surface: &WlSurface) {
+        self.surfaces.destroyed += 1;
     }
 }
 
