@@ -22,6 +22,8 @@ mod pick;
 mod reads;
 mod rng;
 mod scripted;
+pub(crate) mod selection;
+mod selection_client;
 mod shells;
 mod state;
 #[cfg(test)]

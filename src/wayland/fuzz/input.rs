@@ -15,8 +15,7 @@ use crate::{
         pointer_constraints::{PointerConstraintsHandler, PointerConstraintsState},
         relative_pointer::RelativePointerManagerState,
         selection::{
-            SelectionHandler,
-            data_device::{DataDeviceHandler, DataDeviceState, WaylandDndGrabHandler},
+            data_device::{DataDeviceHandler, DataDeviceState},
             primary_selection::{PrimarySelectionHandler, PrimarySelectionState},
         },
         text_input::{TextInputActivation, TextInputManagerState},
@@ -89,12 +88,6 @@ impl OutputHandler for FuzzState {}
 impl TextInputActivation for FuzzState {}
 
 impl PointerConstraintsHandler for FuzzState {}
-
-impl SelectionHandler for FuzzState {
-    type SelectionUserData = ();
-}
-
-impl WaylandDndGrabHandler for FuzzState {}
 
 impl DataDeviceHandler for FuzzState {
     fn data_device_state(&mut self) -> &mut DataDeviceState {

@@ -16,14 +16,6 @@ use crate::{
         security_context::{
             SecurityContext, SecurityContextHandler, SecurityContextListenerSource, SecurityContextState,
         },
-        selection::{
-            ext_data_control::{
-                DataControlHandler as ExtDataControlHandler, DataControlState as ExtDataControlState,
-            },
-            wlr_data_control::{
-                DataControlHandler as WlrDataControlHandler, DataControlState as WlrDataControlState,
-            },
-        },
         session_lock::{SessionLockHandler, SessionLockManagerState, SessionLocker},
         virtual_keyboard::{VirtualKeyboardHandler, VirtualKeyboardManagerState},
     },
@@ -31,8 +23,6 @@ use crate::{
 
 /// The states the compositor keeps for these protocols
 pub(super) struct Tools {
-    pub(super) ext_data_control: ExtDataControlState,
-    pub(super) wlr_data_control: WlrDataControlState,
     pub(super) session_lock: SessionLockManagerState,
     pub(super) dmabuf: DmabufState,
 }
@@ -53,23 +43,9 @@ impl Tools {
             }],
         );
         Self {
-            ext_data_control: ExtDataControlState::new::<FuzzState, _>(display, None, |_| true),
-            wlr_data_control: WlrDataControlState::new::<FuzzState, _>(display, None, |_| true),
             session_lock: SessionLockManagerState::new::<FuzzState, _>(display, |_| true),
             dmabuf,
         }
-    }
-}
-
-impl ExtDataControlHandler for FuzzState {
-    fn data_control_state(&mut self) -> &mut ExtDataControlState {
-        &mut self.tools.ext_data_control
-    }
-}
-
-impl WlrDataControlHandler for FuzzState {
-    fn data_control_state(&mut self) -> &mut WlrDataControlState {
-        &mut self.tools.wlr_data_control
     }
 }
 

@@ -12,7 +12,8 @@ use wayland_server::{
 };
 
 use super::{
-    capture::Capture, input::Input, more::More, reads::read_committed_buffer, shells::Shells, tools::Tools,
+    capture::Capture, input::Input, more::More, reads::read_committed_buffer, selection::Selection,
+    shells::Shells, tools::Tools,
 };
 use crate::{
     utils::Serial,
@@ -47,6 +48,7 @@ pub(super) struct FuzzState {
     pub(super) tools: Tools,
     pub(super) shells: Shells,
     pub(super) capture: Capture,
+    pub(super) selection: Selection,
 }
 
 impl FuzzState {
@@ -55,15 +57,18 @@ impl FuzzState {
         ViewporterState::new::<Self>(display);
         SinglePixelBufferState::new::<Self>(display);
         FractionalScaleManagerState::new::<Self>(display);
+        let input = Input::new(display);
+        let selection = Selection::new(display, &input.primary_selection);
         Self {
             compositor: CompositorState::new::<Self>(display),
             shm: ShmState::new::<Self>(display, []),
             xdg_shell: XdgShellState::new::<Self>(display),
-            input: Input::new(display),
+            input,
             more: More::new(display),
             tools: Tools::new(display),
             shells: Shells::new(display),
             capture: Capture::new(display),
+            selection,
         }
     }
 

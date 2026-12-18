@@ -5,7 +5,7 @@
 
 use std::os::fd::OwnedFd;
 
-use crate::wayland::{fuzz::client::FuzzClient, wire::Message};
+use crate::wayland::{fuzz::client::FuzzClient, wire::events_in};
 
 mod compositor_api;
 mod compositor_frames;
@@ -142,27 +142,4 @@ impl Capture {
     pub(super) fn capture_session_of(&mut self, cursor_session: u32) -> u32 {
         self.client.make(cursor_session, GET_CAPTURE_SESSION, &[], &[])
     }
-}
-
-/// The 32-bit words of the arguments of an event
-fn words(bytes: &[u8]) -> Vec<u32> {
-    bytes
-        .chunks_exact(4)
-        .map(|word| u32::from_ne_bytes(word.try_into().unwrap()))
-        .collect()
-}
-
-/// The events of one object among some messages
-pub(super) fn events_in(messages: &[Message], object: u32) -> Vec<(u16, Vec<u32>)> {
-    messages
-        .iter()
-        .filter_map(|message| match message {
-            Message::Event {
-                object: id,
-                opcode,
-                args,
-            } if *id == object => Some((*opcode, words(args))),
-            _ => None,
-        })
-        .collect()
 }
