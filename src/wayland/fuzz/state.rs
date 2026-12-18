@@ -61,7 +61,7 @@ impl FuzzState {
             compositor: CompositorState::new_v6::<Self>(display),
             shm: ShmState::new::<Self>(display, []),
             xdg_shell: XdgShellState::new::<Self>(display),
-            xdg: Xdg::default(),
+            xdg: Xdg::new(display),
             input,
             more: More::new(display),
             tools: Tools::new(display),

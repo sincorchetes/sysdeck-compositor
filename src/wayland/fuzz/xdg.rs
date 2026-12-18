@@ -3,8 +3,12 @@
 
 //! The xdg shell of the compositor of the fuzzer: it configures what is new and records what the clients ask
 
+use wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode;
 use wayland_protocols::xdg::shell::server::xdg_toplevel;
-use wayland_server::protocol::{wl_output::WlOutput, wl_seat::WlSeat, wl_surface::WlSurface};
+use wayland_server::{
+    DisplayHandle,
+    protocol::{wl_output::WlOutput, wl_seat::WlSeat, wl_surface::WlSurface},
+};
 
 use super::state::FuzzState;
 use crate::{
@@ -12,6 +16,7 @@ use crate::{
     wayland::shell::xdg::{
         Configure, PopupSurface, PositionerState, ShellClient, ToplevelSurface, XdgShellHandler,
         XdgShellState,
+        dialog::{ToplevelDialogHint, XdgDialogHandler, XdgDialogState},
     },
 };
 
@@ -56,12 +61,33 @@ pub(crate) enum XdgCall {
     AppId,
     Title,
     ParentChanged,
+    NewDecoration,
+    RequestMode(Mode),
+    UnsetMode,
+    DecorationDestroyed,
+    DialogHint(ToplevelDialogHint),
 }
 
 /// The calls the compositor of the fuzzer got from the xdg shell
-#[derive(Default)]
 pub(super) struct Xdg {
     pub(super) calls: Vec<XdgCall>,
+    // the global stays in the display while the state lives
+    _dialog: XdgDialogState,
+}
+
+impl Xdg {
+    pub(super) fn new(display: &DisplayHandle) -> Self {
+        Self {
+            calls: Vec::new(),
+            _dialog: XdgDialogState::new::<FuzzState>(display),
+        }
+    }
+}
+
+impl XdgDialogHandler for FuzzState {
+    fn dialog_hint_changed(&mut self, _toplevel: ToplevelSurface, hint: ToplevelDialogHint) {
+        self.xdg.calls.push(XdgCall::DialogHint(hint));
+    }
 }
 
 impl XdgShellHandler for FuzzState {

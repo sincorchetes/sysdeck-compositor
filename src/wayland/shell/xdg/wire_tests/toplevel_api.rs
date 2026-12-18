@@ -8,7 +8,6 @@ use wayland_protocols::xdg::shell::server::xdg_toplevel::WmCapabilities;
 use wayland_server::Resource;
 
 const CLOSE: u16 = 1;
-const CONFIGURE: u16 = 0;
 const WM_CAPABILITIES: u16 = 3;
 
 #[test]

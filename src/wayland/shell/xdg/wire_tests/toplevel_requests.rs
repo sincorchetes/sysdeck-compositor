@@ -21,7 +21,6 @@ const UNSET_FULLSCREEN: u16 = 12;
 const SET_MINIMIZED: u16 = 13;
 const DESTROY: u16 = 0;
 const INVALID_PARENT: u32 = 1;
-const CONFIGURE: u16 = 0;
 
 fn calls_after(shell: &mut Shell, count: usize) -> Vec<XdgCall> {
     shell.client.messages();

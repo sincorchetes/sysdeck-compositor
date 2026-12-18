@@ -5,6 +5,10 @@
 
 use crate::wayland::{fuzz::client::FuzzClient, wire::events_in};
 
+mod decoration;
+mod dialog;
+mod popup_configure;
+mod popups;
 mod toplevel_api;
 mod toplevel_requests;
 mod toplevel_sizes;
@@ -21,6 +25,8 @@ pub(super) const XDG_SURFACE_DESTROY: u16 = 0;
 pub(super) const GET_TOPLEVEL: u16 = 1;
 pub(super) const SET_WINDOW_GEOMETRY: u16 = 3;
 pub(super) const ACK_CONFIGURE: u16 = 4;
+// the opcode of the `configure` event of an xdg_surface, an xdg_toplevel, an xdg_popup and a decoration
+pub(super) const CONFIGURE: u16 = 0;
 
 /// A toplevel the client made: its `wl_surface`, `xdg_surface` and `xdg_toplevel`
 #[derive(Clone, Copy)]
@@ -69,5 +75,53 @@ impl Shell {
 
     pub(super) fn events(&mut self, object: u32) -> Vec<(u16, Vec<u32>)> {
         events_in(&self.client.messages(), object)
+    }
+}
+
+// the opcodes of xdg_positioner
+const SET_SIZE: u16 = 1;
+const SET_ANCHOR_RECT: u16 = 2;
+const SET_REACTIVE: u16 = 7;
+pub(super) const GET_POPUP: u16 = 2;
+
+/// A popup the client made: its `wl_surface`, `xdg_surface` and `xdg_popup`
+#[derive(Clone, Copy)]
+pub(super) struct PopupWindow {
+    pub(super) surface: u32,
+    pub(super) xdg_surface: u32,
+    pub(super) popup: u32,
+}
+
+impl Shell {
+    /// A positioner with a size of 30 by 20 and an anchor rectangle, which is all a popup needs
+    pub(super) fn positioner(&mut self, reactive: bool) -> u32 {
+        let wm_base = self.wm_base();
+        let positioner = self.client.make(wm_base, CREATE_POSITIONER, &[], &[]);
+        self.client.send(positioner, SET_SIZE, &[30, 20]);
+        self.client.send(positioner, SET_ANCHOR_RECT, &[5, 5, 10, 10]);
+        if reactive {
+            self.client.send(positioner, SET_REACTIVE, &[]);
+        }
+        positioner
+    }
+
+    /// A popup of the `xdg_surface` `parent` (0 for none), made with the positioner
+    pub(super) fn popup_of(&mut self, parent: u32, positioner: u32) -> PopupWindow {
+        let surface = self.surface();
+        let xdg_surface = self.xdg_surface(surface);
+        let popup = self
+            .client
+            .make(xdg_surface, GET_POPUP, &[], &[parent, positioner]);
+        PopupWindow {
+            surface,
+            xdg_surface,
+            popup,
+        }
+    }
+
+    /// A popup of the toplevel
+    pub(super) fn popup(&mut self, parent: Window) -> PopupWindow {
+        let positioner = self.positioner(false);
+        self.popup_of(parent.xdg_surface, positioner)
     }
 }
