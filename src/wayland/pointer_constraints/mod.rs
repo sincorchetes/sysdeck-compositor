@@ -46,6 +46,8 @@ mod internal;
 mod state;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wire_tests;
 
 pub use constraint::*;
 pub use handler::*;

@@ -12,7 +12,7 @@ use crate::{
     wayland::{
         cursor_shape::CursorShapeManagerState,
         output::{OutputHandler, OutputManagerState},
-        pointer_constraints::{PointerConstraintsHandler, PointerConstraintsState},
+        pointer_constraints::PointerConstraintsState,
         relative_pointer::RelativePointerManagerState,
         selection::{
             data_device::{DataDeviceHandler, DataDeviceState},
@@ -29,6 +29,10 @@ pub(super) struct Input {
     pub(super) primary_selection: PrimarySelectionState,
     /// The cursor images the clients asked for
     pub(super) cursor: Vec<CursorImageStatus>,
+    /// What the compositor was told about pointer constraints
+    pub(super) constraints: Vec<super::constraints::ConstraintCall>,
+    /// The output the compositor offers, kept to change it and to ask what it knows
+    pub(super) output: Output,
 }
 
 impl Input {
@@ -68,6 +72,8 @@ impl Input {
             data_device: DataDeviceState::new::<FuzzState>(display),
             primary_selection: PrimarySelectionState::new::<FuzzState>(display),
             cursor: Vec::new(),
+            constraints: Vec::new(),
+            output,
         }
     }
 }
@@ -93,8 +99,6 @@ impl TabletSeatHandler for FuzzState {
 impl OutputHandler for FuzzState {}
 
 impl TextInputActivation for FuzzState {}
-
-impl PointerConstraintsHandler for FuzzState {}
 
 impl DataDeviceHandler for FuzzState {
     fn data_device_state(&mut self) -> &mut DataDeviceState {

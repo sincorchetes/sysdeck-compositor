@@ -14,10 +14,13 @@
 mod args;
 mod capture;
 pub(crate) mod client;
+pub(crate) mod constraints;
+mod gestures;
 pub(crate) use capture::{CaptureResult, Destroyed, SeenFrame};
 mod input;
 mod intents;
 mod more;
+mod output_api;
 mod pick;
 mod reads;
 mod rng;

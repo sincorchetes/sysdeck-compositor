@@ -189,3 +189,5 @@ impl Clone for OutputUserData {
 }
 
 mod output_methods;
+#[cfg(test)]
+mod wire_tests;

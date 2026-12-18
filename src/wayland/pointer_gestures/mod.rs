@@ -143,5 +143,7 @@ pub(crate) struct WpPointerGesturePointerHandle {
 mod dispatch;
 mod handle_events;
 mod state;
+#[cfg(test)]
+mod wire_tests;
 
 pub use state::*;
