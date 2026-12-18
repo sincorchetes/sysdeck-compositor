@@ -13,7 +13,7 @@ use wayland_server::{
 use super::state::FuzzState;
 use crate::{
     output::Output,
-    utils::{Size, Transform},
+    utils::{Buffer as BufferCoords, Rectangle, Size, Transform},
     wayland::{
         color_management::{ColorManagementHandler, ColorManagementState, ImageDescription, Supported},
         foreign_toplevel_list::ForeignToplevelHandle,
@@ -22,8 +22,8 @@ use crate::{
             OutputCaptureSourceState, ToplevelCaptureSourceHandler, ToplevelCaptureSourceState,
         },
         image_copy_capture::{
-            BufferConstraints, CursorSession, Frame, ImageCopyCaptureHandler, ImageCopyCaptureState, Session,
-            SessionRef,
+            BufferConstraints, CursorSession, CursorSessionRef, Frame, FrameRef, ImageCopyCaptureHandler,
+            ImageCopyCaptureState, Session, SessionRef,
         },
     },
 };
@@ -36,10 +36,57 @@ pub(super) struct Capture {
     toplevel_sources: ToplevelCaptureSourceState,
     copy: ImageCopyCaptureState,
     /// The sessions the clients opened, kept the way a compositor that updates them would
-    sessions: Vec<Session>,
-    cursor_sessions: Vec<CursorSession>,
+    pub(super) sessions: Vec<Session>,
+    pub(super) cursor_sessions: Vec<CursorSession>,
     /// The frames asked for, answered one by one as the next ones come
     frames: usize,
+    /// What the compositor answers to a frame
+    pub(super) result: CaptureResult,
+    /// What each frame it was given had: the id of its buffer and the damage the client marked
+    pub(crate) seen: Vec<SeenFrame>,
+    /// The frames the compositor keeps without answering, when it is told to
+    pub(super) held: Vec<Frame>,
+    /// Whether the compositor refuses every source it is asked to capture
+    pub(super) refuse: bool,
+    /// How many frames, sessions and cursor sessions the clients destroyed
+    pub(super) destroyed: Destroyed,
+}
+
+/// What the compositor was told was destroyed
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Destroyed {
+    pub(crate) frames: usize,
+    pub(crate) sessions: usize,
+    pub(crate) cursor_sessions: usize,
+}
+
+/// What the compositor of the fuzzer does with a frame it is asked to capture
+#[derive(Clone, Debug)]
+pub(crate) enum CaptureResult {
+    /// One in two succeeds and the others fail, as a compositor that cannot always capture
+    Alternate,
+    /// A success with what the test says
+    Succeed {
+        transform: Transform,
+        damage: Option<Vec<Rectangle<i32, BufferCoords>>>,
+        presented: Duration,
+    },
+    /// A failure with that reason
+    Fail(FailureReason),
+    /// The frame is dropped, which fails it
+    Drop,
+    /// The frame is kept and not answered
+    Hold,
+}
+
+/// A frame the compositor was asked to capture
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SeenFrame {
+    /// The protocol id of the buffer attached
+    pub(crate) buffer: u32,
+    pub(crate) damage: Vec<Rectangle<i32, BufferCoords>>,
+    /// The place, in the order the compositor was given them, of the session the frame belongs to
+    pub(crate) session: Option<usize>,
 }
 
 impl Capture {
@@ -52,6 +99,11 @@ impl Capture {
             sessions: Vec::new(),
             cursor_sessions: Vec::new(),
             frames: 0,
+            result: CaptureResult::Alternate,
+            seen: Vec::new(),
+            held: Vec::new(),
+            refuse: false,
+            destroyed: Destroyed::default(),
         }
     }
 }
@@ -100,7 +152,7 @@ impl ImageCopyCaptureHandler for FuzzState {
     }
 
     fn capture_constraints(&mut self, _source: &ImageCaptureSource) -> Option<BufferConstraints> {
-        Some(constraints())
+        (!self.capture.refuse).then(constraints)
     }
 
     fn cursor_capture_constraints(
@@ -108,7 +160,7 @@ impl ImageCopyCaptureHandler for FuzzState {
         _source: &ImageCaptureSource,
         _pointer: &WlPointer,
     ) -> Option<BufferConstraints> {
-        Some(constraints())
+        (!self.capture.refuse).then(constraints)
     }
 
     fn new_session(&mut self, session: Session) {
@@ -119,13 +171,51 @@ impl ImageCopyCaptureHandler for FuzzState {
         self.capture.cursor_sessions.push(session);
     }
 
-    fn frame(&mut self, _session: &SessionRef, frame: Frame) {
-        // one in two frames is a success, the others a failure, as a compositor that cannot always capture
-        self.capture.frames += 1;
-        if self.capture.frames % 2 == 0 {
-            frame.success(Transform::Normal, None, Duration::from_millis(1));
+    fn cursor_frame(&mut self, _session: &CursorSessionRef, frame: Frame) {
+        // what the default does (fail it), unless the test wants to look at the frame
+        if matches!(self.capture.result, CaptureResult::Hold) {
+            self.capture.held.push(frame);
         } else {
             frame.fail(FailureReason::Unknown);
+        }
+    }
+
+    fn frame_aborted(&mut self, _frame: FrameRef) {
+        self.capture.destroyed.frames += 1;
+    }
+
+    fn session_destroyed(&mut self, _session: SessionRef) {
+        self.capture.destroyed.sessions += 1;
+    }
+
+    fn cursor_session_destroyed(&mut self, _session: CursorSessionRef) {
+        self.capture.destroyed.cursor_sessions += 1;
+    }
+
+    fn frame(&mut self, session: &SessionRef, frame: Frame) {
+        let session = self.capture.sessions.iter().position(|owned| owned == session);
+        self.capture.seen.push(SeenFrame {
+            session,
+            buffer: wayland_server::Resource::id(&frame.buffer()).protocol_id(),
+            damage: frame.damage(),
+        });
+        match self.capture.result.clone() {
+            CaptureResult::Alternate => {
+                self.capture.frames += 1;
+                if self.capture.frames % 2 == 0 {
+                    frame.success(Transform::Normal, None, Duration::from_millis(1));
+                } else {
+                    frame.fail(FailureReason::Unknown);
+                }
+            }
+            CaptureResult::Succeed {
+                transform,
+                damage,
+                presented,
+            } => frame.success(transform, damage, presented),
+            CaptureResult::Fail(reason) => frame.fail(reason),
+            CaptureResult::Drop => drop(frame),
+            CaptureResult::Hold => self.capture.held.push(frame),
         }
     }
 }

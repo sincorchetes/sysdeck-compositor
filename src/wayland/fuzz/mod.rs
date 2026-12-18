@@ -14,6 +14,7 @@
 mod args;
 mod capture;
 pub(crate) mod client;
+pub(crate) use capture::{CaptureResult, Destroyed, SeenFrame};
 mod input;
 mod intents;
 mod more;
