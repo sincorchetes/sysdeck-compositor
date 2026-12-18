@@ -140,3 +140,6 @@ pub use frame::*;
 pub use handler::*;
 pub use session::*;
 pub use state::*;
+
+#[cfg(test)]
+mod tests;

@@ -50,10 +50,17 @@ where
 
                 {
                     let mut inner = self.inner.lock().unwrap();
-                    if inner.capture_requested || inner.failed.is_some() {
+                    if inner.capture_requested {
                         return;
                     }
                     inner.capture_requested = true;
+
+                    // A frame that failed before the capture (its session was resized or stopped) has no
+                    // event to send until the client asks: the answer to a capture is `ready` or `failed`.
+                    if let Some(reason) = inner.failed {
+                        resource.failed(reason);
+                        return;
+                    }
 
                     let buffer = match inner.buffer.as_ref() {
                         Some(b) => b,

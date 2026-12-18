@@ -34,7 +34,7 @@ const POOL_SIZE: u32 = 8192;
 
 pub(crate) struct FuzzClient {
     pub(super) display: Display<FuzzState>,
-    state: FuzzState,
+    pub(super) state: FuzzState,
     pub(super) client: Client,
     peer: UnixStream,
     pub(super) globals: Vec<Global>,

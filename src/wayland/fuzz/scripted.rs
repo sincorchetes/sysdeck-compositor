@@ -111,3 +111,124 @@ impl FuzzClient {
         ids
     }
 }
+
+impl FuzzClient {
+    /// Makes the compositor answer the next frames the way `result` says
+    #[cfg(test)]
+    pub(crate) fn capture_will(&mut self, result: super::CaptureResult) {
+        self.state.capture.result = result;
+    }
+
+    /// The frames the compositor was asked to capture, with what each had
+    #[cfg(test)]
+    pub(crate) fn captured(&self) -> Vec<super::SeenFrame> {
+        self.state.capture.seen.clone()
+    }
+}
+
+impl FuzzClient {
+    /// Sends a request that makes an object and carries file descriptors; returns the id of the new object
+    #[cfg(test)]
+    pub(crate) fn make_with_fds(
+        &mut self,
+        object: u32,
+        opcode: u16,
+        before: &[u32],
+        after: &[u32],
+        fds: &[std::os::fd::OwnedFd],
+    ) -> u32 {
+        let id = self.next_id;
+        self.next_id += 1;
+        let words: Vec<u32> = [before, &[id], after].concat();
+        self.write(object, opcode, &words, fds);
+        id
+    }
+}
+
+impl FuzzClient {
+    /// Makes the compositor refuse every source it is asked to capture
+    #[cfg(test)]
+    pub(crate) fn refuse_captures(&mut self) {
+        self.state.capture.refuse = true;
+    }
+
+    /// What the frames the compositor holds have now: the buffer and the damage they carry
+    #[cfg(test)]
+    pub(crate) fn held_frames(&self) -> Vec<super::SeenFrame> {
+        self.state
+            .capture
+            .held
+            .iter()
+            .map(|frame| super::SeenFrame {
+                session: None,
+                buffer: wayland_server::Resource::id(&frame.buffer()).protocol_id(),
+                damage: frame.damage(),
+            })
+            .collect()
+    }
+}
+
+impl FuzzClient {
+    /// A reference to each session the compositor was given
+    #[cfg(test)]
+    pub(crate) fn session_refs(&self) -> Vec<crate::wayland::image_copy_capture::SessionRef> {
+        self.state
+            .capture
+            .sessions
+            .iter()
+            .map(crate::wayland::image_copy_capture::Session::as_ref)
+            .collect()
+    }
+
+    /// The sessions the compositor was given, taken from it: dropping them stops them
+    #[cfg(test)]
+    pub(crate) fn take_sessions(&mut self) -> Vec<crate::wayland::image_copy_capture::Session> {
+        std::mem::take(&mut self.state.capture.sessions)
+    }
+
+    /// A reference to each cursor session the compositor was given
+    #[cfg(test)]
+    pub(crate) fn cursor_session_refs(&self) -> Vec<crate::wayland::image_copy_capture::CursorSessionRef> {
+        self.state
+            .capture
+            .cursor_sessions
+            .iter()
+            .map(crate::wayland::image_copy_capture::CursorSession::as_ref)
+            .collect()
+    }
+
+    /// The cursor sessions the compositor was given, taken from it: dropping them stops them
+    #[cfg(test)]
+    pub(crate) fn take_cursor_sessions(&mut self) -> Vec<crate::wayland::image_copy_capture::CursorSession> {
+        std::mem::take(&mut self.state.capture.cursor_sessions)
+    }
+
+    /// How many frames, sessions and cursor sessions the clients destroyed
+    #[cfg(test)]
+    pub(crate) fn destroyed(&self) -> super::Destroyed {
+        self.state.capture.destroyed
+    }
+
+    /// How many sessions and cursor sessions the state of the protocol lists
+    #[cfg(test)]
+    pub(crate) fn listed_sessions(&mut self) -> (usize, usize) {
+        use crate::wayland::image_copy_capture::ImageCopyCaptureHandler;
+        let state = self.state.image_copy_capture_state();
+        (state.sessions().len(), state.cursor_sessions().len())
+    }
+}
+
+impl FuzzClient {
+    /// The frames the compositor holds, to call what the compositor calls on them
+    #[cfg(test)]
+    pub(crate) fn take_held(&mut self) -> Vec<crate::wayland::image_copy_capture::Frame> {
+        std::mem::take(&mut self.state.capture.held)
+    }
+
+    /// Takes the sessions that are gone out of the lists of the protocol, as the compositor does now and then
+    #[cfg(test)]
+    pub(crate) fn clean_up_sessions(&mut self) {
+        use crate::wayland::image_copy_capture::ImageCopyCaptureHandler;
+        self.state.image_copy_capture_state().cleanup();
+    }
+}
