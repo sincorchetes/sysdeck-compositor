@@ -34,6 +34,10 @@ pub(super) struct More {
     pub(super) foreign: XdgForeignState,
     pub(super) keyboard_shortcuts_inhibit: KeyboardShortcutsInhibitState,
     pub(super) toplevel_list: ForeignToplevelListState,
+    /// What the clients did with activation tokens
+    pub(super) activation_calls: Vec<super::more_api::ActivationCall>,
+    /// Whether the compositor refuses the tokens clients make
+    pub(super) reject_tokens: bool,
 }
 
 impl More {
@@ -54,6 +58,8 @@ impl More {
             foreign: XdgForeignState::new::<FuzzState>(display),
             keyboard_shortcuts_inhibit: KeyboardShortcutsInhibitState::new::<FuzzState>(display),
             toplevel_list: ForeignToplevelListState::new::<FuzzState>(display),
+            activation_calls: Vec::new(),
+            reject_tokens: false,
         }
     }
 }
@@ -63,12 +69,27 @@ impl XdgActivationHandler for FuzzState {
         &mut self.more.activation
     }
 
+    fn token_created(&mut self, _token: XdgActivationToken, data: XdgActivationTokenData) -> bool {
+        self.more
+            .activation_calls
+            .push(super::more_api::ActivationCall::TokenCreated {
+                app_id: data.app_id,
+                serial: data.serial.map(|(serial, _)| serial.into()),
+                has_surface: data.surface.is_some(),
+                from_a_client: data.client_id.is_some(),
+            });
+        !self.more.reject_tokens
+    }
+
     fn request_activation(
         &mut self,
-        _token: XdgActivationToken,
+        token: XdgActivationToken,
         _data: XdgActivationTokenData,
         _surface: WlSurface,
     ) {
+        self.more
+            .activation_calls
+            .push(super::more_api::ActivationCall::Activated(token.to_string()));
     }
 }
 

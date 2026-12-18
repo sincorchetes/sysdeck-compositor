@@ -285,3 +285,6 @@ struct TokenBuilder {
     app_id: Option<String>,
     surface: Option<WlSurface>,
 }
+
+#[cfg(test)]
+mod wire_tests;

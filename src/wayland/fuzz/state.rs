@@ -6,14 +6,14 @@
 use std::sync::Arc;
 
 use wayland_server::{
-    Client, DisplayHandle,
+    Client, DisplayHandle, Resource,
     backend::{ClientData, ClientId, DisconnectReason},
     protocol::{wl_buffer::WlBuffer, wl_surface::WlSurface},
 };
 
 use super::{
     capture::Capture, input::Input, more::More, reads::read_committed_buffer, selection::Selection,
-    shells::Shells, surfaces::Surfaces, tools::Tools, xdg::Xdg,
+    session_lock::SessionLock, shells::Shells, surfaces::Surfaces, tools::Tools, xdg::Xdg,
 };
 use crate::wayland::{
     buffer::BufferHandler,
@@ -40,6 +40,7 @@ pub(super) struct FuzzState {
     shm: ShmState,
     pub(super) xdg_shell: XdgShellState,
     pub(super) xdg: Xdg,
+    pub(super) lock: SessionLock,
     pub(super) input: Input,
     pub(super) more: More,
     pub(super) tools: Tools,
@@ -62,6 +63,7 @@ impl FuzzState {
             shm: ShmState::new::<Self>(display, []),
             xdg_shell: XdgShellState::new::<Self>(display),
             xdg: Xdg::new(display),
+            lock: SessionLock::default(),
             input,
             more: More::new(display),
             tools: Tools::new(display),
@@ -87,15 +89,17 @@ impl CompositorHandler for FuzzState {
     }
 
     fn new_surface(&mut self, surface: &WlSurface) {
-        self.surfaces.created.push(surface.clone());
+        self.surfaces.created.push(surface.downgrade());
     }
 
     fn new_subsurface(&mut self, surface: &WlSurface, parent: &WlSurface) {
-        self.surfaces.subsurfaces.push((surface.clone(), parent.clone()));
+        self.surfaces
+            .subsurfaces
+            .push((surface.downgrade(), parent.downgrade()));
     }
 
     fn commit(&mut self, surface: &WlSurface) {
-        self.surfaces.committed.push(surface.clone());
+        self.surfaces.committed += 1;
         read_committed_buffer(surface);
     }
 

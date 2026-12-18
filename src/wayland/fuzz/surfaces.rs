@@ -3,7 +3,7 @@
 
 //! What the compositor of the fuzzer is told about the surfaces, and the client driven by hand to read it
 
-use wayland_server::protocol::wl_surface::WlSurface;
+use wayland_server::{Weak, protocol::wl_surface::WlSurface};
 
 use super::client::FuzzClient;
 use crate::wayland::compositor::{CompositorClientState, CompositorHandler};
@@ -11,10 +11,11 @@ use crate::wayland::compositor::{CompositorClientState, CompositorHandler};
 /// The calls the compositor got about surfaces
 #[derive(Default)]
 pub(super) struct Surfaces {
-    pub(super) created: Vec<WlSurface>,
+    /// Weak: a surface the compositor holds on to is never dropped, and its states with it
+    pub(super) created: Vec<Weak<WlSurface>>,
     /// (the subsurface, its parent)
-    pub(super) subsurfaces: Vec<(WlSurface, WlSurface)>,
-    pub(super) committed: Vec<WlSurface>,
+    pub(super) subsurfaces: Vec<(Weak<WlSurface>, Weak<WlSurface>)>,
+    pub(super) committed: usize,
     pub(super) destroyed: usize,
 }
 
@@ -28,13 +29,18 @@ impl FuzzClient {
     /// The (subsurface, parent) pairs the compositor was told about
     #[cfg(test)]
     pub(crate) fn subsurfaces_created(&self) -> Vec<(WlSurface, WlSurface)> {
-        self.state.surfaces.subsurfaces.clone()
+        self.state
+            .surfaces
+            .subsurfaces
+            .iter()
+            .filter_map(|(surface, parent)| Some((surface.upgrade().ok()?, parent.upgrade().ok()?)))
+            .collect()
     }
 
     /// How many commits became visible to the compositor
     #[cfg(test)]
     pub(crate) fn commits_seen(&self) -> usize {
-        self.state.surfaces.committed.len()
+        self.state.surfaces.committed
     }
 
     /// How many surfaces were destroyed

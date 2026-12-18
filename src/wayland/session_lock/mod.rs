@@ -248,3 +248,6 @@ impl SessionLocker {
         }
     }
 }
+
+#[cfg(test)]
+mod wire_tests;

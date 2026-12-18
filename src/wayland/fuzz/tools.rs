@@ -16,7 +16,7 @@ use crate::{
         security_context::{
             SecurityContext, SecurityContextHandler, SecurityContextListenerSource, SecurityContextState,
         },
-        session_lock::{SessionLockHandler, SessionLockManagerState, SessionLocker},
+        session_lock::SessionLockManagerState,
         virtual_keyboard::{VirtualKeyboardHandler, VirtualKeyboardManagerState},
     },
 };
@@ -46,25 +46,6 @@ impl Tools {
             session_lock: SessionLockManagerState::new::<FuzzState, _>(display, |_| true),
             dmabuf,
         }
-    }
-}
-
-impl SessionLockHandler for FuzzState {
-    fn lock_state(&mut self) -> &mut SessionLockManagerState {
-        &mut self.tools.session_lock
-    }
-
-    fn lock(&mut self, confirmation: SessionLocker) {
-        confirmation.lock();
-    }
-
-    fn unlock(&mut self) {}
-
-    fn new_surface(
-        &mut self,
-        _surface: crate::wayland::session_lock::LockSurface,
-        _output: wayland_server::protocol::wl_output::WlOutput,
-    ) {
     }
 }
 
