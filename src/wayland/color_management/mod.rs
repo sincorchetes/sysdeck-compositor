@@ -261,3 +261,6 @@ pub trait ColorManagementHandler {
 
 /// The description a client set on a surface, once its `wl_surface.commit` applied
 pub(crate) type SurfaceDescription = Option<Arc<ImageDescription>>;
+
+#[cfg(test)]
+mod wire_tests;

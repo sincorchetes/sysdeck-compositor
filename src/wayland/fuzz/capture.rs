@@ -31,7 +31,7 @@ use wayland_protocols::ext::image_copy_capture::v1::server::ext_image_copy_captu
 
 /// What the compositor keeps for these protocols
 pub(super) struct Capture {
-    color: ColorManagementState,
+    pub(super) color: ColorManagementState,
     output_sources: OutputCaptureSourceState,
     toplevel_sources: ToplevelCaptureSourceState,
     copy: ImageCopyCaptureState,

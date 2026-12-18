@@ -211,4 +211,84 @@ mod tests {
         );
         assert_eq!(named_chromaticities(Primaries::Ntsc), None);
     }
+
+    #[test]
+    fn the_short_identity_folds_the_two_halves_of_the_long_one() {
+        let description = ImageDescription::srgb();
+        let identity = description.identity();
+        assert_eq!(
+            description.identity_32(),
+            ((identity >> 32) as u32 ^ identity as u32).max(1)
+        );
+        assert_ne!(description.identity_32(), 1);
+    }
+
+    #[test]
+    fn version_one_keeps_the_srgb_curve_of_its_name() {
+        assert_eq!(
+            transfer_for_version(TransferFunction::Srgb, 1),
+            TransferFunction::Srgb
+        );
+        assert_eq!(
+            transfer_for_version(TransferFunction::CompoundPower24, 2),
+            TransferFunction::CompoundPower24
+        );
+    }
+
+    #[test]
+    fn every_standard_set_of_primaries_has_its_own_chromaticities() {
+        let table = [
+            (
+                Primaries::Bt2020,
+                [
+                    [708_000, 292_000],
+                    [170_000, 797_000],
+                    [131_000, 46_000],
+                    [312_700, 329_000],
+                ],
+            ),
+            (
+                Primaries::DisplayP3,
+                [
+                    [680_000, 320_000],
+                    [265_000, 690_000],
+                    [150_000, 60_000],
+                    [312_700, 329_000],
+                ],
+            ),
+            (
+                Primaries::DciP3,
+                [
+                    [680_000, 320_000],
+                    [265_000, 690_000],
+                    [150_000, 60_000],
+                    [314_000, 351_000],
+                ],
+            ),
+            (
+                Primaries::AdobeRgb,
+                [
+                    [640_000, 330_000],
+                    [210_000, 710_000],
+                    [150_000, 60_000],
+                    [312_700, 329_000],
+                ],
+            ),
+        ];
+        for (primaries, chromaticities) in table {
+            assert_eq!(
+                named_chromaticities(primaries),
+                Some(chromaticities),
+                "{primaries:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_description_object_knows_what_it_describes_unless_it_failed() {
+        use crate::wayland::color_management::ImageDescriptionData;
+        let ready = ImageDescriptionData::ready(ImageDescription::srgb(), false);
+        assert_eq!(ready.description().map(|d| **d), Some(ImageDescription::srgb()));
+        assert!(ImageDescriptionData::failed().description().is_none());
+    }
 }
