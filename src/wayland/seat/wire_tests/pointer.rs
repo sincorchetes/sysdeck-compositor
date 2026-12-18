@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::{
-    backend::input::{Axis, AxisRelativeDirection, AxisSource, InputTime},
+    backend::input::InputTime,
     input::pointer::{AxisFrame, CursorImageStatus},
 };
 
