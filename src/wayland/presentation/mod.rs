@@ -96,3 +96,6 @@ mod global;
 pub use cached::*;
 pub use feedback::*;
 pub use global::*;
+
+#[cfg(test)]
+mod wire_tests;

@@ -183,3 +183,6 @@ impl XdgForeignState {
         handle
     }
 }
+
+#[cfg(test)]
+mod wire_tests;

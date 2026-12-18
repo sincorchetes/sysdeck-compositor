@@ -18,7 +18,7 @@ use crate::{
             data_device::{DataDeviceHandler, DataDeviceState},
             primary_selection::{PrimarySelectionHandler, PrimarySelectionState},
         },
-        text_input::{TextInputActivation, TextInputManagerState},
+        text_input::TextInputManagerState,
     },
 };
 
@@ -29,6 +29,8 @@ pub(super) struct Input {
     pub(super) primary_selection: PrimarySelectionState,
     /// The cursor images the clients asked for
     pub(super) cursor: Vec<CursorImageStatus>,
+    /// What the compositor was told about the text inputs
+    pub(super) text_calls: Vec<super::text_input::TextCall>,
     /// What the compositor was told about pointer constraints
     pub(super) constraints: Vec<super::constraints::ConstraintCall>,
     /// The output the compositor offers, kept to change it and to ask what it knows
@@ -72,6 +74,7 @@ impl Input {
             data_device: DataDeviceState::new::<FuzzState>(display),
             primary_selection: PrimarySelectionState::new::<FuzzState>(display),
             cursor: Vec::new(),
+            text_calls: Vec::new(),
             constraints: Vec::new(),
             output,
         }
@@ -97,8 +100,6 @@ impl TabletSeatHandler for FuzzState {
 }
 
 impl OutputHandler for FuzzState {}
-
-impl TextInputActivation for FuzzState {}
 
 impl DataDeviceHandler for FuzzState {
     fn data_device_state(&mut self) -> &mut DataDeviceState {
