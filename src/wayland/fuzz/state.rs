@@ -8,26 +8,22 @@ use std::sync::Arc;
 use wayland_server::{
     Client, DisplayHandle,
     backend::{ClientData, ClientId, DisconnectReason},
-    protocol::{wl_buffer::WlBuffer, wl_seat::WlSeat, wl_surface::WlSurface},
+    protocol::{wl_buffer::WlBuffer, wl_surface::WlSurface},
 };
 
 use super::{
     capture::Capture, input::Input, more::More, reads::read_committed_buffer, selection::Selection,
-    shells::Shells, surfaces::Surfaces, tools::Tools,
+    shells::Shells, surfaces::Surfaces, tools::Tools, xdg::Xdg,
 };
-use crate::{
-    utils::Serial,
-    wayland::{
-        buffer::BufferHandler,
-        compositor::{CompositorClientState, CompositorHandler, CompositorState},
-        fractional_scale::{FractionalScaleHandler, FractionalScaleManagerState},
-        shell::xdg::{PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState},
-        shm::{ShmHandler, ShmState},
-        single_pixel_buffer::SinglePixelBufferState,
-        viewporter::ViewporterState,
-    },
+use crate::wayland::{
+    buffer::BufferHandler,
+    compositor::{CompositorClientState, CompositorHandler, CompositorState},
+    fractional_scale::{FractionalScaleHandler, FractionalScaleManagerState},
+    shell::xdg::XdgShellState,
+    shm::{ShmHandler, ShmState},
+    single_pixel_buffer::SinglePixelBufferState,
+    viewporter::ViewporterState,
 };
-use wayland_protocols::xdg::shell::server::xdg_toplevel;
 
 #[derive(Default)]
 pub(super) struct FuzzClientData {
@@ -42,7 +38,8 @@ impl ClientData for FuzzClientData {
 pub(super) struct FuzzState {
     compositor: CompositorState,
     shm: ShmState,
-    xdg_shell: XdgShellState,
+    pub(super) xdg_shell: XdgShellState,
+    pub(super) xdg: Xdg,
     pub(super) input: Input,
     pub(super) more: More,
     pub(super) tools: Tools,
@@ -64,6 +61,7 @@ impl FuzzState {
             compositor: CompositorState::new_v6::<Self>(display),
             shm: ShmState::new::<Self>(display, []),
             xdg_shell: XdgShellState::new::<Self>(display),
+            xdg: Xdg::default(),
             input,
             more: More::new(display),
             tools: Tools::new(display),
@@ -118,28 +116,6 @@ impl BufferHandler for FuzzState {
 
 impl FractionalScaleHandler for FuzzState {
     fn new_fractional_scale(&mut self, _surface: WlSurface) {}
-}
-
-impl XdgShellHandler for FuzzState {
-    fn xdg_shell_state(&mut self) -> &mut XdgShellState {
-        &mut self.xdg_shell
-    }
-
-    fn new_toplevel(&mut self, surface: ToplevelSurface) {
-        // what a compositor does with a new window: gives it a size and the focus, and configures it
-        surface.with_pending_state(|state| {
-            state.size = Some((800, 600).into());
-            state.bounds = Some((1920, 1080).into());
-            state.states.set(xdg_toplevel::State::Activated);
-        });
-        surface.send_configure();
-    }
-
-    fn new_popup(&mut self, _surface: PopupSurface, _positioner: PositionerState) {}
-
-    fn grab(&mut self, _surface: PopupSurface, _seat: WlSeat, _serial: Serial) {}
-
-    fn reposition_request(&mut self, _surface: PopupSurface, _positioner: PositionerState, _token: u32) {}
 }
 
 crate::delegate_dispatch2!(FuzzState);

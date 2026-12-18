@@ -67,10 +67,8 @@ impl FuzzClient {
     /// The protocol error the compositor ended the connection with, if it did
     #[cfg(test)]
     pub(crate) fn protocol_error(&mut self) -> Option<(u32, u32)> {
-        self.read().into_iter().find_map(|message| match message {
-            Message::ProtocolError { object, code } => Some((object, code)),
-            Message::Event { .. } => None,
-        })
+        self.read();
+        self.protocol_errors.first().copied()
     }
 
     /// The compositor's side of the object the client knows by `id`

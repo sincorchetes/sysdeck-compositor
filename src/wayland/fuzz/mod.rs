@@ -25,6 +25,7 @@ mod scripted;
 mod seat_api;
 mod seat_input;
 pub(crate) mod selection;
+pub(crate) use xdg::XdgCall;
 mod selection_client;
 mod shells;
 mod state;
@@ -32,3 +33,5 @@ mod surfaces;
 #[cfg(test)]
 mod tests;
 mod tools;
+mod xdg;
+mod xdg_api;

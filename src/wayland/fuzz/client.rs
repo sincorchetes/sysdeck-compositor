@@ -46,6 +46,9 @@ pub(crate) struct FuzzClient {
     pub(super) seen: BTreeSet<&'static str>,
     /// The protocol errors the compositor answered, by the request that earned them and the error code
     pub(super) errors: BTreeMap<String, usize>,
+    /// The (object, code) of every protocol error read since the connection began, so that a test that reads
+    /// the messages before asking still finds it
+    pub(super) protocol_errors: Vec<(u32, u32)>,
 }
 
 impl FuzzClient {
@@ -69,6 +72,7 @@ impl FuzzClient {
             requests: 0,
             seen: BTreeSet::new(),
             errors: BTreeMap::new(),
+            protocol_errors: Vec::new(),
         };
         fuzz.write(DISPLAY, GET_REGISTRY, &[REGISTRY], &[]);
         fuzz.globals = fuzz
@@ -159,7 +163,13 @@ impl FuzzClient {
 
     pub(super) fn read(&mut self) -> Vec<Message> {
         self.display.flush_clients().unwrap();
-        wire::read_messages(&self.peer)
+        let messages = wire::read_messages(&self.peer);
+        self.protocol_errors
+            .extend(messages.iter().filter_map(|message| match message {
+                Message::ProtocolError { object, code } => Some((*object, *code)),
+                Message::Event { .. } => None,
+            }));
+        messages
     }
 
     /// The objects the compositor says this client has, or `None` once it has ended the connection
