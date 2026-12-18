@@ -29,7 +29,7 @@ use crate::{
 };
 
 impl FuzzClient {
-    fn selection_seat(&self) -> Seat<FuzzState> {
+    pub(super) fn selection_seat(&self) -> Seat<FuzzState> {
         let id = self.objects_of("wl_seat")[0];
         Seat::from_resource(&self.resource::<WlSeat>(id)).expect("the seat of the fuzzer")
     }
