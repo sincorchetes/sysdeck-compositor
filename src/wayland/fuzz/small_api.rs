@@ -8,6 +8,8 @@ use super::client::FuzzClient;
 use super::more::IdleCall;
 #[cfg(test)]
 use crate::wayland::compositor::{SurfaceAttributes, with_states};
+#[cfg(test)]
+use crate::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitorSeat;
 use wayland_server::protocol::wl_surface::WlSurface;
 
 impl FuzzClient {
@@ -29,6 +31,62 @@ impl FuzzClient {
                 .current()
                 .buffer_scale
         })
+    }
+
+    /// Whether an active inhibitor holds the keyboard shortcuts of the seat
+    #[cfg(test)]
+    pub(crate) fn shortcuts_inhibited(&self) -> bool {
+        self.selection_seat().keyboard_shortcuts_inhibited()
+    }
+
+    /// The shortcuts inhibitor the seat has for a surface
+    #[cfg(test)]
+    pub(crate) fn shortcuts_inhibitor_of(
+        &self,
+        surface: &WlSurface,
+    ) -> Option<crate::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitor> {
+        self.selection_seat()
+            .keyboard_shortcuts_inhibitor_for_surface(surface)
+    }
+
+    /// The compositor lists a new toplevel window
+    #[cfg(test)]
+    pub(crate) fn list_toplevel(
+        &mut self,
+        title: &str,
+        app_id: &str,
+    ) -> crate::wayland::foreign_toplevel_list::ForeignToplevelHandle {
+        self.state
+            .more
+            .toplevel_list
+            .new_toplevel::<super::state::FuzzState>(title, app_id)
+    }
+
+    /// The compositor takes a toplevel window out of the list
+    #[cfg(test)]
+    pub(crate) fn unlist_toplevel(
+        &mut self,
+        handle: &crate::wayland::foreign_toplevel_list::ForeignToplevelHandle,
+    ) {
+        self.state.more.toplevel_list.remove_toplevel(handle);
+    }
+
+    /// The server side of the client itself
+    #[cfg(test)]
+    pub(crate) fn server_client(&self) -> wayland_server::Client {
+        self.client.clone()
+    }
+
+    /// The handle of the display of the compositor
+    #[cfg(test)]
+    pub(crate) fn display_handle(&self) -> wayland_server::DisplayHandle {
+        self.display.handle()
+    }
+
+    /// The surface of every ring of the system bell, oldest first
+    #[cfg(test)]
+    pub(crate) fn bell_calls(&self) -> Vec<Option<u32>> {
+        self.state.more.bell_calls.clone()
     }
 
     /// What the compositor was told about idle inhibitors, oldest first

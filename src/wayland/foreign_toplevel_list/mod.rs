@@ -64,3 +64,6 @@ mod tests;
 pub use dispatch::*;
 pub use handle::*;
 pub use state::*;
+
+#[cfg(test)]
+mod wire_tests;
