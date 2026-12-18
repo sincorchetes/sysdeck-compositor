@@ -86,6 +86,50 @@ fn parse(mut rest: &[u8]) -> Vec<Message> {
     messages
 }
 
+/// The 32-bit words of the arguments of an event
+#[cfg(test)]
+pub(crate) fn words(bytes: &[u8]) -> Vec<u32> {
+    bytes
+        .chunks_exact(4)
+        .map(|word| u32::from_ne_bytes(word.try_into().unwrap()))
+        .collect()
+}
+
+/// The events of one object among some messages, as (opcode, the words of its arguments)
+#[cfg(test)]
+pub(crate) fn events_in(messages: &[Message], object: u32) -> Vec<(u16, Vec<u32>)> {
+    messages
+        .iter()
+        .filter_map(|message| match message {
+            Message::Event {
+                object: id,
+                opcode,
+                args,
+            } if *id == object => Some((*opcode, words(args))),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The words of a string argument: its length with the NUL, then its bytes padded to a word
+#[cfg(test)]
+pub(crate) fn string_words(text: &str) -> Vec<u32> {
+    let mut bytes = text.as_bytes().to_vec();
+    bytes.push(0);
+    let length = bytes.len() as u32;
+    bytes.resize(bytes.len().next_multiple_of(4), 0);
+    let mut words = vec![length];
+    words.extend(self::words(&bytes));
+    words
+}
+
+/// The text of the string argument that starts at the first word of `words`
+#[cfg(test)]
+pub(crate) fn string_of(words: &[u32]) -> String {
+    let bytes: Vec<u8> = words[1..].iter().flat_map(|word| word.to_ne_bytes()).collect();
+    String::from_utf8_lossy(&bytes[..words[0] as usize - 1]).into_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
