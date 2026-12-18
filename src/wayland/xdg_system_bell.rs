@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT AND GPL-3.0-or-later
+// Copyright (c) 2017 Victor Berger, Victoria Brekenfeld and the Smithay contributors (MIT)
+// Copyright (C) 2026 Álvaro Castillo, for the changes made since the fork (GPL-3.0-or-later)
+
 //! XDG System Bell
 //!
 //! This protocol enables clients to ring the system bell.
@@ -96,3 +100,7 @@ impl<D: XdgSystemBellHandler> Dispatch2<XdgSystemBellV1, D> for GlobalData {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "xdg_system_bell_wire_tests.rs"]
+mod wire_tests;

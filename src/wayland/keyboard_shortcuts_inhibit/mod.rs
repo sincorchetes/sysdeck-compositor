@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT AND GPL-3.0-or-later
+// Copyright (c) 2017 Victor Berger, Victoria Brekenfeld and the Smithay contributors (MIT)
+// Copyright (C) 2026 Álvaro Castillo, for the changes made since the fork (GPL-3.0-or-later)
+
 //! Protocol for inhibiting the compositor keyboard shortcuts
 //!
 //! This protocol specifies a way for a client to request the compositor
@@ -248,3 +252,6 @@ pub trait KeyboardShortcutsInhibitHandler {
     /// Inhibitor got destroyed
     fn inhibitor_destroyed(&mut self, inhibitor: KeyboardShortcutsInhibitor) {}
 }
+
+#[cfg(test)]
+mod wire_tests;

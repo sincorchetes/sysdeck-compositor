@@ -40,6 +40,8 @@ pub(super) struct More {
     pub(super) reject_tokens: bool,
     /// What the clients did with idle inhibitors
     pub(super) idle_calls: Vec<IdleCall>,
+    /// The surface (protocol id) of every ring of the system bell
+    pub(super) bell_calls: Vec<Option<u32>>,
 }
 
 /// A call of the compositor for an idle inhibitor, with the protocol id of the surface
@@ -70,6 +72,7 @@ impl More {
             activation_calls: Vec::new(),
             reject_tokens: false,
             idle_calls: Vec::new(),
+            bell_calls: Vec::new(),
         }
     }
 }
@@ -154,7 +157,11 @@ impl IdleInhibitHandler for FuzzState {
 }
 
 impl XdgSystemBellHandler for FuzzState {
-    fn ring(&mut self, _surface: Option<WlSurface>) {}
+    fn ring(&mut self, surface: Option<WlSurface>) {
+        self.more
+            .bell_calls
+            .push(surface.map(|surface| surface.id().protocol_id()));
+    }
 }
 
 impl ForeignToplevelListHandler for FuzzState {
