@@ -4,6 +4,7 @@
 //! The rest of the protocols that take a request from a client and keep state for it
 
 use super::state::FuzzState;
+use super::xdg::XdgCall;
 use crate::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode;
 use wayland_server::{DisplayHandle, protocol::wl_surface::WlSurface};
 
@@ -73,21 +74,26 @@ impl XdgActivationHandler for FuzzState {
 
 impl XdgDecorationHandler for FuzzState {
     fn new_decoration(&mut self, toplevel: ToplevelSurface) {
+        self.xdg.calls.push(XdgCall::NewDecoration);
         toplevel.with_pending_state(|state| state.decoration_mode = Some(Mode::ServerSide));
         toplevel.send_configure();
     }
 
     fn request_mode(&mut self, toplevel: ToplevelSurface, mode: Mode) {
+        self.xdg.calls.push(XdgCall::RequestMode(mode));
         toplevel.with_pending_state(|state| state.decoration_mode = Some(mode));
         toplevel.send_configure();
     }
 
     fn unset_mode(&mut self, toplevel: ToplevelSurface) {
+        self.xdg.calls.push(XdgCall::UnsetMode);
         toplevel.with_pending_state(|state| state.decoration_mode = None);
         toplevel.send_configure();
     }
 
-    fn decoration_destroyed(&mut self, _toplevel: ToplevelSurface) {}
+    fn decoration_destroyed(&mut self, _toplevel: ToplevelSurface) {
+        self.xdg.calls.push(XdgCall::DecorationDestroyed);
+    }
 }
 
 impl XdgForeignHandler for FuzzState {

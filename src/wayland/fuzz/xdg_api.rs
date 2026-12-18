@@ -61,3 +61,12 @@ impl FuzzClient {
         )
     }
 }
+
+impl FuzzClient {
+    /// Whether the xdg shell finds the popup the client knows by this id
+    #[cfg(test)]
+    pub(crate) fn shell_finds_popup(&self, id: u32) -> bool {
+        let popup = self.resource::<wayland_protocols::xdg::shell::server::xdg_popup::XdgPopup>(id);
+        self.state.xdg_shell.get_popup(&popup).is_some()
+    }
+}
