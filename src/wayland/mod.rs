@@ -96,7 +96,7 @@ pub mod xdg_foreign;
 pub mod xdg_system_bell;
 
 #[cfg(test)]
-mod fuzz;
+pub(crate) mod fuzz;
 #[cfg(test)]
 pub(crate) mod test_support;
 #[cfg(test)]

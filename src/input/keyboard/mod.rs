@@ -70,6 +70,8 @@ mod handle_grab;
 mod handle_input;
 mod handle_keymap;
 mod handle_state;
+#[cfg(all(test, feature = "wayland_frontend"))]
+mod handle_tests;
 mod inner_handle;
 mod internal;
 mod kbd_rc;
@@ -79,6 +81,8 @@ mod source;
 mod target;
 mod xkb_context;
 mod xkb_state;
+#[cfg(test)]
+mod xkb_tests;
 
 pub use grab::*;
 pub use handle::*;

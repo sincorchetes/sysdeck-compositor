@@ -19,6 +19,7 @@ mod gestures;
 pub(crate) use capture::{CaptureResult, Destroyed, SeenFrame, SourceMade};
 mod input;
 mod intents;
+mod keyboard_api;
 mod more;
 mod more_api;
 mod output_api;
@@ -43,6 +44,8 @@ pub(crate) use xdg::XdgCall;
 mod selection_client;
 mod shells;
 mod state;
+#[cfg(test)]
+pub(crate) use state::FuzzState;
 mod surfaces;
 mod syncobj;
 #[cfg(test)]

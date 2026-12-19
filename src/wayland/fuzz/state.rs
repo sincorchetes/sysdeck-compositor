@@ -35,7 +35,7 @@ impl ClientData for FuzzClientData {
     fn disconnected(&self, _client_id: ClientId, _reason: DisconnectReason) {}
 }
 
-pub(super) struct FuzzState {
+pub(crate) struct FuzzState {
     compositor: CompositorState,
     shm: ShmState,
     pub(super) xdg_shell: XdgShellState,
