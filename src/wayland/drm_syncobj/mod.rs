@@ -74,6 +74,12 @@ mod dispatch_manager;
 mod dispatch_surface;
 mod dispatch_timeline;
 mod state;
+#[cfg(test)]
+mod state_tests;
+#[cfg(test)]
+mod test_device;
+#[cfg(test)]
+mod wire_tests;
 
 pub use dispatch_surface::*;
 pub use dispatch_timeline::*;

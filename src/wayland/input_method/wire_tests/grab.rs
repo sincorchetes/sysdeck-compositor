@@ -125,7 +125,7 @@ fn releasing_the_grab_gives_the_keyboard_back() {
 
     composing.client.press_key(KEY_A, true, 5);
     let [on_grab, on_keyboard] = composing.heard([grab, keyboard]);
-    assert_eq!(on_grab, []);
+    assert!(on_grab.is_empty());
     assert!(on_keyboard.contains(&KEYBOARD_KEY), "{on_keyboard:?}");
 }
 
@@ -139,7 +139,7 @@ fn an_input_method_that_is_not_the_active_one_cannot_take_the_keyboard_or_give_i
     let inert = composing.grab_with(second);
     composing.client.press_key(KEY_A, true, 5);
     let [on_inert, on_grab] = composing.heard([inert, grab]);
-    assert_eq!(on_inert, []);
+    assert!(on_inert.is_empty());
     assert_eq!(on_grab, [GRAB_KEY]);
 
     composing.client.send(inert, GRAB_RELEASE, &[]);
@@ -162,7 +162,7 @@ fn an_input_method_that_leaves_takes_its_grab_with_it() {
     composing.client.press_key(KEY_A, true, 5);
 
     let [on_grab, on_keyboard] = composing.heard([grab, keyboard]);
-    assert_eq!(on_grab, []);
+    assert!(on_grab.is_empty());
     assert!(on_keyboard.contains(&KEYBOARD_KEY), "{on_keyboard:?}");
 }
 

@@ -44,6 +44,7 @@ mod selection_client;
 mod shells;
 mod state;
 mod surfaces;
+mod syncobj;
 #[cfg(test)]
 mod tests;
 mod text_input;
