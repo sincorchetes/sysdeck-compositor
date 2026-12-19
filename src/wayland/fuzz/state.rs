@@ -100,6 +100,8 @@ impl CompositorHandler for FuzzState {
 
     fn commit(&mut self, surface: &WlSurface) {
         self.surfaces.committed += 1;
+        // before the pixels are read: the buffer is taken by whoever comes first
+        self.shells.layer_committed(&self.input.output, surface);
         read_committed_buffer(surface);
     }
 

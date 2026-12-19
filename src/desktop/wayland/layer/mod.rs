@@ -43,6 +43,8 @@ mod surface_getters;
 mod surface_render;
 #[cfg(test)]
 mod tests;
+#[cfg(all(test, feature = "wayland_frontend"))]
+mod wire_tests;
 
 pub(crate) use helpers::*;
 pub use map_types::*;
