@@ -50,6 +50,19 @@ pub(super) struct Capture {
     pub(super) refuse: bool,
     /// How many frames, sessions and cursor sessions the clients destroyed
     pub(super) destroyed: Destroyed,
+    /// The sources the clients made, and what they stand for
+    pub(super) made: Vec<(ImageCaptureSource, SourceMade)>,
+    /// The ids of the sources the compositor was told were destroyed
+    pub(super) sources_gone: Vec<usize>,
+}
+
+/// What a capture source made by a client stands for
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum SourceMade {
+    /// An output, by its name
+    Output(String),
+    /// A toplevel, by its identifier
+    Toplevel(String),
 }
 
 /// What the compositor was told was destroyed
@@ -104,6 +117,8 @@ impl Capture {
             held: Vec::new(),
             refuse: false,
             destroyed: Destroyed::default(),
+            made: Vec::new(),
+            sources_gone: Vec::new(),
         }
     }
 }
@@ -130,11 +145,21 @@ impl ColorManagementHandler for FuzzState {
     }
 }
 
-impl ImageCaptureSourceHandler for FuzzState {}
+impl ImageCaptureSourceHandler for FuzzState {
+    fn source_destroyed(&mut self, source: ImageCaptureSource) {
+        self.capture.sources_gone.push(source.id());
+    }
+}
 
 impl OutputCaptureSourceHandler for FuzzState {
     fn output_capture_source_state(&mut self) -> &mut OutputCaptureSourceState {
         &mut self.capture.output_sources
+    }
+
+    fn output_source_created(&mut self, source: ImageCaptureSource, output: &Output) {
+        self.capture
+            .made
+            .push((source, SourceMade::Output(output.name())));
     }
 }
 
@@ -143,7 +168,11 @@ impl ToplevelCaptureSourceHandler for FuzzState {
         &mut self.capture.toplevel_sources
     }
 
-    fn toplevel_source_created(&mut self, _source: ImageCaptureSource, _toplevel: ForeignToplevelHandle) {}
+    fn toplevel_source_created(&mut self, source: ImageCaptureSource, toplevel: ForeignToplevelHandle) {
+        self.capture
+            .made
+            .push((source, SourceMade::Toplevel(toplevel.identifier())));
+    }
 }
 
 impl ImageCopyCaptureHandler for FuzzState {

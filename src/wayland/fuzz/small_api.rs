@@ -101,6 +101,29 @@ impl FuzzClient {
         self.state.capture.color.preferred_changed(&surface, preferred);
     }
 
+    /// The capture sources the clients made, oldest first
+    #[cfg(test)]
+    pub(crate) fn capture_sources(
+        &self,
+    ) -> Vec<(
+        crate::wayland::image_capture_source::ImageCaptureSource,
+        super::capture::SourceMade,
+    )> {
+        self.state.capture.made.clone()
+    }
+
+    /// The ids of the capture sources the compositor was told were destroyed
+    #[cfg(test)]
+    pub(crate) fn capture_sources_destroyed(&self) -> Vec<usize> {
+        self.state.capture.sources_gone.clone()
+    }
+
+    /// The security contexts the clients committed, oldest first
+    #[cfg(test)]
+    pub(crate) fn security_contexts(&self) -> Vec<crate::wayland::security_context::SecurityContext> {
+        self.state.tools.contexts.clone()
+    }
+
     /// The handle of the display of the compositor
     #[cfg(test)]
     pub(crate) fn display_handle(&self) -> wayland_server::DisplayHandle {

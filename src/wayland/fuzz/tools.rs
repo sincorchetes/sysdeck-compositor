@@ -25,6 +25,8 @@ use crate::{
 pub(super) struct Tools {
     pub(super) session_lock: SessionLockManagerState,
     pub(super) dmabuf: DmabufState,
+    /// The security contexts the clients committed
+    pub(super) contexts: Vec<SecurityContext>,
 }
 
 impl Tools {
@@ -45,6 +47,7 @@ impl Tools {
         Self {
             session_lock: SessionLockManagerState::new::<FuzzState, _>(display, |_| true),
             dmabuf,
+            contexts: Vec::new(),
         }
     }
 }
@@ -70,7 +73,9 @@ impl VirtualKeyboardHandler for FuzzState {
 }
 
 impl SecurityContextHandler for FuzzState {
-    fn context_created(&mut self, _source: SecurityContextListenerSource, _context: SecurityContext) {}
+    fn context_created(&mut self, _source: SecurityContextListenerSource, context: SecurityContext) {
+        self.tools.contexts.push(context);
+    }
 }
 
 impl DmabufHandler for FuzzState {

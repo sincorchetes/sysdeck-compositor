@@ -285,3 +285,6 @@ mod tests {
         assert!(!is_listening_unix_socket(&one));
     }
 }
+
+#[cfg(test)]
+mod wire_tests;
