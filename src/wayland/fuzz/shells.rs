@@ -30,6 +30,8 @@ pub(super) struct Shells {
     pub(super) syncobj: DrmSyncobjState,
     pub(super) timelines_imported: usize,
     pub(super) timelines_destroyed: usize,
+    /// Whether the buffer of a commit is kept for the renderer, as a compositor that draws does
+    pub(super) keeps_buffers: bool,
     /// Whether the layer surfaces of clients are mapped on the output, as a window manager does
     pub(super) map_layers: bool,
     /// The layer surfaces that were mapped on the output
@@ -47,6 +49,7 @@ impl Shells {
             syncobj: DrmSyncobjState::new::<FuzzState>(display, device),
             timelines_imported: 0,
             timelines_destroyed: 0,
+            keeps_buffers: false,
             map_layers: false,
             layers: Vec::new(),
         }
@@ -57,10 +60,12 @@ impl Shells {
     /// What a window manager does when a layer surface commits: answers the first commit with the
     /// first configure, and arranges the layers again
     pub(super) fn layer_committed(&self, output: &Output, surface: &WlSurface) {
+        if self.keeps_buffers || self.map_layers {
+            on_commit_buffer_handler::<FuzzState>(surface);
+        }
         if !self.map_layers {
             return;
         }
-        on_commit_buffer_handler::<FuzzState>(surface);
         let mut map = layer_map_for_output(output);
         let Some(layer) = map
             .layer_for_surface(surface, WindowSurfaceType::TOPLEVEL)

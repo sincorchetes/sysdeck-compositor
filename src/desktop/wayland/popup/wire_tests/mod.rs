@@ -29,14 +29,14 @@ const SURFACE_COMMIT: u16 = 6;
 const SET_WINDOW_GEOMETRY: u16 = 3;
 
 /// A client with a toplevel, and the manager of a window manager that tracks the popups it makes
-pub(super) struct Menus {
-    pub(super) shell: Shell,
-    pub(super) window: Window,
-    pub(super) manager: PopupManager,
+pub(in crate::desktop) struct Menus {
+    pub(in crate::desktop) shell: Shell,
+    pub(in crate::desktop) window: Window,
+    pub(in crate::desktop) manager: PopupManager,
 }
 
 impl Menus {
-    pub(super) fn new() -> Self {
+    pub(in crate::desktop) fn new() -> Self {
         let mut shell = Shell::new();
         let window = shell.toplevel();
         shell.client.messages();
@@ -48,22 +48,22 @@ impl Menus {
     }
 
     /// The `wl_surface` of the toplevel
-    pub(super) fn root(&self) -> WlSurface {
+    pub(in crate::desktop) fn root(&self) -> WlSurface {
         self.shell.client.resource::<WlSurface>(self.window.surface)
     }
 
     /// The `wl_surface` of a popup
-    pub(super) fn surface_of(&self, popup: PopupWindow) -> WlSurface {
+    pub(in crate::desktop) fn surface_of(&self, popup: PopupWindow) -> WlSurface {
         self.shell.client.resource::<WlSurface>(popup.surface)
     }
 
     /// A popup of the toplevel that the manager tracks
-    pub(super) fn menu(&mut self) -> (PopupWindow, PopupKind) {
+    pub(in crate::desktop) fn menu(&mut self) -> (PopupWindow, PopupKind) {
         self.menu_of(self.window.xdg_surface)
     }
 
     /// A popup of the `xdg_surface` that the manager tracks
-    pub(super) fn menu_of(&mut self, parent_xdg: u32) -> (PopupWindow, PopupKind) {
+    pub(in crate::desktop) fn menu_of(&mut self, parent_xdg: u32) -> (PopupWindow, PopupKind) {
         let positioner = self.shell.positioner(false);
         let window = self.shell.popup_of(parent_xdg, positioner);
         (window, self.track_last_popup())
@@ -81,7 +81,7 @@ impl Menus {
     }
 
     /// The compositor configures the popup to be `at` from its parent, and the client acks and commits it
-    pub(super) fn map(&mut self, window: PopupWindow, kind: &PopupKind, at: (i32, i32)) {
+    pub(in crate::desktop) fn map(&mut self, window: PopupWindow, kind: &PopupKind, at: (i32, i32)) {
         let PopupKind::Xdg(popup) = kind else {
             panic!("an xdg popup");
         };
@@ -108,12 +108,12 @@ impl Menus {
     }
 
     /// What the client got on the `xdg_popup` since the last call
-    pub(super) fn events(&mut self, popup: PopupWindow) -> Vec<(u16, Vec<u32>)> {
+    pub(in crate::desktop) fn events(&mut self, popup: PopupWindow) -> Vec<(u16, Vec<u32>)> {
         self.shell.events(popup.popup)
     }
 
     /// What each popup got since the last call, from one read of the messages
-    pub(super) fn events_of(&mut self, popups: &[PopupWindow]) -> Vec<Vec<(u16, Vec<u32>)>> {
+    pub(in crate::desktop) fn events_of(&mut self, popups: &[PopupWindow]) -> Vec<Vec<(u16, Vec<u32>)>> {
         let messages = self.shell.client.messages();
         popups
             .iter()
@@ -121,7 +121,7 @@ impl Menus {
             .collect()
     }
 
-    pub(super) fn destroy(&mut self, popup: PopupWindow) {
+    pub(in crate::desktop) fn destroy(&mut self, popup: PopupWindow) {
         self.shell.client.send(popup.popup, XDG_POPUP_DESTROY, &[]);
     }
 

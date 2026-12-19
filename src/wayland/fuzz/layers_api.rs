@@ -10,6 +10,12 @@ use crate::{
 };
 
 impl FuzzClient {
+    /// From now on the buffers the client commits are kept for the renderer, so that the surfaces have boxes
+    #[cfg(test)]
+    pub(crate) fn keep_buffers(&mut self) {
+        self.state.shells.keeps_buffers = true;
+    }
+
     /// From now on the layer surfaces of the client are mapped on the output, which arranges them
     #[cfg(test)]
     pub(crate) fn map_layers(&mut self) {

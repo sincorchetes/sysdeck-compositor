@@ -5,7 +5,7 @@
 mod grab;
 mod manager;
 #[cfg(all(test, feature = "wayland_frontend"))]
-mod wire_tests;
+pub(in crate::desktop) mod wire_tests;
 
 pub use grab::*;
 pub use manager::*;
