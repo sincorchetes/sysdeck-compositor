@@ -24,6 +24,7 @@ mod more;
 mod more_api;
 mod output_api;
 mod pick;
+mod pointer_api;
 mod reads;
 mod rng;
 mod scripted;

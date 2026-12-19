@@ -161,6 +161,8 @@ mod seat;
 mod seat_keyboard;
 mod seat_pointer;
 mod seat_state;
+#[cfg(all(test, feature = "wayland_frontend"))]
+mod seat_tests;
 mod seat_touch;
 
 use grab::*;
