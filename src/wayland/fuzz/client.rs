@@ -154,6 +154,13 @@ impl FuzzClient {
         self.errors = errors;
     }
 
+    /// The client closes its end of the connection, as it does when it dies
+    #[cfg(test)]
+    pub(crate) fn disconnect(&mut self) {
+        self.peer.shutdown(std::net::Shutdown::Both).unwrap();
+        self.display.dispatch_clients(&mut self.state).unwrap();
+    }
+
     pub(super) fn write(&mut self, object: u32, opcode: u16, words: &[u32], fds: &[std::os::fd::OwnedFd]) {
         let borrowed: Vec<_> = fds.iter().map(AsFd::as_fd).collect();
         wire::write(&self.peer, &wire::encode(object, opcode, words), &borrowed);

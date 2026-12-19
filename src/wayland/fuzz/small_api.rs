@@ -124,6 +124,18 @@ impl FuzzClient {
         self.state.tools.contexts.clone()
     }
 
+    /// What the compositor was told about the popups of the input method, oldest first
+    #[cfg(test)]
+    pub(crate) fn popup_calls(&self) -> Vec<super::tools::PopupCall> {
+        self.state.tools.popups.clone()
+    }
+
+    /// What the virtual keyboards did, oldest first
+    #[cfg(test)]
+    pub(crate) fn keyboard_events(&self) -> &[super::KeyboardSeen] {
+        &self.state.tools.keyboards
+    }
+
     /// The handle of the display of the compositor
     #[cfg(test)]
     pub(crate) fn display_handle(&self) -> wayland_server::DisplayHandle {

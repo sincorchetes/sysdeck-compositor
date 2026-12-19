@@ -94,6 +94,8 @@ mod input_method_handle;
 mod input_method_keyboard_grab;
 mod input_method_popup_surface;
 pub use input_method_popup_surface::{PopupParent, PopupSurface};
+#[cfg(test)]
+mod wire_tests;
 
 /// Adds input method popup to compositor state
 pub trait InputMethodHandler {

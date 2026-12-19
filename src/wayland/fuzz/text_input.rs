@@ -57,6 +57,13 @@ impl FuzzClient {
         self.selection_seat().text_input().compositor_input_method()
     }
 
+    /// The input method handle of the seat
+    #[cfg(test)]
+    pub(crate) fn input_method(&self) -> crate::wayland::input_method::InputMethodHandle {
+        use crate::wayland::input_method::InputMethodSeat;
+        self.selection_seat().input_method().clone()
+    }
+
     /// The input method is done: the text input of the focus is told, or told to discard what it sent
     #[cfg(test)]
     pub(crate) fn text_input_done(&mut self, discard: bool) {

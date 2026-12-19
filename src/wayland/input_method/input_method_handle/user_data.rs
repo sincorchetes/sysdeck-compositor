@@ -199,11 +199,30 @@ where
         }
     }
 
-    fn destroyed(&self, _state: &mut D, _client: ClientId, input_method: &ZwpInputMethodV2) {
+    fn destroyed(&self, state: &mut D, _client: ClientId, input_method: &ZwpInputMethodV2) {
         // Only the active instance leaving frees the seat.
-        if self.handle.is_active_instance(input_method) {
-            self.handle.inner.lock().unwrap().instance = None;
-            self.text_input_handle.leave();
+        if !self.handle.is_active_instance(input_method) {
+            return;
         }
+        let (grab, popup) = {
+            let mut inner = self.handle.inner.lock().unwrap();
+            inner.instance = None;
+            (inner.keyboard_grab.clone(), inner.popup_handle.surface.take())
+        };
+
+        // The keyboard grab and the popup are children of the input method: they go with it, or
+        // the keys would keep going to a grab that nobody drives and the popup would stay shown.
+        let grabbed = {
+            let mut grab = grab.inner.lock().unwrap();
+            grab.keymap_id = None;
+            grab.grab.take().is_some()
+        };
+        if let Some(keyboard_handle) = self.keyboard_handle.as_ref().filter(|_| grabbed) {
+            keyboard_handle.unset_grab(state);
+        }
+        if let Some(popup) = popup.filter(|popup| popup.get_parent().is_some()) {
+            (self.dismiss_popup)(state, popup);
+        }
+        self.text_input_handle.leave();
     }
 }
