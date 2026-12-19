@@ -17,7 +17,7 @@ use std::{
 use wayland_server::{
     Client, Display, DisplayHandle, Resource,
     backend::{ClientData, ClientId, DisconnectReason},
-    protocol::wl_surface::WlSurface,
+    protocol::{wl_buffer::WlBuffer, wl_surface::WlSurface},
 };
 
 use crate::{
@@ -55,6 +55,8 @@ pub(crate) struct RawState {
     pub(crate) imported_dmabufs: usize,
     /// The modifier of the last buffer the client asked to import
     pub(crate) imported_modifier: Option<Modifier>,
+    /// The `wl_buffer` of the last dmabuf the compositor accepted
+    pub(crate) imported_buffer: Option<WlBuffer>,
 }
 
 impl DmabufHandler for RawState {
@@ -65,7 +67,7 @@ impl DmabufHandler for RawState {
     fn dmabuf_imported(&mut self, _global: &DmabufGlobal, dmabuf: Dmabuf, notifier: ImportNotifier) {
         self.imported_dmabufs += 1;
         self.imported_modifier = Some(Buffer::format(&dmabuf).modifier);
-        let _ = notifier.successful::<RawState>();
+        self.imported_buffer = notifier.successful::<RawState>().ok();
     }
 }
 
@@ -128,6 +130,7 @@ impl RawClient {
             dmabuf_global,
             imported_dmabufs: 0,
             imported_modifier: None,
+            imported_buffer: None,
         };
         let (server_end, peer) = UnixStream::pair().unwrap();
         peer.set_nonblocking(true).unwrap();
