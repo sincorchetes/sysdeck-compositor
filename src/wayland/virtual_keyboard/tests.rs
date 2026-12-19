@@ -11,13 +11,13 @@ use xkbcommon::xkb;
 use super::{MAX_KEYMAP_SIZE, compile_keymap};
 
 /// A file with `contents`, as a client would pass it with the `keymap` request
-fn file_with(contents: &[u8]) -> OwnedFd {
+pub(super) fn file_with(contents: &[u8]) -> OwnedFd {
     let mut file = tempfile::tempfile().unwrap();
     file.write_all(contents).unwrap();
     file.into()
 }
 
-fn a_keymap_text() -> String {
+pub(super) fn a_keymap_text() -> String {
     let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
     crate::input::keyboard::XkbConfig::default()
         .compile_keymap(&context)
@@ -57,4 +57,21 @@ fn a_size_beyond_what_any_keymap_needs_is_refused() {
     let fd = file_with(b"xkb_keymap {};");
 
     assert!(compile_keymap(fd, MAX_KEYMAP_SIZE + 1).is_none());
+}
+
+/// A keymap with NULs after it, up to `size` bytes, as a client that rounds the size up sends
+fn padded_to(size: usize) -> OwnedFd {
+    let mut bytes = a_keymap_text().into_bytes();
+    bytes.resize(size, 0);
+    file_with(&bytes)
+}
+
+#[test]
+fn a_keymap_of_the_largest_size_is_compiled() {
+    assert!(compile_keymap(padded_to(MAX_KEYMAP_SIZE), MAX_KEYMAP_SIZE).is_some());
+}
+
+#[test]
+fn a_keymap_one_byte_over_the_largest_size_is_refused_even_if_the_file_has_it_all() {
+    assert!(compile_keymap(padded_to(MAX_KEYMAP_SIZE + 1), MAX_KEYMAP_SIZE + 1).is_none());
 }

@@ -4,7 +4,7 @@
 //! The protocols of the tools around the desktop (clipboard managers, lock screens, input methods, sandboxes)
 //! and the buffers of the GPU
 
-use wayland_server::{DisplayHandle, protocol::wl_surface::WlSurface};
+use wayland_server::{DisplayHandle, Resource, protocol::wl_surface::WlSurface};
 
 use super::state::FuzzState;
 use crate::{
@@ -27,6 +27,10 @@ pub(super) struct Tools {
     pub(super) dmabuf: DmabufState,
     /// The security contexts the clients committed
     pub(super) contexts: Vec<SecurityContext>,
+    /// What the virtual keyboards did, oldest first
+    pub(super) keyboards: Vec<super::virtual_keyboard::KeyboardSeen>,
+    /// What the compositor was told about the popups of the input method, oldest first
+    pub(super) popups: Vec<PopupCall>,
 }
 
 impl Tools {
@@ -48,27 +52,69 @@ impl Tools {
             session_lock: SessionLockManagerState::new::<FuzzState, _>(display, |_| true),
             dmabuf,
             contexts: Vec::new(),
+            keyboards: Vec::new(),
+            popups: Vec::new(),
         }
     }
 }
 
+/// What the compositor was told about a popup of the input method
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum PopupCall {
+    New(PopupSeen),
+    Dismissed(PopupSeen),
+    Repositioned(PopupSeen),
+}
+
+/// A popup as the compositor saw it when it was told
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct PopupSeen {
+    pub(crate) surface: u32,
+    /// The parent surface and the geometry the compositor gave for it
+    pub(crate) parent: Option<(u32, Rectangle<i32, Logical>)>,
+    /// The area of the text cursor that the popup must not cover
+    pub(crate) cursor_area: Rectangle<i32, Logical>,
+}
+
+/// The geometry the compositor of the fuzzer gives to every parent of a popup
+pub(crate) fn parent_geometry() -> Rectangle<i32, Logical> {
+    Rectangle::new((10, 20).into(), (300, 200).into())
+}
+
+fn seen(popup: &PopupSurface) -> PopupSeen {
+    PopupSeen {
+        surface: Resource::id(popup.wl_surface()).protocol_id(),
+        parent: popup
+            .get_parent()
+            .map(|parent| (Resource::id(&parent.surface).protocol_id(), parent.location)),
+        cursor_area: popup.text_input_rectangle(),
+    }
+}
+
 impl InputMethodHandler for FuzzState {
-    fn new_popup(&mut self, _surface: PopupSurface) {}
+    fn new_popup(&mut self, surface: PopupSurface) {
+        self.tools.popups.push(PopupCall::New(seen(&surface)));
+    }
 
-    fn dismiss_popup(&mut self, _surface: PopupSurface) {}
+    fn dismiss_popup(&mut self, surface: PopupSurface) {
+        self.tools.popups.push(PopupCall::Dismissed(seen(&surface)));
+    }
 
-    fn popup_repositioned(&mut self, _surface: PopupSurface) {}
+    fn popup_repositioned(&mut self, surface: PopupSurface) {
+        self.tools.popups.push(PopupCall::Repositioned(seen(&surface)));
+    }
 
     fn parent_geometry(&self, _parent: &WlSurface) -> Rectangle<i32, Logical> {
-        Rectangle::default()
+        parent_geometry()
     }
 }
 
 impl VirtualKeyboardHandler for FuzzState {
     fn process_virtual_keyboard_event(
         &mut self,
-        _event: crate::backend::input::InputEvent<crate::wayland::virtual_keyboard::VirtualKeyboardBackend>,
+        event: crate::backend::input::InputEvent<crate::wayland::virtual_keyboard::VirtualKeyboardBackend>,
     ) {
+        self.note_virtual_keyboard(event);
     }
 }
 

@@ -48,5 +48,10 @@ mod surfaces;
 mod tests;
 mod text_input;
 mod tools;
+mod virtual_keyboard;
+#[cfg(test)]
+pub(crate) use tools::{PopupCall, PopupSeen, parent_geometry};
+#[cfg(test)]
+pub(crate) use virtual_keyboard::KeyboardSeen;
 mod xdg;
 mod xdg_api;
