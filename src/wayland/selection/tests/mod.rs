@@ -13,6 +13,7 @@ use crate::wayland::{
 mod data_control;
 mod dnd;
 mod dnd_edges;
+mod dnd_grab;
 mod edges;
 mod focused;
 mod focused_compositor;

@@ -46,6 +46,8 @@ pub(super) struct Selection {
     pub(super) wlr: wlr_data_control::DataControlState,
     pub(super) ext: ext_data_control::DataControlState,
     pub(super) calls: Vec<Call>,
+    /// What a drop was made on, printed, oldest first
+    pub(super) drop_targets: Vec<Option<String>>,
 }
 
 impl Selection {
@@ -58,6 +60,7 @@ impl Selection {
             wlr: wlr_data_control::DataControlState::new::<FuzzState, _>(display, Some(primary), |_| true),
             ext: ext_data_control::DataControlState::new::<FuzzState, _>(display, Some(primary), |_| true),
             calls: Vec::new(),
+            drop_targets: Vec::new(),
         }
     }
 }
@@ -93,16 +96,33 @@ impl WaylandDndGrabHandler for FuzzState {
         serial: Serial,
         type_: GrabType,
     ) {
-        let start = seat.get_pointer().and_then(|pointer| {
-            let start = pointer.grab_start_data()?;
-            Some((pointer, start))
-        });
-        match (type_, start) {
-            (GrabType::Pointer, Some((pointer, start))) => {
-                let grab = DnDGrab::new_pointer(&self.selection.display, start, source, seat);
-                pointer.set_grab(self, grab, serial, Focus::Clear);
+        match type_ {
+            GrabType::Pointer => {
+                let start = seat.get_pointer().and_then(|pointer| {
+                    let start = pointer.grab_start_data()?;
+                    Some((pointer, start))
+                });
+                match start {
+                    Some((pointer, start)) => {
+                        let grab = DnDGrab::new_pointer(&self.selection.display, start, source, seat);
+                        pointer.set_grab(self, grab, serial, Focus::Clear);
+                    }
+                    None => source.cancel(),
+                }
             }
-            _ => source.cancel(),
+            GrabType::Touch => {
+                let start = seat.get_touch().and_then(|touch| {
+                    let start = touch.grab_start_data()?;
+                    Some((touch, start))
+                });
+                match start {
+                    Some((touch, start)) => {
+                        let grab = DnDGrab::new_touch(&self.selection.display, start, source, seat);
+                        touch.set_grab(self, grab, serial);
+                    }
+                    None => source.cancel(),
+                }
+            }
         }
     }
 }
@@ -110,11 +130,14 @@ impl WaylandDndGrabHandler for FuzzState {
 impl DndGrabHandler for FuzzState {
     fn dropped(
         &mut self,
-        _target: Option<DndTarget<'_, Self>>,
+        target: Option<DndTarget<'_, Self>>,
         validated: bool,
         _seat: Seat<Self>,
         _location: Point<f64, Logical>,
     ) {
+        self.selection
+            .drop_targets
+            .push(target.map(|target| format!("{target:?}")));
         self.selection.calls.push(Call::Dropped { validated });
     }
 

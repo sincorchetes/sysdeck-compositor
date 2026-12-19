@@ -103,6 +103,11 @@ impl FuzzClient {
         set_primary_focus::<FuzzState>(&handle, &seat, None);
     }
 
+    /// What each drop was made on, printed, oldest first
+    pub(crate) fn drop_targets(&self) -> Vec<Option<String>> {
+        self.state.selection.drop_targets.clone()
+    }
+
     /// What the compositor was told about the selection, oldest first
     pub(crate) fn selection_calls(&self) -> Vec<Call> {
         self.state.selection.calls.clone()
