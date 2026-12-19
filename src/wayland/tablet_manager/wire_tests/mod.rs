@@ -15,9 +15,13 @@ use crate::{
 };
 
 mod cursor;
+mod grabs;
 mod seat;
+mod seat_api;
 mod tool_events;
 mod tool_new;
+mod tool_objects;
+mod tool_state;
 
 const MANAGER_DESTROY: u16 = 1;
 const GET_TABLET_SEAT: u16 = 0;
