@@ -29,6 +29,8 @@ pub(super) struct Input {
     pub(super) primary_selection: PrimarySelectionState,
     /// The cursor images the clients asked for
     pub(super) cursor: Vec<CursorImageStatus>,
+    /// The cursor images the tablet tools were given
+    pub(super) tablet_cursor: Vec<CursorImageStatus>,
     /// What the compositor was told about the text inputs
     pub(super) text_calls: Vec<super::text_input::TextCall>,
     /// What the compositor was told about pointer constraints
@@ -74,6 +76,7 @@ impl Input {
             data_device: DataDeviceState::new::<FuzzState>(display),
             primary_selection: PrimarySelectionState::new::<FuzzState>(display),
             cursor: Vec::new(),
+            tablet_cursor: Vec::new(),
             text_calls: Vec::new(),
             constraints: Vec::new(),
             output,
@@ -97,6 +100,14 @@ impl SeatHandler for FuzzState {
 
 impl TabletSeatHandler for FuzzState {
     type ToolFocus = WlSurface;
+
+    fn tablet_tool_image(
+        &mut self,
+        _tool: &crate::backend::input::TabletToolDescriptor,
+        image: CursorImageStatus,
+    ) {
+        self.input.tablet_cursor.push(image);
+    }
 }
 
 impl OutputHandler for FuzzState {}

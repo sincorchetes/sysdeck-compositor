@@ -34,7 +34,10 @@ mod session_lock;
 pub(crate) use more::IdleCall;
 pub(crate) use more_api::ActivationCall;
 mod small_api;
+mod tablet;
 pub(crate) use session_lock::{LOCK_SURFACE_SIZE, LockCall};
+#[cfg(test)]
+pub(crate) use tablet::Over;
 pub(crate) use text_input::TextCall;
 pub(crate) use xdg::XdgCall;
 mod selection_client;
