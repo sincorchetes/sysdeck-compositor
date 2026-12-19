@@ -35,6 +35,8 @@ pub(super) struct Input {
     pub(super) text_calls: Vec<super::text_input::TextCall>,
     /// What the compositor was told about pointer constraints
     pub(super) constraints: Vec<super::constraints::ConstraintCall>,
+    /// The LED states the keyboard reported, oldest first
+    pub(super) leds: Vec<crate::input::keyboard::LedState>,
     /// The output the compositor offers, kept to change it and to ask what it knows
     pub(super) output: Output,
 }
@@ -79,6 +81,7 @@ impl Input {
             tablet_cursor: Vec::new(),
             text_calls: Vec::new(),
             constraints: Vec::new(),
+            leds: Vec::new(),
             output,
         }
     }
@@ -95,6 +98,14 @@ impl SeatHandler for FuzzState {
 
     fn seat_state(&mut self) -> &mut SeatState<Self> {
         &mut self.input.seat_state
+    }
+
+    fn led_state_changed(
+        &mut self,
+        _seat: &crate::input::Seat<Self>,
+        led_state: crate::input::keyboard::LedState,
+    ) {
+        self.input.leds.push(led_state);
     }
 }
 
