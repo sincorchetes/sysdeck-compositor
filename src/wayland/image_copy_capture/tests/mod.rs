@@ -12,6 +12,8 @@ mod compositor_frames;
 mod constraints;
 mod cursor;
 mod cursor_api;
+#[cfg(feature = "backend_drm")]
+mod dmabuf_validation;
 mod frame_requests;
 mod frame_results;
 mod session;
