@@ -95,6 +95,8 @@ mod outputs;
 mod queries;
 mod render;
 mod render_fns;
+#[cfg(test)]
+mod tests;
 
 use inner_element::OutputRenderElements;
 pub use inner_element::*;
