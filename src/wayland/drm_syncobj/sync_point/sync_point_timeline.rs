@@ -55,9 +55,9 @@ impl DrmTimelineDeviceSpecific {
             let _ = device.destroy_syncobj(self.syncobj);
         }
         self.device = WeakDrmDeviceFd::new();
-        // trigger event fds
+        // trigger event fds: an eventfd only takes a write of 8 bytes, a shorter one is refused
         for eventfd in self.event_fds.drain(..).filter_map(|(_, x)| Weak::upgrade(&x)) {
-            let _ = rustix::io::write(&eventfd, &[1]);
+            let _ = rustix::io::write(&eventfd, &1u64.to_ne_bytes());
         }
     }
 }

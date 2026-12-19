@@ -5,6 +5,7 @@
 
 use std::fs::File;
 
+use wayland_protocols::wp::linux_drm_syncobj::v1::server::wp_linux_drm_syncobj_timeline_v1::WpLinuxDrmSyncobjTimelineV1;
 use wayland_server::{DisplayHandle, protocol::wl_output::WlOutput};
 
 use super::state::FuzzState;
@@ -20,7 +21,9 @@ use crate::{
 /// What the compositor keeps for these protocols
 pub(super) struct Shells {
     layer: WlrLayerShellState,
-    syncobj: DrmSyncobjState,
+    pub(super) syncobj: DrmSyncobjState,
+    pub(super) timelines_imported: usize,
+    pub(super) timelines_destroyed: usize,
 }
 
 impl Shells {
@@ -32,6 +35,8 @@ impl Shells {
         Self {
             layer: WlrLayerShellState::new::<FuzzState>(display),
             syncobj: DrmSyncobjState::new::<FuzzState>(display, device),
+            timelines_imported: 0,
+            timelines_destroyed: 0,
         }
     }
 }
@@ -57,5 +62,13 @@ impl WlrLayerShellHandler for FuzzState {
 impl DrmSyncobjHandler for FuzzState {
     fn drm_syncobj_state(&mut self) -> Option<&mut DrmSyncobjState> {
         Some(&mut self.shells.syncobj)
+    }
+
+    fn timeline_imported(&mut self, _timeline: &WpLinuxDrmSyncobjTimelineV1) {
+        self.shells.timelines_imported += 1;
+    }
+
+    fn timeline_destroyed(&mut self, _timeline: &WpLinuxDrmSyncobjTimelineV1) {
+        self.shells.timelines_destroyed += 1;
     }
 }

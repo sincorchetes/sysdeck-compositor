@@ -127,6 +127,12 @@ impl DrmSyncobjState {
         self.import_device = Some(import_device);
     }
 
+    /// How many timelines are listed
+    #[cfg(test)]
+    pub(crate) fn known_timeline_count(&self) -> usize {
+        self.known_timelines.len()
+    }
+
     /// Destroys the state and returns the `GlobalId` for compositors to disable/destroy.
     ///
     /// Note: This will cause any future timeline import to raise a protocol error for

@@ -23,6 +23,9 @@ mod sync_point_events;
 mod sync_point_point;
 mod sync_point_timeline;
 
+#[cfg(test)]
+mod tests;
+
 pub use sync_point_events::*;
 pub use sync_point_point::*;
 pub use sync_point_timeline::*;
