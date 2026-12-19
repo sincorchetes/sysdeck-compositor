@@ -20,6 +20,7 @@ pub(crate) use capture::{CaptureResult, Destroyed, SeenFrame, SourceMade};
 mod input;
 mod intents;
 mod keyboard_api;
+mod layers_api;
 mod more;
 mod more_api;
 mod output_api;
