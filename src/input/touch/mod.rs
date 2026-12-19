@@ -40,6 +40,8 @@ mod events;
 mod handle;
 mod handle_events;
 mod handle_grab;
+#[cfg(all(test, feature = "wayland_frontend"))]
+mod handle_tests;
 mod inner_handle;
 mod internal;
 
