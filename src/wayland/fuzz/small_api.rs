@@ -77,6 +77,30 @@ impl FuzzClient {
         self.client.clone()
     }
 
+    /// The compositor sends the answers to `get_information` that wait
+    #[cfg(test)]
+    pub(crate) fn flush_color_information(&mut self) {
+        self.state.capture.color.flush_information();
+    }
+
+    /// The compositor says the description of the output changed
+    #[cfg(test)]
+    pub(crate) fn color_output_changed(&mut self) {
+        let output = self.state.input.output.clone();
+        self.state.capture.color.output_changed(&output);
+    }
+
+    /// The compositor says the description preferred for a surface changed
+    #[cfg(test)]
+    pub(crate) fn color_preferred_changed(
+        &mut self,
+        surface: u32,
+        preferred: &crate::wayland::color_management::ImageDescription,
+    ) {
+        let surface = self.server_surface(surface);
+        self.state.capture.color.preferred_changed(&surface, preferred);
+    }
+
     /// The handle of the display of the compositor
     #[cfg(test)]
     pub(crate) fn display_handle(&self) -> wayland_server::DisplayHandle {
