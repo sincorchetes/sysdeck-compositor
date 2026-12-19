@@ -73,4 +73,6 @@ pub use pool_operations::*;
 use pool_sigbus::*;
 
 #[cfg(test)]
+mod memmap_tests;
+#[cfg(test)]
 mod tests;

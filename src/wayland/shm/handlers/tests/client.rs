@@ -115,6 +115,11 @@ impl Harness {
         Self::with_formats([])
     }
 
+    /// The compositor changes the formats the global offers
+    pub(super) fn update_formats(&mut self, formats: impl IntoIterator<Item = Format>) {
+        self.state.shm.update_formats(formats);
+    }
+
     pub(super) fn with_formats(extra: impl IntoIterator<Item = Format>) -> Self {
         let display = Display::<ShmTestState>::new().unwrap();
         let mut handle = display.handle();
