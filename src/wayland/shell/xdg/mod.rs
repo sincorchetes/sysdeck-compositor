@@ -185,7 +185,7 @@ mod toplevel_commit;
 mod toplevel_role;
 mod toplevel_state;
 #[cfg(test)]
-mod wire_tests;
+pub(crate) mod wire_tests;
 
 pub use self::configure::Configure;
 pub use self::handler::XdgShellHandler;
