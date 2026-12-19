@@ -159,3 +159,6 @@ pub use core_state::*;
 pub use core_types::*;
 pub use output::*;
 pub use toplevel::*;
+
+#[cfg(test)]
+mod wire_tests;
