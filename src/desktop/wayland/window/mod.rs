@@ -36,7 +36,7 @@ mod weak_window;
 mod window_impl;
 mod window_requests;
 #[cfg(all(test, feature = "wayland_frontend"))]
-mod wire_tests;
+pub(in crate::desktop) mod wire_tests;
 
 pub use types::*;
 pub use weak_window::*;

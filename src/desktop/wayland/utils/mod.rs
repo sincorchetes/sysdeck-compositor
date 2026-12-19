@@ -30,6 +30,8 @@ mod presentation;
 mod scanout;
 mod surface_tree;
 mod throttling;
+#[cfg(all(test, feature = "wayland_frontend"))]
+mod wire_tests;
 
 pub use presentation::*;
 pub use scanout::*;

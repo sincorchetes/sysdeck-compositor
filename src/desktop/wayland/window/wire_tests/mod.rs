@@ -21,13 +21,13 @@ const SURFACE_COMMIT: u16 = 6;
 const SET_WINDOW_GEOMETRY: u16 = 3;
 
 /// A client with a toplevel that the desktop wraps in a [`Window`], and a manager for its popups
-pub(super) struct Windowed {
-    pub(super) menus: Menus,
-    pub(super) window: Window,
+pub(in crate::desktop) struct Windowed {
+    pub(in crate::desktop) menus: Menus,
+    pub(in crate::desktop) window: Window,
 }
 
 impl Windowed {
-    pub(super) fn new() -> Self {
+    pub(in crate::desktop) fn new() -> Self {
         let mut menus = Menus::new();
         menus.shell.client.keep_buffers();
         let toplevel = menus.shell.client.toplevels()[0].clone();
@@ -38,7 +38,7 @@ impl Windowed {
     }
 
     /// The client acks the configure it was sent, gives the window a buffer of `width` by `height` and commits
-    pub(super) fn show(&mut self, width: i32, height: i32) {
+    pub(in crate::desktop) fn show(&mut self, width: i32, height: i32) {
         let toplevel = self.window.toplevel().expect("a toplevel").clone();
         let serial = toplevel.send_configure();
         let (surface, xdg_surface) = (self.menus.window.surface, self.menus.window.xdg_surface);
@@ -52,7 +52,7 @@ impl Windowed {
     }
 
     /// The client sets the window geometry and commits
-    pub(super) fn set_geometry(&mut self, x: u32, y: u32, width: u32, height: u32) {
+    pub(in crate::desktop) fn set_geometry(&mut self, x: u32, y: u32, width: u32, height: u32) {
         let (surface, xdg_surface) = (self.menus.window.surface, self.menus.window.xdg_surface);
         let client = &mut self.menus.shell.client;
         client.send(xdg_surface, SET_WINDOW_GEOMETRY, &[x, y, width, height]);
@@ -61,11 +61,11 @@ impl Windowed {
         self.window.on_commit();
     }
 
-    pub(super) fn surface(&self) -> WlSurface {
+    pub(in crate::desktop) fn surface(&self) -> WlSurface {
         self.menus.root()
     }
 }
 
-pub(super) fn rect(x: i32, y: i32, w: i32, h: i32) -> Rectangle<i32, Logical> {
+pub(in crate::desktop) fn rect(x: i32, y: i32, w: i32, h: i32) -> Rectangle<i32, Logical> {
     Rectangle::new((x, y).into(), (w, h).into())
 }
