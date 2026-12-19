@@ -6,22 +6,22 @@
 use super::*;
 use crate::input::tablet::tool::AxisFrame;
 
-const PROXIMITY_IN: u16 = 6;
-const PROXIMITY_OUT: u16 = 7;
-const DOWN: u16 = 8;
-const UP: u16 = 9;
-const MOTION: u16 = 10;
-const PRESSURE: u16 = 11;
-const DISTANCE: u16 = 12;
-const TILT: u16 = 13;
-const ROTATION: u16 = 14;
-const SLIDER: u16 = 15;
-const WHEEL: u16 = 16;
-const BUTTON: u16 = 17;
-const FRAME: u16 = 18;
-const STYLUS: u32 = 0x14b;
+pub(super) const PROXIMITY_IN: u16 = 6;
+pub(super) const PROXIMITY_OUT: u16 = 7;
+pub(super) const DOWN: u16 = 8;
+pub(super) const UP: u16 = 9;
+pub(super) const MOTION: u16 = 10;
+pub(super) const PRESSURE: u16 = 11;
+pub(super) const DISTANCE: u16 = 12;
+pub(super) const TILT: u16 = 13;
+pub(super) const ROTATION: u16 = 14;
+pub(super) const SLIDER: u16 = 15;
+pub(super) const WHEEL: u16 = 16;
+pub(super) const BUTTON: u16 = 17;
+pub(super) const FRAME: u16 = 18;
+pub(super) const STYLUS: u32 = 0x14b;
 
-fn opcodes(events: &[(u16, Vec<u32>)]) -> Vec<u16> {
+pub(super) fn opcodes(events: &[(u16, Vec<u32>)]) -> Vec<u16> {
     events.iter().map(|(opcode, _)| *opcode).collect()
 }
 
@@ -95,14 +95,15 @@ fn a_tool_that_leaves_the_surface_for_nothing_or_for_another_is_told_so() {
     };
     drawing.desk.client.tool_moves(&pen(), Some(over), 7);
     let events = drawing.tool_events();
-    assert_eq!(opcodes(&events), [PROXIMITY_IN, MOTION]);
-    assert_eq!(events[0].1, vec![7, drawing.tablet, other]);
-    assert_eq!(events[1].1, vec![fixed(50.0), fixed(50.0)]);
+    // the frame that ends the proximity out of before comes first, so that the proximity in is another packet
+    assert_eq!(opcodes(&events), [FRAME, PROXIMITY_IN, MOTION]);
+    assert_eq!(events[1].1, vec![7, drawing.tablet, other]);
+    assert_eq!(events[2].1, vec![fixed(50.0), fixed(50.0)]);
 
     drawing.desk.client.tool_moves(&pen(), Some(drawing.over), 8);
     assert_eq!(
         opcodes(&drawing.tool_events()),
-        [PROXIMITY_OUT, PROXIMITY_IN, MOTION]
+        [PROXIMITY_OUT, FRAME, PROXIMITY_IN, MOTION]
     );
 }
 

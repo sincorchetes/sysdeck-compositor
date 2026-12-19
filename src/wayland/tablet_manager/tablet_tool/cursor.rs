@@ -51,5 +51,9 @@ where
 pub(super) fn mark_in_proximity<D: TabletSeatHandler + 'static>(wp_tool: &ZwpTabletToolV2, told: bool) {
     if let Some(data) = wp_tool.data::<TabletToolUserData<D>>() {
         data.in_proximity.store(told, Ordering::Release);
+        if !told {
+            // the `proximity_out` that was just sent is closed by a `frame`, which comes later
+            data.frame_owed.store(true, Ordering::Release);
+        }
     }
 }

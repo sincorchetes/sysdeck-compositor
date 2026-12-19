@@ -9,9 +9,10 @@ use super::client::FuzzClient;
 use crate::{
     backend::input::{ButtonState, InputTime, TabletToolDescriptor},
     input::tablet::{
-        TabletDescriptor, TabletSeatTrait,
+        TabletDescriptor, TabletSeat, TabletSeatTrait,
         tool::{
-            AxisFrame, ButtonEvent, DownEvent, MotionEvent, ProximityInEvent, ProximityOutEvent, UpEvent,
+            AxisFrame, ButtonEvent, DownEvent, MotionEvent, ProximityInEvent, ProximityOutEvent,
+            TabletToolHandle, UpEvent,
         },
     },
     utils::{Logical, Point, Serial},
@@ -216,6 +217,25 @@ impl FuzzClient {
             .get_tool(tool)
             .expect("the tool");
         handle.frame(&mut self.state, time());
+    }
+
+    /// Runs `f` with the handle of the tool and the state of the compositor
+    pub(crate) fn with_tool<T>(
+        &mut self,
+        tool: &TabletToolDescriptor,
+        f: impl FnOnce(&TabletToolHandle<super::state::FuzzState>, &mut super::state::FuzzState) -> T,
+    ) -> T {
+        let handle = self
+            .selection_seat()
+            .tablet_seat()
+            .get_tool(tool)
+            .expect("the tool");
+        f(&handle, &mut self.state)
+    }
+
+    /// The tablet seat of the seat of the client
+    pub(crate) fn tablet_seat(&self) -> TabletSeat<super::state::FuzzState> {
+        self.selection_seat().tablet_seat()
     }
 
     /// Where the compositor knows the tool is, if it is in proximity of a tablet

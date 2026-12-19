@@ -124,8 +124,16 @@ impl WpTabletToolHandle {
     }
 
     pub(super) fn frame<D: TabletSeatHandler + 'static>(&self, surface: &WlSurface, time: InputTime) {
-        self.for_each_tool_in_proximity::<D>(surface, |wp_tool| {
-            wp_tool.frame(time.millis());
+        self.for_each_focused_tool(surface, |wp_tool| {
+            let Some(data) = wp_tool.data::<TabletToolUserData<D>>() else {
+                return;
+            };
+            // An instance that was just told `proximity_out` is no longer in proximity, and its
+            // packet still has to end with a frame.
+            let owed = data.frame_owed.swap(false, Ordering::AcqRel);
+            if owed || data.in_proximity.load(Ordering::Acquire) {
+                wp_tool.frame(time.millis());
+            }
         });
     }
 

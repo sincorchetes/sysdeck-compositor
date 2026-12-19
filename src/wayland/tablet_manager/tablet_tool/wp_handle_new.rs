@@ -35,6 +35,7 @@ impl WpTabletToolHandle {
                 seat_id: seat.id(),
                 client_scale,
                 in_proximity: AtomicBool::new(false),
+                frame_owed: AtomicBool::new(false),
             },
         ) else {
             // The client went away in between: nobody to tell.

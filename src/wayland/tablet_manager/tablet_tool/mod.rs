@@ -47,6 +47,9 @@ pub struct TabletToolUserData<D: TabletSeatHandler> {
     /// Whether this instance was sent `proximity_in` and not yet `proximity_out`: the events of
     /// a tool are only for the instances that were told it came.
     in_proximity: AtomicBool,
+    /// Whether this instance was sent `proximity_out` and has not yet been sent the `frame` that
+    /// ends that packet of events: the frame goes out although the instance is no longer in proximity.
+    frame_owed: AtomicBool,
 }
 
 #[derive(Default, Debug)]
