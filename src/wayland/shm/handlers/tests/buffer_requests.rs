@@ -164,6 +164,42 @@ fn a_format_added_to_the_global_is_accepted() {
 }
 
 #[test]
+fn a_format_the_compositor_adds_later_is_accepted() {
+    let mut harness = Harness::new();
+    harness.update_formats([Format::Rgb565]);
+    let pool = harness.pool_of(POOL_SIZE);
+
+    harness.create_buffer(pool, [0, 8, 8, 16], RGB565);
+
+    assert!(harness.error().is_none());
+    assert_eq!(harness.state.calls.buffers.len(), 1);
+}
+
+#[test]
+fn a_format_the_compositor_removes_ends_a_client_that_asks_for_it() {
+    let mut harness = Harness::with_formats([Format::Rgb565]);
+    harness.update_formats([]);
+    let pool = harness.pool_of(POOL_SIZE);
+
+    harness.create_buffer(pool, [0, 8, 8, 16], RGB565);
+
+    assert_eq!(harness.error().map(|error| error.code), Some(INVALID_FORMAT));
+    assert!(harness.state.calls.buffers.is_empty());
+}
+
+#[test]
+fn the_mandatory_formats_stay_when_the_compositor_updates_the_list() {
+    let mut harness = Harness::new();
+    harness.update_formats([]);
+    let pool = harness.pool_of(POOL_SIZE);
+
+    harness.create_buffer(pool, FULL, ARGB8888);
+
+    assert!(harness.error().is_none());
+    assert_eq!(harness.state.calls.buffers.len(), 1);
+}
+
+#[test]
 fn an_error_in_a_buffer_creates_no_buffer_for_the_compositor() {
     let mut harness = Harness::new();
     let pool = harness.pool_of(POOL_SIZE);
