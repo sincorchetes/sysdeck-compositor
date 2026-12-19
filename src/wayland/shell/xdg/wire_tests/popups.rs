@@ -19,7 +19,7 @@ const INVALID_GRAB: u32 = 0;
 const ROLE: u32 = 0;
 
 /// A toplevel with a popup, the first one after the compositor has told the client its geometry
-pub(super) fn with_popup() -> (Shell, Window, PopupWindow) {
+pub(crate) fn with_popup() -> (Shell, Window, PopupWindow) {
     let mut shell = Shell::new();
     let window = shell.toplevel();
     let popup = shell.popup(window);
@@ -27,12 +27,12 @@ pub(super) fn with_popup() -> (Shell, Window, PopupWindow) {
     (shell, window, popup)
 }
 
-pub(super) fn seat(shell: &Shell) -> u32 {
+pub(crate) fn seat(shell: &Shell) -> u32 {
     shell.client.objects_of("wl_seat")[0]
 }
 
 /// The serial of the configure the popup was told
-pub(super) fn configure_serial(shell: &mut Shell, popup: PopupWindow) -> u32 {
+pub(crate) fn configure_serial(shell: &mut Shell, popup: PopupWindow) -> u32 {
     shell
         .events(popup.xdg_surface)
         .iter()

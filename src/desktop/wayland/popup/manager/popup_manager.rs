@@ -115,6 +115,16 @@ impl PopupManager {
         ))
     }
 
+    /// How many popups wait for a parent, how many trees and how many grab stores are kept
+    #[cfg(test)]
+    pub(in crate::desktop::wayland::popup) fn kept(&self) -> (usize, usize, usize) {
+        (
+            self.unmapped_popups.len(),
+            self.popup_trees.len(),
+            self.popup_grabs.len(),
+        )
+    }
+
     pub(super) fn add_popup(&mut self, popup: PopupKind) -> Result<(), DeadResource> {
         let root = find_popup_root_surface(&popup)?;
 

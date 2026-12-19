@@ -1,5 +1,11 @@
+// SPDX-License-Identifier: MIT AND GPL-3.0-or-later
+// Copyright (c) 2017 Victor Berger, Victoria Brekenfeld and the Smithay contributors (MIT)
+// Copyright (C) 2026 Álvaro Castillo, for the changes made since the fork (GPL-3.0-or-later)
+
 mod grab;
 mod manager;
+#[cfg(all(test, feature = "wayland_frontend"))]
+mod wire_tests;
 
 pub use grab::*;
 pub use manager::*;
