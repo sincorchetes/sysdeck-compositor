@@ -73,15 +73,6 @@ impl TabletToolGrab<FuzzState> for TestGrab {
         &self.start
     }
 
-    fn proximity_out(
-        &mut self,
-        data: &mut FuzzState,
-        handle: &mut TabletToolInnerHandle<'_, FuzzState>,
-        event: &ProximityOutEvent,
-    ) {
-        handle.proximity_out(data, event);
-    }
-
     fn motion(
         &mut self,
         data: &mut FuzzState,
@@ -90,24 +81,6 @@ impl TabletToolGrab<FuzzState> for TestGrab {
         event: &MotionEvent,
     ) {
         handle.motion(data, focus, event);
-    }
-
-    fn down(
-        &mut self,
-        data: &mut FuzzState,
-        handle: &mut TabletToolInnerHandle<'_, FuzzState>,
-        event: &DownEvent,
-    ) {
-        handle.down(data, event);
-    }
-
-    fn up(
-        &mut self,
-        data: &mut FuzzState,
-        handle: &mut TabletToolInnerHandle<'_, FuzzState>,
-        event: &UpEvent,
-    ) {
-        handle.up(data, event);
     }
 
     fn button(
@@ -138,24 +111,6 @@ impl TabletToolGrab<FuzzState> for TestGrab {
                 handle.set_grab(self, data, event.time, event.serial, Focus::Keep, next);
             }
         }
-    }
-
-    fn axis(
-        &mut self,
-        data: &mut FuzzState,
-        handle: &mut TabletToolInnerHandle<'_, FuzzState>,
-        frame: AxisFrame,
-    ) {
-        handle.axis(data, frame);
-    }
-
-    fn frame(
-        &mut self,
-        data: &mut FuzzState,
-        handle: &mut TabletToolInnerHandle<'_, FuzzState>,
-        time: InputTime,
-    ) {
-        handle.frame(data, time);
     }
 
     fn unset(&mut self, _data: &mut FuzzState) {
