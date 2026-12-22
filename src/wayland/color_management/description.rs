@@ -5,6 +5,7 @@
 
 use std::hash::{Hash, Hasher};
 
+use super::Luminance;
 use siphasher::sip::SipHasher13;
 use wayland_protocols::wp::color_management::v1::server::{
     wp_color_manager_v1::{Primaries, TransferFunction},
@@ -14,26 +15,6 @@ use wayland_protocols::wp::color_management::v1::server::{
 /// Chromaticities of the three primaries and of the white point, as CIE 1931 xy
 /// multiplied by 1 000 000, the unit of the protocol: red, green, blue, white.
 pub type Chromaticities = [[i32; 2]; 4];
-
-/// Luminance range and reference white of an image description
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Luminance {
-    /// Lowest luminance, in units of 0.0001 cd/m²
-    pub min: u32,
-    /// Highest luminance, in cd/m²
-    pub max: u32,
-    /// Luminance of the reference white, in cd/m²
-    pub reference: u32,
-}
-
-impl Luminance {
-    /// The luminance the protocol assumes for sRGB content
-    pub const SRGB: Luminance = Luminance {
-        min: 2000,
-        max: 80,
-        reference: 80,
-    };
-}
 
 /// An image description: how the pixels of a surface are encoded, or how an output shows them
 ///
@@ -67,8 +48,14 @@ impl ImageDescription {
         Self::named(Primaries::Srgb, TransferFunction::CompoundPower24)
     }
 
+    /// HDR10: the primaries of BT.2020 and the perceptual quantizer, 10000 cd/m² with a white of 203
+    pub fn hdr10() -> Self {
+        Self::named(Primaries::Bt2020, TransferFunction::St2084Pq)
+    }
+
     /// A description made of a standard set of primaries and a named transfer function
     ///
+    /// The luminance is what the protocol implies for the transfer function.
     /// The chromaticities of a set that is not in the table of this module are zero;
     /// do not advertise such a set as supported.
     pub fn named(primaries: Primaries, transfer: TransferFunction) -> Self {
@@ -76,7 +63,7 @@ impl ImageDescription {
             chromaticities: named_chromaticities(primaries).unwrap_or_default(),
             named_primaries: Some(primaries),
             transfer,
-            luminance: Luminance::SRGB,
+            luminance: Luminance::for_transfer(transfer),
         }
     }
 
