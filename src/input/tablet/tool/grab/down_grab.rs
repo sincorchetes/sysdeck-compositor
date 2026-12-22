@@ -72,25 +72,9 @@ impl<D: TabletSeatHandler + 'static> TabletToolGrab<D> for DownGrab<D> {
         handle.motion(data, self.focus.clone(), event);
     }
 
-    fn down(&mut self, data: &mut D, handle: &mut TabletToolInnerHandle<'_, D>, event: &DownEvent) {
-        handle.down(data, event);
-    }
-
     fn up(&mut self, data: &mut D, handle: &mut TabletToolInnerHandle<'_, D>, event: &UpEvent) {
         handle.up(data, event);
         handle.unset_grab(self, data, event.serial, event.time, true);
-    }
-
-    fn button(&mut self, data: &mut D, handle: &mut TabletToolInnerHandle<'_, D>, event: &ButtonEvent) {
-        handle.button(data, event);
-    }
-
-    fn axis(&mut self, data: &mut D, handle: &mut TabletToolInnerHandle<'_, D>, frame: AxisFrame) {
-        handle.axis(data, frame);
-    }
-
-    fn frame(&mut self, data: &mut D, handle: &mut TabletToolInnerHandle<'_, D>, time: InputTime) {
-        handle.frame(data, time);
     }
 
     fn unset(&mut self, _data: &mut D) {}
