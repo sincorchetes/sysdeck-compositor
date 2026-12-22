@@ -255,6 +255,8 @@ mod init;
 mod renderer_api;
 mod renderer_misc;
 mod renderer_trait;
+#[cfg(any(feature = "renderer_test", test))]
+mod software;
 mod target;
 #[cfg(test)]
 mod tests;
@@ -265,3 +267,5 @@ use frame_core::build_texture_mat;
 pub use frame_guard::GlesFrameGuard;
 use frame_trait::{INSTANCED_VERTS, OUTPUT_VERTS, TRIANGLE_VERTS};
 use import_mem_wl::{SUPPORTED_MEM_FORMATS_2, SUPPORTED_MEM_FORMATS_3};
+#[cfg(any(feature = "renderer_test", test))]
+pub use software::software_renderer;
