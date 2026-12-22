@@ -236,6 +236,7 @@ pub struct GlesFrame<'frame, 'buffer> {
 mod bind;
 mod buffer;
 mod cleanup;
+mod color_transform;
 #[cfg(test)]
 mod context_activation_tests;
 mod debug;
@@ -258,6 +259,7 @@ mod target;
 #[cfg(test)]
 mod tests;
 
+pub use color_transform::color_transform_uniforms;
 use debug::gl_debug_log;
 use frame_core::build_texture_mat;
 pub use frame_guard::GlesFrameGuard;
