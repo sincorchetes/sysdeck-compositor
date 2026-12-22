@@ -82,6 +82,7 @@ mod error;
 pub mod exporter;
 #[cfg(feature = "backend_gbm")]
 pub mod gbm;
+pub mod hdr;
 #[cfg(all(feature = "wayland_frontend", feature = "backend_gbm"))]
 pub mod output;
 
