@@ -3,13 +3,11 @@
 
 //! A grab of the touch of a compositor: how it is held, replaced, ended and handed over
 
-use std::sync::{Arc, Mutex as StdMutex};
+use crate::wayland::fuzz::grab_log::{Log, entries, log, note};
 
 use wayland_server::protocol::wl_surface::WlSurface;
 
 use super::*;
-
-type Log = Arc<StdMutex<Vec<String>>>;
 
 #[derive(Clone, Copy, PartialEq)]
 enum OnDown {
@@ -46,10 +44,7 @@ impl TestGrab {
     }
 
     fn note(&self, what: impl Into<String>) {
-        self.log
-            .lock()
-            .unwrap()
-            .push(format!("{}: {}", self.name, what.into()));
+        note(&self.log, self.name, what);
     }
 }
 
@@ -99,14 +94,6 @@ impl TouchGrab<FuzzState> for TestGrab {
     fn unset(&mut self, _data: &mut FuzzState) {
         self.note("unset");
     }
-}
-
-fn log() -> Log {
-    Arc::new(StdMutex::new(Vec::new()))
-}
-
-fn entries(log: &Log) -> Vec<String> {
-    log.lock().unwrap().clone()
 }
 
 fn grab(touching: &mut Touching, grab: TestGrab, serial: u32) {

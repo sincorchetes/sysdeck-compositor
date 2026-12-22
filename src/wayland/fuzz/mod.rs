@@ -16,6 +16,7 @@ mod capture;
 pub(crate) mod client;
 pub(crate) mod constraints;
 mod gestures;
+pub(crate) mod grab_log;
 pub(crate) use capture::{CaptureResult, Destroyed, SeenFrame, SourceMade};
 mod input;
 mod intents;

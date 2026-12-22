@@ -3,7 +3,7 @@
 
 //! The grabs of a tool: the one the tip starts, and those of a compositor, held, ended and handed over
 
-use std::sync::{Arc, Mutex};
+use crate::wayland::fuzz::grab_log::{Log, entries, log, note};
 
 use wayland_server::protocol::wl_surface::WlSurface;
 
@@ -16,15 +16,13 @@ use crate::{
     input::{
         pointer::Focus,
         tablet::tool::{
-            AxisFrame, ButtonEvent, DownEvent, DownGrab, GrabStartData, GrabTrigger, MotionEvent,
-            ProximityOutEvent, TabletToolGrab, TabletToolInnerHandle, UpEvent,
+            AxisFrame, ButtonEvent, DownGrab, GrabStartData, GrabTrigger, MotionEvent, TabletToolGrab,
+            TabletToolInnerHandle,
         },
     },
     utils::{Logical, Point, Serial},
     wayland::fuzz::FuzzState,
 };
-
-type Log = Arc<Mutex<Vec<String>>>;
 
 #[derive(Clone, Copy, PartialEq)]
 enum OnButton {
@@ -61,10 +59,7 @@ impl TestGrab {
     }
 
     fn note(&self, what: impl Into<String>) {
-        self.log
-            .lock()
-            .unwrap()
-            .push(format!("{}: {}", self.name, what.into()));
+        note(&self.log, self.name, what);
     }
 }
 
@@ -116,14 +111,6 @@ impl TabletToolGrab<FuzzState> for TestGrab {
     fn unset(&mut self, _data: &mut FuzzState) {
         self.note("unset");
     }
-}
-
-fn log() -> Log {
-    Arc::new(Mutex::new(Vec::new()))
-}
-
-fn entries(log: &Log) -> Vec<String> {
-    log.lock().unwrap().clone()
 }
 
 fn grab(drawing: &mut Drawing, grab: TestGrab, serial: u32, focus: Focus) {
