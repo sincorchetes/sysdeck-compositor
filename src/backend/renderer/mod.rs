@@ -33,6 +33,7 @@ pub mod gles;
 
 mod color;
 pub use color::Color32F;
+pub mod colorspace;
 
 use crate::backend::allocator::{Format, Fourcc, dmabuf::Dmabuf};
 
