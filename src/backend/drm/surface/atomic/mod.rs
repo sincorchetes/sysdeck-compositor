@@ -36,6 +36,7 @@ use crate::{
 use tracing::{debug, info, info_span, instrument, trace, warn};
 
 use super::{PlaneConfig, PlaneState, VrrSupport};
+use crate::backend::drm::hdr::HdrOutput;
 
 #[derive(Debug, Clone)]
 pub struct State {
@@ -43,6 +44,8 @@ pub struct State {
     pub mode: Mode,
     pub blob: property::Value<'static>,
     pub vrr: bool,
+    /// The HDR output that the connectors are asked for, `None` when the display gets plain SDR
+    pub hdr: Option<HdrOutput>,
     pub connectors: HashSet<connector::Handle>,
 }
 
@@ -67,6 +70,8 @@ mod clear;
 mod commit;
 mod connectors;
 mod construct;
+mod hdr;
+mod hdr_props;
 mod mode;
 mod request;
 mod request_build;

@@ -50,6 +50,7 @@ impl AtomicDrmSurface {
             mode,
             blob,
             vrr: false,
+            hdr: None,
             connectors: connectors.iter().copied().collect(),
         };
 

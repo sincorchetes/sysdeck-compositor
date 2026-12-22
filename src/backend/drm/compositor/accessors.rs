@@ -5,6 +5,7 @@
 //! Connectors, modes, VRR, debug flags and the format
 
 use super::*;
+use crate::backend::drm::hdr::{HdrCapabilities, HdrOutput};
 
 impl<A, F, U, G> DrmCompositor<A, F, U, G>
 where
@@ -111,6 +112,26 @@ where
 
     /// Returns if Variable Refresh Rate is advertised as supported by the given connector.
     ///
+    /// What the display of the connector says about HDR
+    ///
+    /// See [`DrmSurface::hdr_capabilities`] for more details.
+    pub fn hdr_capabilities(&self, conn: connector::Handle) -> FrameResult<Option<HdrCapabilities>, A, F> {
+        self.surface.hdr_capabilities(conn).map_err(FrameError::DrmError)
+    }
+
+    /// The HDR output that the next commit asks for, `None` for plain SDR
+    pub fn hdr_output(&self) -> Option<HdrOutput> {
+        self.surface.hdr_output()
+    }
+
+    /// Tries to set an HDR output, or plain SDR with `None`, for the next frame
+    ///
+    /// Doing so makes [`DrmCompositor::commit_pending`] return `true`: the colorspace of a connector
+    /// needs a modeset. See [`DrmSurface::use_hdr`] for more details.
+    pub fn use_hdr(&mut self, output: Option<HdrOutput>) -> FrameResult<(), A, F> {
+        self.surface.use_hdr(output).map_err(FrameError::DrmError)
+    }
+
     /// See [`DrmSurface::vrr_supported`] for more details.
     pub fn vrr_supported(&self, conn: connector::Handle) -> FrameResult<VrrSupport, A, F> {
         self.surface.vrr_supported(conn).map_err(FrameError::DrmError)

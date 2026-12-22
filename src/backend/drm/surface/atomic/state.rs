@@ -12,6 +12,7 @@ impl PartialEq for State {
         self.active == other.active
             && self.mode == other.mode
             && self.vrr == other.vrr
+            && self.hdr == other.hdr
             && self.connectors == other.connectors
     }
 }
@@ -111,6 +112,7 @@ impl State {
             blob: current_blob,
             // If we don't know the VRR state, the driver doesn't support the property
             vrr: vrr.unwrap_or(false),
+            hdr: None,
             connectors: current_connectors,
         })
     }
@@ -121,5 +123,6 @@ impl State {
         self.connectors.clear();
         self.active = false;
         self.vrr = false;
+        self.hdr = None;
     }
 }
