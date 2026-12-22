@@ -11,6 +11,11 @@ const STEPS: usize = 400;
 fn run(seed: u64, steps: usize) -> (usize, usize) {
     let mut rng = Rng::new(seed);
     let mut client = FuzzClient::new();
+    // `FUZZ_DESKTOP=1` runs as a window manager does: the layers are mapped and the buffers are kept
+    if std::env::var_os("FUZZ_DESKTOP").is_some() {
+        client.keep_buffers();
+        client.map_layers();
+    }
     for _ in 0..steps {
         client.step(&mut rng);
     }
