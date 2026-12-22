@@ -69,13 +69,15 @@ use crate::output::Output;
 
 mod creator;
 mod description;
+mod luminance;
 mod manager;
 mod output;
 mod surface;
 
 pub use creator::CreatorData;
 pub(crate) use description::transfer_for_version;
-pub use description::{Chromaticities, ImageDescription, Luminance, named_chromaticities};
+pub use description::{Chromaticities, ImageDescription, named_chromaticities};
+pub use luminance::Luminance;
 pub use manager::ImageDescriptionData;
 pub use output::OutputData;
 pub use surface::{ColorSurfaceCachedState, FeedbackData, SurfaceData};
