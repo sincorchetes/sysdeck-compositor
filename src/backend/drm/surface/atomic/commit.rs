@@ -38,7 +38,7 @@ impl AtomicDrmSurface {
         let removed = current_conns.difference(&pending_conns);
         let prop_mapping = self.prop_mapping.read().unwrap();
 
-        let req = AtomicRequest::build_request(
+        let mut req = AtomicRequest::build_request(
             &prop_mapping,
             self.crtc,
             Some(pending.blob),
@@ -46,6 +46,12 @@ impl AtomicDrmSurface {
             &pending_conns,
             removed,
             &*planes,
+        )?;
+        let _hdr_blob = self.add_hdr(
+            &mut req,
+            &pending_conns,
+            pending.hdr.as_ref(),
+            current.hdr.as_ref(),
         )?;
 
         let flags = if allow_modeset {
@@ -109,8 +115,10 @@ impl AtomicDrmSurface {
 
         // test the new config and return the request if it would be accepted by the driver.
         let prop_mapping = self.prop_mapping.read().unwrap();
+        // the blob of the HDR metadata has to live until the commit below is done
+        let _hdr_blob;
         let req = {
-            let req = AtomicRequest::build_request(
+            let mut req = AtomicRequest::build_request(
                 &prop_mapping,
                 self.crtc,
                 Some(pending.blob),
@@ -118,6 +126,12 @@ impl AtomicDrmSurface {
                 &pending_conns,
                 removed,
                 &*planes,
+            )?;
+            _hdr_blob = self.add_hdr(
+                &mut req,
+                &pending_conns,
+                pending.hdr.as_ref(),
+                current.hdr.as_ref(),
             )?;
 
             if let Err(err) = self.fd.atomic_commit(

@@ -5,6 +5,7 @@
 //! Connectors, modes and options of a surface.
 
 use super::*;
+use crate::backend::drm::hdr::{HdrCapabilities, HdrOutput};
 
 impl DrmSurface {
     /// Returns the underlying [`DrmDeviceFd`]
@@ -132,6 +133,32 @@ impl DrmSurface {
     pub fn use_vrr(&self, vrr: bool) -> Result<(), Error> {
         match &*self.internal {
             DrmSurfaceInternal::Atomic(surf) => surf.use_vrr(vrr),
+        }
+    }
+
+    /// What the display of the connector says about HDR
+    ///
+    /// `None` when it says nothing, or when the connector has no `HDR_OUTPUT_METADATA` or `Colorspace`.
+    pub fn hdr_capabilities(&self, conn: connector::Handle) -> Result<Option<HdrCapabilities>, Error> {
+        match &*self.internal {
+            DrmSurfaceInternal::Atomic(surf) => surf.hdr_capabilities(conn),
+        }
+    }
+
+    /// The HDR output that the next commit asks for, `None` for plain SDR
+    pub fn hdr_output(&self) -> Option<HdrOutput> {
+        match &*self.internal {
+            DrmSurfaceInternal::Atomic(surf) => surf.hdr_output(),
+        }
+    }
+
+    /// Tries to set an HDR output, or plain SDR with `None`, for the next commit
+    ///
+    /// The colorspace of a connector needs a modeset, so [`DrmSurface::commit_pending`] returns `true`
+    /// afterwards. The request is tested first: if the kernel refuses it, nothing changes.
+    pub fn use_hdr(&self, output: Option<HdrOutput>) -> Result<(), Error> {
+        match &*self.internal {
+            DrmSurfaceInternal::Atomic(surf) => surf.use_hdr(output),
         }
     }
 
