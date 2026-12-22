@@ -8,11 +8,6 @@ use std::sync::{Arc, Mutex as StdMutex};
 use wayland_server::protocol::wl_surface::WlSurface;
 
 use super::*;
-use crate::input::pointer::{
-    GestureHoldBeginEvent, GestureHoldEndEvent, GesturePinchBeginEvent, GesturePinchEndEvent,
-    GesturePinchUpdateEvent, GestureSwipeBeginEvent, GestureSwipeEndEvent, GestureSwipeUpdateEvent,
-    RelativeMotionEvent,
-};
 
 type Log = Arc<StdMutex<Vec<String>>>;
 
@@ -58,16 +53,6 @@ impl TestGrab {
     }
 }
 
-macro_rules! pass_gestures {
-    ($($name:ident: $event:ty),* $(,)?) => {
-        $(
-            fn $name(&mut self, data: &mut FuzzState, handle: &mut PointerInnerHandle<'_, FuzzState>, event: &$event) {
-                crate::input::pointer::DefaultGrab.$name(data, handle, event);
-            }
-        )*
-    };
-}
-
 impl PointerGrab<FuzzState> for TestGrab {
     fn motion(
         &mut self,
@@ -77,16 +62,6 @@ impl PointerGrab<FuzzState> for TestGrab {
         event: &MotionEvent,
     ) {
         handle.motion(data, focus, event);
-    }
-
-    fn relative_motion(
-        &mut self,
-        data: &mut FuzzState,
-        handle: &mut PointerInnerHandle<'_, FuzzState>,
-        focus: Option<(WlSurface, Point<f64, Logical>)>,
-        event: &RelativeMotionEvent,
-    ) {
-        handle.relative_motion(data, focus, event);
     }
 
     fn button(
@@ -115,30 +90,6 @@ impl PointerGrab<FuzzState> for TestGrab {
                 handle.set_grab(self, data, event.serial, Focus::Keep, next);
             }
         }
-    }
-
-    fn axis(
-        &mut self,
-        data: &mut FuzzState,
-        handle: &mut PointerInnerHandle<'_, FuzzState>,
-        details: AxisFrame,
-    ) {
-        handle.axis(data, details);
-    }
-
-    fn frame(&mut self, data: &mut FuzzState, handle: &mut PointerInnerHandle<'_, FuzzState>) {
-        handle.frame(data);
-    }
-
-    pass_gestures! {
-        gesture_swipe_begin: GestureSwipeBeginEvent,
-        gesture_swipe_update: GestureSwipeUpdateEvent,
-        gesture_swipe_end: GestureSwipeEndEvent,
-        gesture_pinch_begin: GesturePinchBeginEvent,
-        gesture_pinch_update: GesturePinchUpdateEvent,
-        gesture_pinch_end: GesturePinchEndEvent,
-        gesture_hold_begin: GestureHoldBeginEvent,
-        gesture_hold_end: GestureHoldEndEvent,
     }
 
     fn start_data(&self) -> &GrabStartData<FuzzState> {

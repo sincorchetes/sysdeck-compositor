@@ -59,13 +59,19 @@ pub trait PointerGrab<D: SeatHandler>: Send + Downcast {
     /// This method allows you attach additional behavior to a relative motion event, possibly altering it.
     /// You generally will want to invoke `PointerInnerHandle::relative_motion()` as part of your processing.
     /// If you don't, the rest of the compositor will behave as if the motion event never occurred.
+    ///
+    /// The default passes the event on to the focus unchanged.
     fn relative_motion(
         &mut self,
         data: &mut D,
         handle: &mut PointerInnerHandle<'_, D>,
         focus: Option<(<D as SeatHandler>::PointerFocus, Point<f64, Logical>)>,
         event: &RelativeMotionEvent,
-    );
+    ) where
+        D: 'static,
+    {
+        handle.relative_motion(data, focus, event);
+    }
     /// A button press was reported
     ///
     /// This method allows you attach additional behavior to a button event, possibly altering it.
@@ -77,99 +83,161 @@ pub trait PointerGrab<D: SeatHandler>: Send + Downcast {
     /// This method allows you attach additional behavior to an axis event, possibly altering it.
     /// You generally will want to invoke `PointerInnerHandle::axis()` as part of your processing. If you
     /// don't, the rest of the compositor will behave as if the axis event never occurred.
-    fn axis(&mut self, data: &mut D, handle: &mut PointerInnerHandle<'_, D>, details: AxisFrame);
+    ///
+    /// The default passes the event on to the focus unchanged.
+    fn axis(&mut self, data: &mut D, handle: &mut PointerInnerHandle<'_, D>, details: AxisFrame)
+    where
+        D: 'static,
+    {
+        handle.axis(data, details);
+    }
     /// End of a pointer frame
     ///
     /// A frame groups associated events. This terminates the frame.
-    fn frame(&mut self, data: &mut D, handle: &mut PointerInnerHandle<'_, D>);
+    ///
+    /// The default passes the frame on to the focus.
+    fn frame(&mut self, data: &mut D, handle: &mut PointerInnerHandle<'_, D>)
+    where
+        D: 'static,
+    {
+        handle.frame(data);
+    }
     /// A pointer of a given seat started a swipe gesture
     ///
     /// This method allows you attach additional behavior to a swipe gesture begin event, possibly altering it.
     /// You generally will want to invoke `PointerInnerHandle::gesture_swipe_begin()` as part of your processing.
     /// If you don't, the rest of the compositor will behave as if the event never occurred.
+    ///
+    /// The default passes the event on to the focus unchanged.
     fn gesture_swipe_begin(
         &mut self,
         data: &mut D,
         handle: &mut PointerInnerHandle<'_, D>,
         event: &GestureSwipeBeginEvent,
-    );
+    ) where
+        D: 'static,
+    {
+        handle.gesture_swipe_begin(data, event);
+    }
     /// A pointer of a given seat updated a swipe gesture
     ///
     /// This method allows you attach additional behavior to a swipe gesture update event, possibly altering it.
     /// You generally will want to invoke `PointerInnerHandle::gesture_swipe_update()` as part of your processing.
     /// If you don't, the rest of the compositor will behave as if the event never occurred.
+    ///
+    /// The default passes the event on to the focus unchanged.
     fn gesture_swipe_update(
         &mut self,
         data: &mut D,
         handle: &mut PointerInnerHandle<'_, D>,
         event: &GestureSwipeUpdateEvent,
-    );
+    ) where
+        D: 'static,
+    {
+        handle.gesture_swipe_update(data, event);
+    }
     /// A pointer of a given seat ended a swipe gesture
     ///
     /// This method allows you attach additional behavior to a swipe gesture end event, possibly altering it.
     /// You generally will want to invoke `PointerInnerHandle::gesture_swipe_end()` as part of your processing.
     /// If you don't, the rest of the compositor will behave as if the event never occurred.
+    ///
+    /// The default passes the event on to the focus unchanged.
     fn gesture_swipe_end(
         &mut self,
         data: &mut D,
         handle: &mut PointerInnerHandle<'_, D>,
         event: &GestureSwipeEndEvent,
-    );
+    ) where
+        D: 'static,
+    {
+        handle.gesture_swipe_end(data, event);
+    }
     /// A pointer of a given seat started a pinch gesture
     ///
     /// This method allows you attach additional behavior to a pinch gesture begin event, possibly altering it.
     /// You generally will want to invoke `PointerInnerHandle::gesture_pinch_begin()` as part of your processing.
     /// If you don't, the rest of the compositor will behave as if the event never occurred.
+    ///
+    /// The default passes the event on to the focus unchanged.
     fn gesture_pinch_begin(
         &mut self,
         data: &mut D,
         handle: &mut PointerInnerHandle<'_, D>,
         event: &GesturePinchBeginEvent,
-    );
+    ) where
+        D: 'static,
+    {
+        handle.gesture_pinch_begin(data, event);
+    }
     /// A pointer of a given seat updated a pinch gesture
     ///
     /// This method allows you attach additional behavior to a pinch gesture update event, possibly altering it.
     /// You generally will want to invoke `PointerInnerHandle::gesture_pinch_update()` as part of your processing.
     /// If you don't, the rest of the compositor will behave as if the event never occurred.
+    ///
+    /// The default passes the event on to the focus unchanged.
     fn gesture_pinch_update(
         &mut self,
         data: &mut D,
         handle: &mut PointerInnerHandle<'_, D>,
         event: &GesturePinchUpdateEvent,
-    );
+    ) where
+        D: 'static,
+    {
+        handle.gesture_pinch_update(data, event);
+    }
     /// A pointer of a given seat ended a pinch gesture
     ///
     /// This method allows you attach additional behavior to a pinch gesture end event, possibly altering it.
     /// You generally will want to invoke `PointerInnerHandle::gesture_pinch_end()` as part of your processing.
     /// If you don't, the rest of the compositor will behave as if the event never occurred.
+    ///
+    /// The default passes the event on to the focus unchanged.
     fn gesture_pinch_end(
         &mut self,
         data: &mut D,
         handle: &mut PointerInnerHandle<'_, D>,
         event: &GesturePinchEndEvent,
-    );
+    ) where
+        D: 'static,
+    {
+        handle.gesture_pinch_end(data, event);
+    }
     /// A pointer of a given seat started a hold gesture
     ///
     /// This method allows you attach additional behavior to a hold gesture begin event, possibly altering it.
     /// You generally will want to invoke `PointerInnerHandle::gesture_hold_begin()` as part of your processing.
     /// If you don't, the rest of the compositor will behave as if the event never occurred.
+    ///
+    /// The default passes the event on to the focus unchanged.
     fn gesture_hold_begin(
         &mut self,
         data: &mut D,
         handle: &mut PointerInnerHandle<'_, D>,
         event: &GestureHoldBeginEvent,
-    );
+    ) where
+        D: 'static,
+    {
+        handle.gesture_hold_begin(data, event);
+    }
     /// A pointer of a given seat ended a hold gesture
     ///
     /// This method allows you attach additional behavior to a hold gesture end event, possibly altering it.
     /// You generally will want to invoke `PointerInnerHandle::gesture_hold_end()` as part of your processing.
     /// If you don't, the rest of the compositor will behave as if the event never occurred.
+    ///
+    /// The default passes the event on to the focus unchanged.
     fn gesture_hold_end(
         &mut self,
         data: &mut D,
         handle: &mut PointerInnerHandle<'_, D>,
         event: &GestureHoldEndEvent,
-    );
+    ) where
+        D: 'static,
+    {
+        handle.gesture_hold_end(data, event);
+    }
     /// The data about the event that started the grab.
     fn start_data(&self) -> &GrabStartData<D>;
     /// The grab has been unset or replaced with another grab.
