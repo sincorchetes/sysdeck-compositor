@@ -8,6 +8,8 @@ use crate::backend::renderer::gles::*;
 pub(in super::super) const VERTEX_SHADER: &str = include_str!("./texture.vert");
 pub(in super::super) const FRAGMENT_SHADER: &str = include_str!("./texture.frag");
 
+pub(in super::super) const FRAGMENT_SHADER_COLOR_TRANSFORM: &str = include_str!("./color_transform.frag");
+
 pub(in super::super) const VERTEX_SHADER_SOLID: &str = include_str!("./solid.vert");
 pub(in super::super) const FRAGMENT_SHADER_SOLID: &str = include_str!("./solid.frag");
 

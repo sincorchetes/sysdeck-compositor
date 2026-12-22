@@ -62,6 +62,16 @@ impl Conversion {
         })
     }
 
+    /// The color space that the colors come in
+    pub fn source(&self) -> &ColorSpace {
+        &self.from
+    }
+
+    /// The color space that the colors go to
+    pub fn destination(&self) -> &ColorSpace {
+        &self.to
+    }
+
     /// The luminance that the white of SDR content is shown with
     pub fn sdr_white_nits(&self) -> f32 {
         self.sdr_white_nits

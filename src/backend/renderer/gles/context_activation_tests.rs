@@ -9,7 +9,7 @@ use crate::backend::egl::EGLDisplay;
 
 // Prefer software rendering so the tests can run without a GPU: Mesa offers a software
 // device even on a machine with no DRM node.
-fn test_renderer() -> GlesRenderer {
+pub(super) fn test_renderer() -> GlesRenderer {
     let mut devices = EGLDevice::enumerate()
         .expect("EGL device enumeration failed; Mesa provides the software device these tests need")
         .collect::<Vec<_>>();
