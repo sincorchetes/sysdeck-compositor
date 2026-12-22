@@ -54,6 +54,8 @@ pub(super) struct Capture {
     pub(super) made: Vec<(ImageCaptureSource, SourceMade)>,
     /// The ids of the sources the compositor was told were destroyed
     pub(super) sources_gone: Vec<usize>,
+    /// Whether the output and the surfaces are described as HDR10, not as sRGB
+    pub(super) hdr: bool,
 }
 
 /// What a capture source made by a client stands for
@@ -103,6 +105,14 @@ pub(crate) struct SeenFrame {
 }
 
 impl Capture {
+    fn described(&self) -> ImageDescription {
+        if self.hdr {
+            ImageDescription::hdr10()
+        } else {
+            ImageDescription::srgb()
+        }
+    }
+
     pub(super) fn new(display: &DisplayHandle) -> Self {
         Self {
             color: ColorManagementState::new::<FuzzState>(display, Supported::default()),
@@ -119,6 +129,7 @@ impl Capture {
             destroyed: Destroyed::default(),
             made: Vec::new(),
             sources_gone: Vec::new(),
+            hdr: false,
         }
     }
 }
@@ -137,11 +148,11 @@ impl ColorManagementHandler for FuzzState {
     }
 
     fn output_image_description(&mut self, _output: &Output) -> ImageDescription {
-        ImageDescription::srgb()
+        self.capture.described()
     }
 
     fn preferred_image_description(&mut self, _surface: &WlSurface) -> ImageDescription {
-        ImageDescription::srgb()
+        self.capture.described()
     }
 }
 
