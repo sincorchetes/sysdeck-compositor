@@ -67,6 +67,7 @@ use wayland_server::{
 use super::GlobalData;
 use crate::output::Output;
 
+mod color_space;
 mod creator;
 mod description;
 mod luminance;
