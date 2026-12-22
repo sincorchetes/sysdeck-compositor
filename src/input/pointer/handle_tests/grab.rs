@@ -3,13 +3,11 @@
 
 //! A grab of the pointer of a compositor: what it sees of the pointer, and how it ends or hands over
 
-use std::sync::{Arc, Mutex as StdMutex};
+use crate::wayland::fuzz::grab_log::{Log, entries, log, note};
 
 use wayland_server::protocol::wl_surface::WlSurface;
 
 use super::*;
-
-type Log = Arc<StdMutex<Vec<String>>>;
 
 #[derive(Clone, Copy, PartialEq)]
 enum OnButton {
@@ -46,10 +44,7 @@ impl TestGrab {
     }
 
     fn note(&self, what: impl Into<String>) {
-        self.log
-            .lock()
-            .unwrap()
-            .push(format!("{}: {}", self.name, what.into()));
+        note(&self.log, self.name, what);
     }
 }
 
@@ -99,14 +94,6 @@ impl PointerGrab<FuzzState> for TestGrab {
     fn unset(&mut self, _data: &mut FuzzState) {
         self.note("unset");
     }
-}
-
-fn log() -> Log {
-    Arc::new(StdMutex::new(Vec::new()))
-}
-
-fn entries(log: &Log) -> Vec<String> {
-    log.lock().unwrap().clone()
 }
 
 fn grab(pointing: &mut Pointing, grab: TestGrab, serial: u32, focus: Focus) {
