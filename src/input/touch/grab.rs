@@ -80,7 +80,14 @@ pub trait TouchGrab<D: SeatHandler>: Send + Downcast {
     /// If you don't, the rest of the compositor will behave as if the frame event never occurred.
     ///
     /// This will to be called after one or more calls to down/motion events.
-    fn frame(&mut self, data: &mut D, handle: &mut TouchInnerHandle<'_, D>);
+    ///
+    /// The default passes the frame on to the focus.
+    fn frame(&mut self, data: &mut D, handle: &mut TouchInnerHandle<'_, D>)
+    where
+        D: 'static,
+    {
+        handle.frame(data)
+    }
 
     /// A touch session has been cancelled.
     ///
@@ -89,13 +96,34 @@ pub trait TouchGrab<D: SeatHandler>: Send + Downcast {
     /// If you don't, the rest of the compositor will behave as if the cancel event never occurred.
     ///
     /// Usually called in case the compositor decides the touch stream is a global gesture.
-    fn cancel(&mut self, data: &mut D, handle: &mut TouchInnerHandle<'_, D>);
+    ///
+    /// The default passes the cancel on to the focus.
+    fn cancel(&mut self, data: &mut D, handle: &mut TouchInnerHandle<'_, D>)
+    where
+        D: 'static,
+    {
+        handle.cancel(data)
+    }
 
     /// A touch point has changed its shape.
-    fn shape(&mut self, data: &mut D, handle: &mut TouchInnerHandle<'_, D>, event: &ShapeEvent);
+    ///
+    /// The default passes the event on to the focus.
+    fn shape(&mut self, data: &mut D, handle: &mut TouchInnerHandle<'_, D>, event: &ShapeEvent)
+    where
+        D: 'static,
+    {
+        handle.shape(data, event)
+    }
 
     /// A touch point has changed its orientation.
-    fn orientation(&mut self, data: &mut D, handle: &mut TouchInnerHandle<'_, D>, event: &OrientationEvent);
+    ///
+    /// The default passes the event on to the focus.
+    fn orientation(&mut self, data: &mut D, handle: &mut TouchInnerHandle<'_, D>, event: &OrientationEvent)
+    where
+        D: 'static,
+    {
+        handle.orientation(data, event)
+    }
 
     /// The data about the event that started the grab.
     fn start_data(&self) -> &GrabStartData<D>;
@@ -173,22 +201,6 @@ impl<D: SeatHandler + 'static> TouchGrab<D> for DefaultGrab {
         handle.motion(data, focus, event)
     }
 
-    fn frame(&mut self, data: &mut D, handle: &mut TouchInnerHandle<'_, D>) {
-        handle.frame(data)
-    }
-
-    fn cancel(&mut self, data: &mut D, handle: &mut TouchInnerHandle<'_, D>) {
-        handle.cancel(data)
-    }
-
-    fn shape(&mut self, data: &mut D, handle: &mut TouchInnerHandle<'_, D>, event: &ShapeEvent) {
-        handle.shape(data, event)
-    }
-
-    fn orientation(&mut self, data: &mut D, handle: &mut TouchInnerHandle<'_, D>, event: &OrientationEvent) {
-        handle.orientation(data, event)
-    }
-
     fn start_data(&self) -> &GrabStartData<D> {
         unreachable!()
     }
@@ -256,21 +268,9 @@ impl<D: SeatHandler + 'static> TouchGrab<D> for TouchDownGrab<D> {
         handle.motion(data, self.start_data.focus.clone(), event)
     }
 
-    fn frame(&mut self, data: &mut D, handle: &mut TouchInnerHandle<'_, D>) {
-        handle.frame(data)
-    }
-
     fn cancel(&mut self, data: &mut D, handle: &mut TouchInnerHandle<'_, D>) {
         handle.cancel(data);
         handle.unset_grab(self, data);
-    }
-
-    fn shape(&mut self, data: &mut D, handle: &mut TouchInnerHandle<'_, D>, event: &ShapeEvent) {
-        handle.shape(data, event)
-    }
-
-    fn orientation(&mut self, data: &mut D, handle: &mut TouchInnerHandle<'_, D>, event: &OrientationEvent) {
-        handle.orientation(data, event)
     }
 
     fn start_data(&self) -> &GrabStartData<D> {

@@ -92,32 +92,6 @@ impl TouchGrab<FuzzState> for TestGrab {
         handle.motion(data, focus, event);
     }
 
-    fn frame(&mut self, data: &mut FuzzState, handle: &mut TouchInnerHandle<'_, FuzzState>) {
-        handle.frame(data);
-    }
-
-    fn cancel(&mut self, data: &mut FuzzState, handle: &mut TouchInnerHandle<'_, FuzzState>) {
-        handle.cancel(data);
-    }
-
-    fn shape(
-        &mut self,
-        data: &mut FuzzState,
-        handle: &mut TouchInnerHandle<'_, FuzzState>,
-        event: &ShapeEvent,
-    ) {
-        handle.shape(data, event);
-    }
-
-    fn orientation(
-        &mut self,
-        data: &mut FuzzState,
-        handle: &mut TouchInnerHandle<'_, FuzzState>,
-        event: &OrientationEvent,
-    ) {
-        handle.orientation(data, event);
-    }
-
     fn start_data(&self) -> &GrabStartData<FuzzState> {
         &self.start
     }
