@@ -5,23 +5,9 @@
 //! Tests of the activation of the EGL context
 
 use super::*;
-use crate::backend::egl::EGLDisplay;
 
-// Prefer software rendering so the tests can run without a GPU: Mesa offers a software
-// device even on a machine with no DRM node.
 pub(super) fn test_renderer() -> GlesRenderer {
-    let mut devices = EGLDevice::enumerate()
-        .expect("EGL device enumeration failed; Mesa provides the software device these tests need")
-        .collect::<Vec<_>>();
-    devices.sort_by_key(|device| !device.is_software());
-    devices
-        .into_iter()
-        .find_map(|device| {
-            let display = unsafe { EGLDisplay::new(device) }.ok()?;
-            let context = EGLContext::new(&display).ok()?;
-            unsafe { GlesRenderer::new(context) }.ok()
-        })
-        .expect("no usable EGL device; Mesa provides the software device these tests need")
+    software_renderer().expect("no usable EGL device; Mesa provides the software device these tests need")
 }
 
 fn drain_and_unbind(renderer: &mut GlesRenderer) {
