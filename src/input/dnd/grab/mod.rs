@@ -13,10 +13,8 @@ use crate::{
         Seat, SeatHandler,
         dnd::OfferData,
         pointer::{
-            AxisFrame, ButtonEvent, GestureHoldBeginEvent, GestureHoldEndEvent, GesturePinchBeginEvent,
-            GesturePinchEndEvent, GesturePinchUpdateEvent, GestureSwipeBeginEvent, GestureSwipeEndEvent,
-            GestureSwipeUpdateEvent, GrabStartData as PointerGrabStartData,
-            MotionEvent as PointerMotionEvent, PointerGrab, PointerInnerHandle, RelativeMotionEvent,
+            ButtonEvent, GrabStartData as PointerGrabStartData, MotionEvent as PointerMotionEvent,
+            PointerGrab, PointerInnerHandle, RelativeMotionEvent,
         },
         touch::{
             DownEvent, GrabStartData as TouchGrabStartData, MotionEvent as TouchMotionEvent, TouchGrab,
