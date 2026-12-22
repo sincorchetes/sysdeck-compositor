@@ -66,3 +66,5 @@ fn shader_code(transfer: Transfer) -> i32 {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod uniform_tests;
