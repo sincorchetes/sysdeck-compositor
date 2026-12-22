@@ -7,6 +7,7 @@ use super::ImageDescription;
 use crate::wayland::{fuzz::client::FuzzClient, wire::events_in};
 
 mod creator;
+mod hdr;
 mod manager;
 mod output;
 mod surface;

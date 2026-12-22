@@ -175,6 +175,15 @@ impl ColorManagementState {
         &self.supported
     }
 
+    /// Changes what is announced and accepted from now on, for example when an HDR output appears
+    ///
+    /// A client is told what is supported when it binds the manager, so the clients that already
+    /// did keep what they were told; the new set decides what any client may describe its content
+    /// with, from the next request on.
+    pub fn set_supported(&mut self, supported: Supported) {
+        self.supported = supported;
+    }
+
     /// Sends the information that clients asked for with `get_information`
     ///
     /// The last event of that object destroys it, which the backend cannot do while the request

@@ -83,6 +83,28 @@ impl FuzzClient {
         self.state.capture.color.flush_information();
     }
 
+    /// The compositor offers HDR10 from now on, and describes its output and its surfaces as HDR10
+    ///
+    /// A manager bound before keeps what it was told; one bound after hears the new set.
+    #[cfg(test)]
+    pub(crate) fn offer_hdr(&mut self) {
+        use wayland_protocols::wp::color_management::v1::server::wp_color_manager_v1::{
+            Primaries, TransferFunction,
+        };
+        self.state.capture.hdr = true;
+        self.state
+            .capture
+            .color
+            .set_supported(crate::wayland::color_management::Supported {
+                transfers: vec![
+                    TransferFunction::Gamma22,
+                    TransferFunction::CompoundPower24,
+                    TransferFunction::St2084Pq,
+                ],
+                primaries: vec![Primaries::Srgb, Primaries::Bt2020],
+            });
+    }
+
     /// The compositor says the description of the output changed
     #[cfg(test)]
     pub(crate) fn color_output_changed(&mut self) {
