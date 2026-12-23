@@ -13,6 +13,29 @@ use crate::backend::egl::{EGLContext, EGLDevice, EGLDisplay};
 /// `renderer_test`. It is safe: the display and the context are made here, for this renderer alone, so
 /// nothing else can have the context current or terminate the display.
 pub fn software_renderer() -> Option<GlesRenderer> {
+    renderer_with(|context| {
+        // SAFETY: the context was made by `renderer_with` and has not been made current in any thread.
+        unsafe { GlesRenderer::new(context) }.ok()
+    })
+}
+
+/// Like [`software_renderer`], without one capability of the device: it is how the paths of the renderer
+/// that a device with the capability never takes are tested
+#[cfg(test)]
+pub(super) fn software_renderer_without(missing: super::Capability) -> Option<GlesRenderer> {
+    renderer_with(|context| {
+        // SAFETY: the context was made by `renderer_with` and has not been made current in any thread.
+        let capabilities = unsafe { GlesRenderer::supported_capabilities(&context) }.ok()?;
+        let kept = capabilities
+            .into_iter()
+            .filter(|capability| *capability != missing);
+        // SAFETY: the same context, still current in no other thread.
+        unsafe { GlesRenderer::with_capabilities(context, kept) }.ok()
+    })
+}
+
+/// The renderer that `make` builds on the first software device of EGL that gives a context
+fn renderer_with(make: impl Fn(EGLContext) -> Option<GlesRenderer>) -> Option<GlesRenderer> {
     let devices = EGLDevice::enumerate().ok()?.collect::<Vec<_>>();
     software_first(devices, EGLDevice::is_software)
         .into_iter()
@@ -21,8 +44,7 @@ pub fn software_renderer() -> Option<GlesRenderer> {
             // our back, and the context made from it below is current nowhere.
             let display = unsafe { EGLDisplay::new(device) }.ok()?;
             let context = EGLContext::new(&display).ok()?;
-            // SAFETY: the context was made two lines above and has not been made current in any thread.
-            unsafe { GlesRenderer::new(context) }.ok()
+            make(context)
         })
 }
 
