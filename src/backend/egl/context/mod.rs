@@ -44,6 +44,8 @@ pub struct EGLContext {
 unsafe impl Send for EGLContext {}
 
 mod accessors;
+#[cfg(test)]
+mod attribute_tests;
 mod attributes;
 mod construct;
 mod current;

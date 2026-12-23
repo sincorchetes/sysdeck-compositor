@@ -51,8 +51,10 @@ pub(super) struct EGLExtensions {
 
 impl EGLExtensions {
     fn from_display(egl_version: (i32, i32), display: *const c_void) -> Result<Self, Error> {
-        let extensions = EGLDisplay::get_extensions(egl_version, display)?;
+        Ok(Self::from_list(EGLDisplay::get_extensions(egl_version, display)?))
+    }
 
+    fn from_list(extensions: Vec<String>) -> Self {
         let has_fences = extensions.iter().any(|s| s == "EGL_KHR_fence_sync");
         let has_native_fences = has_fences && extensions.iter().any(|s| s == "EGL_ANDROID_native_fence_sync");
         let has_image_base = extensions.iter().any(|s| s == "EGL_KHR_image_base");
@@ -62,7 +64,7 @@ impl EGLExtensions {
             .any(|s| s == "EGL_EXT_image_dma_buf_import_modifiers");
         let has_export_dmabuf = extensions.iter().any(|s| s == "EGL_MESA_image_dma_buf_export");
 
-        Ok(Self {
+        Self {
             extensions,
 
             has_fences,
@@ -71,7 +73,7 @@ impl EGLExtensions {
             has_import_dmabuf,
             has_import_dmabuf_modifiers,
             has_export_dmabuf,
-        })
+        }
     }
 
     fn has_extension(&self, extension: &str) -> bool {
@@ -99,6 +101,8 @@ mod dmabuf_image;
 mod handle;
 mod pixel_format;
 mod platform;
+#[cfg(test)]
+mod tests;
 
 use dmabuf_formats::*;
 pub use handle::*;

@@ -18,7 +18,7 @@ fn a_new_session_is_on_seat0_and_the_noop_backend_enables_it() {
     assert_eq!(session.seat(), "seat0");
     assert_eq!(notifier.session().seat(), "seat0");
     let events = Rc::new(RefCell::new(Vec::new()));
-    let mut event_loop: EventLoop<()> = EventLoop::try_new().unwrap();
+    let mut event_loop: EventLoop<'_, ()> = EventLoop::try_new().unwrap();
     let sink = events.clone();
     event_loop
         .handle()
@@ -80,7 +80,7 @@ fn a_session_whose_notifier_is_gone_is_lost() {
 #[test]
 fn the_notifier_can_be_moved_in_the_event_loop_and_out_of_it() {
     let (_session, notifier) = a_session();
-    let mut event_loop: EventLoop<()> = EventLoop::try_new().unwrap();
+    let mut event_loop: EventLoop<'_, ()> = EventLoop::try_new().unwrap();
     let handle = event_loop.handle();
 
     let token = handle.insert_source(notifier, |_, _, _| {}).unwrap();

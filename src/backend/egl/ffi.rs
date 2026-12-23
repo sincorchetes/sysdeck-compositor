@@ -9,6 +9,9 @@ use tracing::{error, info, warn};
 use super::Error;
 use std::ffi::{c_long, c_void};
 
+#[cfg(test)]
+mod tests;
+
 pub type khronos_utime_nanoseconds_t = khronos_uint64_t;
 pub type khronos_uint64_t = u64;
 pub type khronos_ssize_t = c_long;
