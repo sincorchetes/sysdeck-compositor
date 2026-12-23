@@ -42,10 +42,13 @@ mod helpers;
 mod locked_init;
 mod locked_modes;
 mod manager;
+mod output_formats;
 mod render_elements;
 
 pub use drm_output::*;
 pub use error::*;
 use helpers::*;
 pub use manager::*;
+pub use output_formats::EmptyOutputFormats;
+use output_formats::{OutputFormats, formats_for};
 pub use render_elements::*;
