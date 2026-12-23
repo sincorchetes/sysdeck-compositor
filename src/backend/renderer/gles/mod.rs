@@ -34,6 +34,8 @@ mod element_tests;
 mod error;
 pub mod format;
 mod shaders;
+#[cfg(test)]
+mod solid_element_tests;
 mod texture;
 mod uniform;
 mod version;
