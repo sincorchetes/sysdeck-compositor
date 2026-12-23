@@ -135,6 +135,7 @@ fn state(hdr: Option<HdrOutput>) -> State {
         blob: property::Value::Unknown(0),
         vrr: false,
         hdr,
+        max_bpc: None,
         connectors: [conn(1)].into_iter().collect(),
     }
 }
