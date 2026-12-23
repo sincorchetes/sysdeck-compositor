@@ -36,7 +36,11 @@ pub const MAX_PLANES: usize = 4;
 
 mod as_dmabuf;
 mod blocker_source;
+#[cfg(test)]
+mod blocker_tests;
 mod builder;
+#[cfg(test)]
+mod tests;
 mod types;
 
 pub use as_dmabuf::*;

@@ -23,6 +23,8 @@ pub mod format;
 pub mod gbm;
 
 mod swapchain;
+#[cfg(test)]
+mod swapchain_tests;
 use std::{
     cell::RefCell,
     rc::Rc,
