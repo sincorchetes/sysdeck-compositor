@@ -36,6 +36,8 @@ mod from_buffer;
 mod gbm_framebuffer;
 mod internal;
 mod planar;
+#[cfg(test)]
+mod planar_tests;
 
 pub use from_buffer::*;
 pub use gbm_framebuffer::*;
