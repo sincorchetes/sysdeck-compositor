@@ -27,6 +27,10 @@ use std::{
 use tracing::{Level, debug, error, info, info_span, instrument, span, span::EnteredSpan, trace, warn};
 
 pub mod element;
+#[cfg(test)]
+mod element_fallback_tests;
+#[cfg(test)]
+mod element_tests;
 mod error;
 pub mod format;
 mod shaders;
