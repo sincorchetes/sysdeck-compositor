@@ -130,6 +130,8 @@ mod damage_internal;
 mod error;
 mod render_internal;
 mod state;
+#[cfg(test)]
+mod tests;
 mod tracker;
 
 pub use error::*;
