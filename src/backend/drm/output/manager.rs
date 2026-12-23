@@ -32,6 +32,7 @@ where
     pub(super) compositor: CompositorList<A, F, U, G>,
     pub(super) color_formats: Vec<DrmFourcc>,
     pub(super) renderer_formats: Vec<DrmFormat>,
+    pub(super) output_formats: OutputFormats,
 }
 
 /// Locked variant of the [`DrmOutputManager`].
@@ -50,6 +51,7 @@ where
     pub(super) compositor_arc: CompositorList<A, F, U, G>,
     pub(super) color_formats: &'a [DrmFourcc],
     pub(super) renderer_formats: &'a [DrmFormat],
+    pub(super) output_formats: &'a mut OutputFormats,
 }
 
 impl<A, F, U, G> fmt::Debug for DrmOutputManager<A, F, U, G>
@@ -70,6 +72,7 @@ where
             .field("compositor", &self.compositor)
             .field("color_formats", &self.color_formats)
             .field("renderer_formats", &self.renderer_formats)
+            .field("output_formats", &self.output_formats)
             .finish()
     }
 }
@@ -93,6 +96,7 @@ where
             // skip compositor_arc to avoid unnecessary repetition
             .field("color_formats", &self.color_formats)
             .field("renderer_formats", &self.renderer_formats)
+            .field("output_formats", &self.output_formats)
             .finish()
     }
 }
@@ -196,6 +200,7 @@ where
             compositor: Default::default(),
             color_formats: color_formats.into_iter().collect(),
             renderer_formats: renderer_formats.into_iter().collect(),
+            output_formats: OutputFormats::new(),
         }
     }
 
@@ -214,6 +219,7 @@ where
             compositor_arc: self.compositor.clone(),
             color_formats: &self.color_formats,
             renderer_formats: &self.renderer_formats,
+            output_formats: &mut self.output_formats,
         }
     }
 }

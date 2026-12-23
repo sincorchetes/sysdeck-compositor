@@ -61,6 +61,8 @@ where
             return Err(DrmOutputManagerError::DuplicateCrtc(crtc));
         }
 
+        let color_formats = formats_for(self.output_formats, self.color_formats, crtc).to_vec();
+
         let mut create_compositor =
             |implicit_modifiers: bool| -> FrameResult<DrmCompositor<A, F, U, G>, A, F> {
                 let surface = self.device.create_surface(crtc, mode, connectors)?;
@@ -72,7 +74,7 @@ where
                         planes.clone(),
                         self.allocator.clone(),
                         self.exporter.clone(),
-                        self.color_formats.iter().copied(),
+                        color_formats.iter().copied(),
                         self.renderer_formats
                             .iter()
                             .filter(|f| f.modifier == DrmModifier::Invalid)
@@ -87,7 +89,7 @@ where
                         planes.clone(),
                         self.allocator.clone(),
                         self.exporter.clone(),
-                        self.color_formats.iter().copied(),
+                        color_formats.iter().copied(),
                         self.renderer_formats.iter().copied(),
                         self.device.cursor_size(),
                         self.gbm.clone(),

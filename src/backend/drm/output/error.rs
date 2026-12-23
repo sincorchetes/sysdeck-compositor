@@ -18,6 +18,9 @@ where
     /// The specified CRTC is already in use
     #[error("The specified CRTC {0:?} is already in use.")]
     DuplicateCrtc(crtc::Handle),
+    /// The list of formats given for an output was empty
+    #[error("The list of formats of an output cannot be empty.")]
+    EmptyFormats,
     /// The underlying drm device returned an error
     #[error(transparent)]
     Drm(#[from] DrmError),
