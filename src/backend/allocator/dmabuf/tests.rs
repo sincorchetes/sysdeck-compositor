@@ -99,6 +99,9 @@ fn a_dmabuf_is_equal_to_its_clones_and_to_nothing_else() {
     assert_ne!(one.weak(), two.weak());
 }
 
+// `Dmabuf` has atomics inside, but its `Hash` and `Eq` look only at the address of its `Arc`, which does not
+// change: the key cannot move in the set. That is what this test checks.
+#[allow(clippy::mutable_key_type)]
 #[test]
 fn the_hash_of_a_dmabuf_is_the_one_of_its_clones() {
     let one = a_dmabuf(&[(0, 4)], Modifier::Linear, DmabufFlags::empty());

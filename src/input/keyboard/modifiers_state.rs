@@ -209,6 +209,20 @@ pub(super) fn carry_over_locks(old: &xkb::State, new: &mut xkb::State) {
     );
 }
 
+fn serialize_modifiers(state: &xkb::State) -> SerializedMods {
+    let depressed = state.serialize_mods(xkb::STATE_MODS_DEPRESSED);
+    let latched = state.serialize_mods(xkb::STATE_MODS_LATCHED);
+    let locked = state.serialize_mods(xkb::STATE_MODS_LOCKED);
+    let layout_effective = state.serialize_layout(xkb::STATE_LAYOUT_EFFECTIVE);
+
+    SerializedMods {
+        depressed,
+        latched,
+        locked,
+        layout_effective,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -268,19 +282,5 @@ mod tests {
         let (depressed, latched, locked) = layout_groups(&state);
         state.update_mask(0, 0, 0, depressed, latched, locked);
         assert_eq!(state.serialize_layout(xkb::STATE_LAYOUT_EFFECTIVE), 1);
-    }
-}
-
-fn serialize_modifiers(state: &xkb::State) -> SerializedMods {
-    let depressed = state.serialize_mods(xkb::STATE_MODS_DEPRESSED);
-    let latched = state.serialize_mods(xkb::STATE_MODS_LATCHED);
-    let locked = state.serialize_mods(xkb::STATE_MODS_LOCKED);
-    let layout_effective = state.serialize_layout(xkb::STATE_LAYOUT_EFFECTIVE);
-
-    SerializedMods {
-        depressed,
-        latched,
-        locked,
-        layout_effective,
     }
 }

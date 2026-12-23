@@ -242,7 +242,7 @@ impl ImageCopyCaptureHandler for FuzzState {
         match self.capture.result.clone() {
             CaptureResult::Alternate => {
                 self.capture.frames += 1;
-                if self.capture.frames % 2 == 0 {
+                if self.capture.frames.is_multiple_of(2) {
                     frame.success(Transform::Normal, None, Duration::from_millis(1));
                 } else {
                     frame.fail(FailureReason::Unknown);

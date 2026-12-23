@@ -38,7 +38,9 @@ fn rectangles_of(device: &DrmDeviceFd, clips: &PlaneDamageClips) -> Vec<[i32; 4]
         panic!("the damage is a blob");
     };
     let data = device.get_property_blob(id).expect("the blob is on the card");
-    data.chunks_exact(16)
+    data.as_chunks::<16>()
+        .0
+        .iter()
         .map(|chunk| {
             let number = |at: usize| i32::from_ne_bytes(chunk[at..at + 4].try_into().unwrap());
             [number(0), number(4), number(8), number(12)]
