@@ -19,7 +19,6 @@
     cargo-llvm-cov # coverage
     cargo-audit # known vulnerabilities (RustSec) of what Cargo.lock names
     cargo-deny # licenses, advisories and sources of every dependency
-    linux-pam # libpam and its headers: sysdeck-pam links against it and checks its layouts
     # What sysdeck-wm links to drive a screen by itself, found with pkg-config.
     libgbm
     libinput
@@ -40,9 +39,7 @@
   env.LIBCLANG_PATH = "${pkgs.libclang.lib}/lib";
   env.BINDGEN_EXTRA_CLANG_ARGS = "-isystem ${pkgs.linuxHeaders}/include -isystem ${pkgs.glibc.dev}/include";
 
-  # sysdeck-window loads most of these when it runs; nothing links against them. libpam is the
-  # exception to the comment: sysdeck-pam links against it (see LIBRARY_PATH below), and the
-  # binary of a test has to find it again when it runs.
+  # sysdeck-window loads most of these when it runs; nothing links against them.
   env.LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (with pkgs; [
     vulkan-loader
     libGL
@@ -51,7 +48,6 @@
     libx11
     libxcursor
     libxi
-    linux-pam
     libgbm
     libinput
     seatd
@@ -59,10 +55,9 @@
   ]);
 
   # The linker that cargo uses here is the one of devenv (clang with lld), not the wrapper of nix,
-  # so it does not add the folders of the packages by itself: `-lpam` of sysdeck-pam is found
+  # so it does not add the folders of the packages by itself: `-lxkbcommon` of sysdeck-wm is found
   # through this.
-  # `-lxkbcommon` of sysdeck-wm is found the same way.
-  env.LIBRARY_PATH = pkgs.lib.makeLibraryPath [ pkgs.linux-pam pkgs.libxkbcommon pkgs.libgbm pkgs.libinput pkgs.seatd pkgs.udev ];
+  env.LIBRARY_PATH = pkgs.lib.makeLibraryPath [ pkgs.libxkbcommon pkgs.libgbm pkgs.libinput pkgs.seatd pkgs.udev ];
 
   # https://devenv.sh/scripts/
   scripts.t-unit.exec = "cargo nextest run --workspace --lib \"$@\"";
