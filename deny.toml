@@ -1,0 +1,66 @@
+# Settings for `cargo deny` (`t-deny` in the dev shell).
+#
+# What can be checked with no network, and that is what to run every day:
+#
+#     t-deny licenses bans sources
+#
+# `advisories` needs the RustSec database, which is downloaded, so it is run by hand (`t-deny advisories`)
+# and not with the others.
+#
+# The licences are the ones the dependency tree of the features of `sysdeck-wm` has today (`cargo deny list`),
+# and nothing more: a new dependency with another licence stops the check, and somebody has to decide it.
+# The work that this crate gives away is GPL-3.0-or-later (NOTICE), so a dependency can be GPL-3.0-or-later
+# only by a decision of this file, and GPL-2.0-only cannot be there at all.
+
+[graph]
+# What ships is what is built on Linux. The crates for Windows, Android and macOS that Cargo.lock names are
+# not built there.
+targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
+# The features that `sysdeck-wm` uses (AGENTS.md); the others are not part of the work that is given.
+no-default-features = true
+features = [
+    "backend_drm",
+    "backend_egl",
+    "backend_gbm",
+    "backend_libinput",
+    "backend_session_libseat",
+    "backend_udev",
+    "backend_winit",
+    "desktop",
+    "renderer_gl",
+    "renderer_multi",
+    "wayland_frontend",
+]
+# The licence of a crate that is only used to test is not the licence of what is given.
+exclude-dev = true
+
+[licenses]
+# `A OR B` is accepted when one of them is: `memchr` (`Unlicense OR MIT`), `r-efi` (`MIT OR Apache-2.0 OR
+# LGPL-2.1-or-later`) and `num_enum` (`MIT OR Apache-2.0 OR BSD-3-Clause`) are taken under MIT, so those
+# alternatives are not here.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+]
+confidence-threshold = 0.93
+
+# This crate is `MIT AND GPL-3.0-or-later` (Smithay's code and what was added since the fork). The GPL is
+# for this crate only, and not for what it depends on.
+[[licenses.exceptions]]
+crate = "sysdeck-compositor"
+allow = ["GPL-3.0-or-later"]
+
+[bans]
+# The same crate in two versions is common in what Smithay brings; it is shown and it does not stop anything.
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
