@@ -17,6 +17,8 @@ mod constrain;
 mod crop;
 mod relocate;
 mod rescale;
+#[cfg(test)]
+mod test_probe;
 
 pub use constrain::*;
 pub use crop::*;

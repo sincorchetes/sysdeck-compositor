@@ -204,3 +204,6 @@ impl<R: Renderer, E: RenderElement<R>> RenderElement<R> for CropRenderElement<E>
         self.element.capture_framebuffer(frame, src, dst, cache)
     }
 }
+
+#[cfg(test)]
+mod tests;
