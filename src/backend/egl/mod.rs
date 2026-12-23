@@ -36,10 +36,22 @@ use crate::backend::SwapBuffersError as GraphicsSwapBuffersError;
 pub mod ffi;
 use self::display::EGLDisplayHandle;
 
+#[cfg(test)]
+mod context_tests;
 pub mod display;
+#[cfg(test)]
+mod dmabuf_tests;
 pub mod fence;
 pub mod native;
+#[cfg(test)]
+mod native_tests;
+#[cfg(test)]
+mod real_tests;
 pub mod surface;
+#[cfg(test)]
+mod surface_tests;
+#[cfg(test)]
+mod swap_tests;
 pub use self::device::EGLDevice;
 pub use self::display::EGLDisplay;
 pub use self::surface::EGLSurface;

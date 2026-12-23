@@ -51,7 +51,7 @@ fn it_waits_for_every_plane_and_then_calls_back_once_and_releases_the_blocker() 
     let dmabuf = a_dmabuf_of(vec![read_a, read_b]);
     let (blocker, source) = dmabuf.generate_blocker(READ).unwrap();
     let calls = Rc::new(Cell::new(0));
-    let mut event_loop: EventLoop<()> = EventLoop::try_new().unwrap();
+    let mut event_loop: EventLoop<'_, ()> = EventLoop::try_new().unwrap();
     let counter = calls.clone();
     event_loop
         .handle()
@@ -86,7 +86,7 @@ fn a_source_that_is_removed_does_not_call_back() {
     let (read, write) = a_pipe();
     let dmabuf = a_dmabuf_of(vec![read]);
     let (blocker, source) = dmabuf.generate_blocker(READ).unwrap();
-    let mut event_loop: EventLoop<()> = EventLoop::try_new().unwrap();
+    let mut event_loop: EventLoop<'_, ()> = EventLoop::try_new().unwrap();
     let token = event_loop
         .handle()
         .insert_source(source, |_, _, _| panic!("removed"))
@@ -107,7 +107,7 @@ fn a_source_whose_plane_is_done_is_still_removed_cleanly() {
     let (read_b, _write_b) = a_pipe();
     let dmabuf = a_dmabuf_of(vec![read_a, read_b]);
     let (_blocker, source) = dmabuf.generate_blocker(READ).unwrap();
-    let mut event_loop: EventLoop<()> = EventLoop::try_new().unwrap();
+    let mut event_loop: EventLoop<'_, ()> = EventLoop::try_new().unwrap();
     let token = event_loop
         .handle()
         .insert_source(source, |_, _, _| Ok(()))
