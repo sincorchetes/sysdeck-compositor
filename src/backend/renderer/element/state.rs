@@ -228,3 +228,10 @@ impl RenderElementStates {
             .unwrap_or(false)
     }
 }
+
+#[cfg(test)]
+mod compare_tests;
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod update_tests;

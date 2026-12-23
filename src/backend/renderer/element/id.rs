@@ -205,3 +205,6 @@ impl<R: Resource> From<&R> for Id {
         Id::from_wayland_resource(resource)
     }
 }
+
+#[cfg(test)]
+mod tests;
