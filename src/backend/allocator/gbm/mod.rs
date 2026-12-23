@@ -23,6 +23,8 @@ use tracing::instrument;
 mod convert;
 mod gbm_allocator;
 mod gbm_buffer;
+#[cfg(test)]
+mod tests;
 
 pub use convert::*;
 pub use gbm_allocator::*;

@@ -49,6 +49,8 @@ use indexmap::IndexSet;
 #[macro_use]
 mod macros;
 mod set;
+#[cfg(test)]
+mod set_tests;
 mod tables;
 #[cfg(test)]
 mod tests;
