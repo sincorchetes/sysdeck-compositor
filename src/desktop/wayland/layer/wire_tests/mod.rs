@@ -15,6 +15,7 @@ use crate::{
 
 mod arrange;
 mod map;
+mod render;
 mod surface;
 
 // the opcodes of the requests of a layer surface
