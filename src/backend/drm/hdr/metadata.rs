@@ -69,6 +69,25 @@ pub struct HdrOutput {
 impl HdrOutput {
     /// HDR10: PQ with the BT.2020 primaries and the D65 white point
     pub fn hdr10(max_luminance: f32, min_luminance: f32) -> Self {
+        Self::hdr10_with_light(max_luminance, min_luminance, max_luminance, max_luminance)
+    }
+
+    /// HDR10 for a display that does not say how much light it gives
+    ///
+    /// The four luminance fields (the most and the least of the mastering display, the brightest pixel
+    /// and the brightest frame average of the content) are all `0`: nothing is made up. The EOTF, the
+    /// primaries and the white point are those of [`HdrOutput::hdr10`]. What a display does with a
+    /// `0` is up to its firmware; this crate does not claim that the standard gives `0` a meaning.
+    pub fn hdr10_unknown_light() -> Self {
+        Self::hdr10_with_light(0.0, 0.0, 0.0, 0.0)
+    }
+
+    fn hdr10_with_light(
+        max_luminance: f32,
+        min_luminance: f32,
+        max_content_light_level: f32,
+        max_frame_average_light_level: f32,
+    ) -> Self {
         Self {
             eotf: Eotf::Pq,
             primaries: [
@@ -79,8 +98,8 @@ impl HdrOutput {
             white_point: Chromaticity::new(0.3127, 0.3290),
             max_luminance,
             min_luminance,
-            max_content_light_level: max_luminance,
-            max_frame_average_light_level: max_luminance,
+            max_content_light_level,
+            max_frame_average_light_level,
         }
     }
 

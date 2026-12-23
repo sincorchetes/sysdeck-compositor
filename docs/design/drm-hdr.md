@@ -10,6 +10,9 @@ what to ask for, and when, is the policy of the compositor.
   with `hdr_capabilities`. See `src/backend/drm/hdr/` and `src/backend/drm/surface/atomic/hdr.rs`.
 - **Bits per component** (`DrmSurface::use_max_bpc`, `DrmCompositor::use_max_bpc`): the property `max bpc` of
   the connectors. Below.
+- **A display that gives no luminance** (`HdrOutput::hdr10_unknown_light`): the same HDR10 as `hdr10` (PQ,
+  BT.2020 primaries, D65), with the four luminance fields at `0` instead of a number made up. What a display
+  does with `0` is up to its firmware, and this has not been looked at on one; see "What is not verified".
 
 Everything is off until a caller asks for it: a compositor that never calls these gets the behavior it had.
 
@@ -47,3 +50,6 @@ What happens in the cases that are not the plain one:
   the state, with no device. That the kernel takes the value, and that the driver then sends the bits, needs a
   display, and has to be looked at with it.
 - `max bpc` may need a modeset on a driver and not on another; the commit asks for one in any case.
+- That `0` in the luminance fields means "unknown" is **not** taken from the text of CTA-861-G (it is not at
+  hand). What a given display does with it has to be seen with the display: compare the blob of
+  `HDR_OUTPUT_METADATA` before and after with `drm_info`, and the picture.
