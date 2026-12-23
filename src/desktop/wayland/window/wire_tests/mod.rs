@@ -14,6 +14,7 @@ use crate::{
 mod boxes;
 mod frames;
 mod outputs;
+mod render;
 mod state;
 
 const SURFACE_ATTACH: u16 = 1;
