@@ -96,6 +96,27 @@ pub(super) fn is_card_node(sysname: &std::ffi::OsStr) -> bool {
         .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
 }
 
+/// Returns the loaded driver for a device named by it's [`dev_t`].
+pub fn driver(dev: dev_t) -> io::Result<Option<OsString>> {
+    let mut enumerator = Enumerator::new()?;
+    enumerator.match_subsystem("drm")?;
+    enumerator.match_sysname("card[0-9]*")?;
+    Ok(enumerator
+        .scan_devices()?
+        .filter(|device| device.devnum() == Some(dev))
+        .flat_map(|dev| {
+            let mut device = Some(dev);
+            while let Some(dev) = device {
+                if dev.driver().is_some() {
+                    return dev.driver().map(std::ffi::OsStr::to_os_string);
+                }
+                device = dev.parent();
+            }
+            None
+        })
+        .next())
+}
+
 #[cfg(test)]
 mod tests {
     use std::ffi::OsStr;
@@ -118,25 +139,4 @@ mod tests {
         assert!(is_on_seat(Some(OsStr::new("seat1")), "seat1"));
         assert!(!is_on_seat(Some(OsStr::new("seat1")), "seat0"));
     }
-}
-
-/// Returns the loaded driver for a device named by it's [`dev_t`].
-pub fn driver(dev: dev_t) -> io::Result<Option<OsString>> {
-    let mut enumerator = Enumerator::new()?;
-    enumerator.match_subsystem("drm")?;
-    enumerator.match_sysname("card[0-9]*")?;
-    Ok(enumerator
-        .scan_devices()?
-        .filter(|device| device.devnum() == Some(dev))
-        .flat_map(|dev| {
-            let mut device = Some(dev);
-            while let Some(dev) = device {
-                if dev.driver().is_some() {
-                    return dev.driver().map(std::ffi::OsStr::to_os_string);
-                }
-                device = dev.parent();
-            }
-            None
-        })
-        .next())
 }

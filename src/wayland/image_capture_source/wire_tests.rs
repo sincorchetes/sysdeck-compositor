@@ -152,6 +152,9 @@ fn a_source_keeps_data_and_instances_and_has_a_weak_handle() {
     assert!(weak.upgrade().is_none());
 }
 
+// `ImageCaptureSource` has an atomic (`alive`) inside, but its `Hash` and `Eq` look only at `id`, a plain
+// number that is set when the source is made: the key cannot move in the set.
+#[allow(clippy::mutable_key_type)]
 #[test]
 fn sources_are_told_apart_by_their_ids_in_a_set() {
     let first = ImageCaptureSource::new();

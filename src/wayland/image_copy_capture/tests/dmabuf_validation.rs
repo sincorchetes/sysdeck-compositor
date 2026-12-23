@@ -55,7 +55,7 @@ fn a_dmabuf_buffer(width: u32, height: u32) -> (RawClient, WlBuffer) {
 }
 
 fn constraints(width: i32, height: i32, formats: Vec<(Fourcc, Vec<Modifier>)>) -> BufferConstraints {
-    let node = DrmNode::from_dev_id(makedev(DRM_MAJOR, RENDER_NODE_MINOR).into()).unwrap();
+    let node = DrmNode::from_dev_id(makedev(DRM_MAJOR, RENDER_NODE_MINOR)).unwrap();
     BufferConstraints {
         size: Size::from((width, height)),
         shm: vec![],

@@ -40,7 +40,11 @@ macro_rules! gpu {
         match crate::wayland::drm_syncobj::test_device::render_node() {
             Some(device) => device,
             None => {
-                eprintln!("skipped: no DRM render node that can make a syncobj");
+                // A skipped test has to say so, and `tracing` has no subscriber in the tests: it would be silent.
+                #[allow(clippy::disallowed_macros)]
+                {
+                    eprintln!("skipped: no DRM render node that can make a syncobj");
+                }
                 return;
             }
         }

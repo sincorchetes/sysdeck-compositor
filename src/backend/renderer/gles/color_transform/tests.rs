@@ -54,7 +54,11 @@ fn render(
     let size = Size::<i32, BufferCoord>::from((1, 1));
     let Ok(mut target) = Offscreen::<GlesTexture>::create_buffer(renderer, Fourcc::Abgr16161616f, size)
     else {
-        eprintln!("skipping: this device cannot render to half floats");
+        // A skipped test has to say so, and `tracing` has no subscriber in the tests: it would be silent.
+        #[allow(clippy::disallowed_macros)]
+        {
+            eprintln!("skipping: this device cannot render to half floats");
+        }
         return None;
     };
     {
@@ -85,8 +89,8 @@ fn render(
         .unwrap();
     let data = renderer.map_texture(&mapping).unwrap();
     let mut pixel = [0.0; 4];
-    for (channel, bytes) in pixel.iter_mut().zip(data.chunks_exact(2)) {
-        *channel = half(u16::from_le_bytes([bytes[0], bytes[1]]));
+    for (channel, bytes) in pixel.iter_mut().zip(data.as_chunks::<2>().0) {
+        *channel = half(u16::from_le_bytes(*bytes));
     }
     Some(pixel)
 }

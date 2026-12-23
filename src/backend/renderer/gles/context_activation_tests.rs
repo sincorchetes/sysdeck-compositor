@@ -82,7 +82,11 @@ fn a_mapping_is_as_long_as_the_format_it_was_copied_in() {
         // The wider formats need a GLES 3 context; the software device has one.
         let Ok(texture) = Offscreen::<GlesTexture>::create_buffer(&mut renderer, format, size) else {
             assert_ne!(format, Fourcc::Abgr8888, "the 8 bit format has to work");
-            eprintln!("skipping {format:?}: this device cannot render to it");
+            // A skipped test has to say so, and `tracing` has no subscriber in the tests: it would be silent.
+            #[allow(clippy::disallowed_macros)]
+            {
+                eprintln!("skipping {format:?}: this device cannot render to it");
+            }
             continue;
         };
         let mapping = renderer

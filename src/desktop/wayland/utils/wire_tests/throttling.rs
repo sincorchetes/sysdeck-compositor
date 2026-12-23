@@ -39,14 +39,14 @@ fn a_frame_is_overdue_once_more_than_the_throttle_has_passed_since_the_last() {
 fn a_surface_with_no_state_for_the_renderer_is_not_unmapped_and_one_with_no_buffer_is() {
     let mut windowed = Windowed::new();
     let surface = windowed.surface();
-    assert!(!with_states(&surface, |states| surface_is_unmapped(states)));
+    assert!(!with_states(&surface, surface_is_unmapped));
 
     windowed.show(16, 16);
-    assert!(!with_states(&surface, |states| surface_is_unmapped(states)));
+    assert!(!with_states(&surface, surface_is_unmapped));
 
     let (id, client) = (windowed.menus.window.surface, &mut windowed.menus.shell.client);
     client.send(id, SURFACE_ATTACH, &[0, 0, 0]);
     client.send(id, SURFACE_COMMIT, &[]);
     client.messages();
-    assert!(with_states(&surface, |states| surface_is_unmapped(states)));
+    assert!(with_states(&surface, surface_is_unmapped));
 }

@@ -37,8 +37,10 @@ fn every_state_keeps_its_value_in_the_bytes() {
     ];
 
     let words: Vec<u32> = words_as_bytes(states)
-        .chunks_exact(4)
-        .map(|word| u32::from_ne_bytes(word.try_into().unwrap()))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|word| u32::from_ne_bytes(*word))
         .collect();
 
     assert_eq!(words, states.map(u32::from));
@@ -84,8 +86,10 @@ mod configure {
 
     fn words(bytes: &[u8]) -> Vec<u32> {
         bytes
-            .chunks_exact(4)
-            .map(|word| u32::from_ne_bytes(word.try_into().unwrap()))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|word| u32::from_ne_bytes(*word))
             .collect()
     }
 

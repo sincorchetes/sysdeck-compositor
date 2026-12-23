@@ -30,7 +30,12 @@ pub(super) fn choose<'a>(rng: &mut Rng, objects: &'a [Object]) -> &'a Object {
     if makers.is_empty() || rng.chance(2) {
         rng.pick(objects)
     } else {
-        *rng.pick(&makers)
+        // `pick` gives a `&&Object` here, and the deref is what makes it the `&Object` that is returned. Clippy
+        // says the deref is automatic, and without it this does not compile.
+        #[allow(clippy::explicit_auto_deref)]
+        {
+            *rng.pick(&makers)
+        }
     }
 }
 

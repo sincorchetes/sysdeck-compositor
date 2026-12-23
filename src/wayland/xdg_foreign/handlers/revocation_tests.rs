@@ -47,6 +47,6 @@ fn a_child_that_has_another_parent_by_now_keeps_it() {
     set_parent(&child, &exported);
     set_parent(&child, &other);
 
-    assert!(clear_parent_of(&[child.clone()], &exported).is_empty());
+    assert!(clear_parent_of(std::slice::from_ref(&child), &exported).is_empty());
     assert_eq!(parent_of(&child), Some(other));
 }

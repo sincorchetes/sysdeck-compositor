@@ -144,6 +144,9 @@ fn a_keyboard_without_a_keymap_of_its_own_uses_the_one_of_the_seat() {
     assert!(typist.client.protocol_error().is_none());
 }
 
+// `VirtualKeyboardDevice` has an atomic inside, but its `Hash` and `Eq` look only at its Wayland object, which
+// does not change: the key cannot move in the set.
+#[allow(clippy::mutable_key_type)]
 #[test]
 fn keyboards_are_told_apart_by_their_object_and_their_source() {
     let mut typist = Typist::new();
