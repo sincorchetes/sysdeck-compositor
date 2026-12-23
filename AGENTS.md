@@ -79,5 +79,5 @@ Measured on 2026-12-18 (the protocol fuzzer, the mutants and a read of the `unsa
 
 From a read of the code on 2026-12-15, **not measured yet**:
 
-- `wp_color_management_v1` is only the protocol (`src/wayland/color_management/`); the renderers do not apply a color transform yet.
+- `wp_color_management_v1` is the protocol (`src/wayland/color_management/`). The conversion between color spaces is in `src/backend/renderer/colorspace/` and, for GLES, in `src/backend/renderer/gles/color_transform.rs`; `sysdeck-wm` uses it to bring sRGB to HDR10. It was seen only by eye, on one TV (Intel Arc, 2026-12-23); no color has been measured with an instrument.
 - Open TODOs in the vulkan allocator and in the winit input (tablet events, high-resolution scroll).
