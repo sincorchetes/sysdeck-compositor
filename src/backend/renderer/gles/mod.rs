@@ -248,6 +248,8 @@ mod export_mem;
 mod frame_core;
 mod frame_guard;
 mod frame_trait;
+#[cfg(test)]
+mod hdr_target_tests;
 mod import_dma;
 mod import_mem;
 mod import_mem_wl;
@@ -255,6 +257,8 @@ mod init;
 mod renderer_api;
 mod renderer_misc;
 mod renderer_trait;
+#[cfg(test)]
+mod scanout_dmabuf_tests;
 #[cfg(any(feature = "renderer_test", test))]
 mod software;
 mod target;
