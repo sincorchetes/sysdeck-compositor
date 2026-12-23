@@ -240,10 +240,16 @@ mod color_transform;
 #[cfg(test)]
 mod context_activation_tests;
 mod debug;
+#[cfg(test)]
+mod draw_fallback_tests;
 mod draw_pixel_shader;
 mod draw_solid;
+#[cfg(test)]
+mod draw_tests;
 mod draw_texture;
 mod draw_texture_from_to;
+#[cfg(test)]
+mod draw_texture_tests;
 mod export_mem;
 mod frame_core;
 mod frame_guard;
