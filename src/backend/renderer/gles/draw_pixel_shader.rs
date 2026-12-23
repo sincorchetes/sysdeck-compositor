@@ -4,6 +4,7 @@
 
 //! Drawing with a custom pixel shader
 
+use super::frame_trait::MAX_RECTS_PER_DRAW;
 use super::*;
 
 impl GlesFrame<'_, '_> {
@@ -151,7 +152,29 @@ impl GlesFrame<'_, '_> {
 
                 gl.DrawArraysInstanced(ffi::TRIANGLE_STRIP, 0, 4, damage_len);
             } else {
-                let count = damage_len * 6;
+                // The vertices of the quad have room for ten rectangles: with more damage than that,
+                // draw in batches of ten, as the solid and the texture do.
+                let batch = MAX_RECTS_PER_DRAW as i32;
+                for i in 0..(damage_len - 1) / batch {
+                    gl.DrawArrays(ffi::TRIANGLES, 0, batch * 6);
+
+                    // Set the damage pointer to the next ten rectangles.
+                    gl.VertexAttribPointer(
+                        program.attrib_position as u32,
+                        4,
+                        ffi::FLOAT,
+                        ffi::FALSE,
+                        0,
+                        self.renderer
+                            .vertices
+                            .as_ptr()
+                            .add((i + 1) as usize * MAX_RECTS_PER_DRAW * 6 * 4)
+                            as *const _,
+                    );
+                }
+
+                // Draw the up to ten remaining rectangles.
+                let count = ((damage_len - 1) % batch + 1) * 6;
                 gl.DrawArrays(ffi::TRIANGLES, 0, count);
             }
 
