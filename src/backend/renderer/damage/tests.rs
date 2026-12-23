@@ -113,6 +113,7 @@ fn an_element_behind_an_opaque_one_is_not_drawn_and_has_no_damage() {
 /// `cargo test --release ... damage_cost -- --ignored --nocapture`
 #[test]
 #[ignore = "a measure to read, not a check"]
+#[allow(clippy::disallowed_macros)] // the numbers are for a person to read on the terminal
 fn damage_cost_by_number_of_elements() {
     for count in [50_i32, 100, 200] {
         let columns = 20;
