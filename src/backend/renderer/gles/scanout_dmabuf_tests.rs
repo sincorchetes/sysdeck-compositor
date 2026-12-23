@@ -27,7 +27,15 @@ use crate::{
 
 const SIZE: u32 = 4;
 
-fn buffers(format: Fourcc) -> Vec<GbmBuffer> {
+/// A buffer of a render node, with the allocator that made it: the driver of NVIDIA needs the device to be
+/// alive to export the buffer, and a buffer whose allocator was dropped fails to export there
+struct Offered {
+    minor: u32,
+    _allocator: GbmAllocator<std::fs::File>,
+    buffer: GbmBuffer,
+}
+
+fn buffers(format: Fourcc) -> Vec<Offered> {
     (128..192)
         .filter_map(|minor| {
             let file = OpenOptions::new()
@@ -39,16 +47,21 @@ fn buffers(format: Fourcc) -> Vec<GbmBuffer> {
                 GbmDevice::new(file).ok()?,
                 GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT,
             );
-            allocator
+            let buffer = allocator
                 .create_buffer(SIZE, SIZE, format, &[Modifier::Linear])
-                .ok()
+                .ok()?;
+            Some(Offered {
+                minor,
+                _allocator: allocator,
+                buffer,
+            })
         })
         .collect()
 }
 
 #[allow(clippy::disallowed_macros)]
-fn skipped(why: &str) {
-    eprintln!("skipping a render node: {why}");
+fn skipped(minor: u32, why: &str) {
+    eprintln!("skipping renderD{minor}: {why}");
 }
 
 /// Says how many of the buffers that the nodes gave were really checked: a test that checked none passes too,
@@ -59,14 +72,15 @@ fn report(format: Fourcc, verified: usize, offered: usize) {
 }
 
 /// The pixels of `buffer`, painted with `color` by the renderer, as the `u32` that the memory of the buffer holds
-fn painted(renderer: &mut GlesRenderer, buffer: &GbmBuffer, color: Color32F) -> Option<Vec<u32>> {
+fn painted(renderer: &mut GlesRenderer, offered: &Offered, color: Color32F) -> Option<Vec<u32>> {
+    let Offered { minor, buffer, .. } = offered;
     let Ok(mut dmabuf) = buffer.export() else {
-        skipped("it does not export a dmabuf");
+        skipped(*minor, "it does not export a dmabuf");
         return None;
     };
     {
         let Ok(mut framebuffer) = renderer.bind(&mut dmabuf) else {
-            skipped("the software device does not take its dmabuf as a target");
+            skipped(*minor, "the software device does not take its dmabuf as a target");
             return None;
         };
         let area = Rectangle::<i32, Physical>::from_size((SIZE as i32, SIZE as i32).into());
@@ -96,7 +110,7 @@ fn painted(renderer: &mut GlesRenderer, buffer: &GbmBuffer, color: Color32F) -> 
     match read {
         Ok(pixels) => Some(pixels),
         Err(_) => {
-            skipped("it does not map the buffer to read it");
+            skipped(*minor, "it does not map the buffer to read it");
             None
         }
     }
