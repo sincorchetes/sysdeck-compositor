@@ -64,6 +64,7 @@
   devenv shell -- cargo test --no-default-features --features "<the features above>"
   ```
 
+- Two commands of the shell are the baseline and have to stay green: `t-types` (`cargo clippy --all-targets -D warnings`, on the default features, which are the ones above) and `t-deny licenses bans sources` (the licences, bans and sources of every dependency, from `deny.toml`; it does not download the RustSec database, but needs the crates in the Cargo cache). Run the second one when a dependency is added. `t-deny advisories` and `t-audit` do download the database and are run by hand.
 - To check `sysdeck-wm` against this tree, patch its dependency with `--config 'patch."https://github.com/sincorchetes/sysdeck-compositor".sysdeck-compositor.path="<path>"'`, after `cargo update -p sysdeck-compositor` with the same `--config` (a patch is ignored when the version in the lock file does not match). `AUDITORIA.md`, section 10, has the details.
 - The build script prints C warnings from its `gbm` probe in the Nix shell (`_FORTIFY_SOURCE`); the build still finishes.
 - `/tmp` is in memory: delete what our work leaves there (scratch clones and builds), and never what another program or session may be using.
