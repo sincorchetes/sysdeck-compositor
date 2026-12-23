@@ -132,6 +132,20 @@ where
         self.surface.use_hdr(output).map_err(FrameError::DrmError)
     }
 
+    /// The number of bits per component that the next commit forces on the connectors, `None` when it does not
+    pub fn max_bpc(&self) -> Option<u8> {
+        self.surface.max_bpc()
+    }
+
+    /// Tries to force a number of bits per component on the connectors, or to leave them as they were with
+    /// `None`, for the next frame
+    ///
+    /// Doing so makes [`DrmCompositor::commit_pending`] return `true`: it needs a modeset. See
+    /// [`DrmSurface::use_max_bpc`] for more details.
+    pub fn use_max_bpc(&mut self, bpc: Option<u8>) -> FrameResult<(), A, F> {
+        self.surface.use_max_bpc(bpc).map_err(FrameError::DrmError)
+    }
+
     /// See [`DrmSurface::vrr_supported`] for more details.
     pub fn vrr_supported(&self, conn: connector::Handle) -> FrameResult<VrrSupport, A, F> {
         self.surface.vrr_supported(conn).map_err(FrameError::DrmError)

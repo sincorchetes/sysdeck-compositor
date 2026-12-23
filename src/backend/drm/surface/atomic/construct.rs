@@ -51,6 +51,7 @@ impl AtomicDrmSurface {
             blob,
             vrr: false,
             hdr: None,
+            max_bpc: None,
             connectors: connectors.iter().copied().collect(),
         };
 
@@ -64,6 +65,7 @@ impl AtomicDrmSurface {
             prop_mapping,
             state: RwLock::new(state),
             pending: RwLock::new(pending),
+            max_bpc_originals: Mutex::new(HashMap::new()),
             async_page_flips: AtomicBool::new(false),
             span,
         };

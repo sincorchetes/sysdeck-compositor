@@ -53,6 +53,14 @@ impl AtomicDrmSurface {
             pending.hdr.as_ref(),
             current.hdr.as_ref(),
         )?;
+        let removed_conns: Vec<_> = current_conns.difference(&pending_conns).copied().collect();
+        self.add_max_bpc(
+            &mut req,
+            &pending_conns,
+            &removed_conns,
+            pending.max_bpc,
+            current.max_bpc,
+        )?;
 
         let flags = if allow_modeset {
             AtomicCommitFlags::ALLOW_MODESET | AtomicCommitFlags::TEST_ONLY
@@ -113,6 +121,12 @@ impl AtomicDrmSurface {
 
         trace!("Testing screen config");
 
+        // what the connectors had before the bits were forced, to give it back
+        if pending.max_bpc.is_some() {
+            self.remember_max_bpc(&pending_conns)?;
+        }
+        let removed_conns: Vec<_> = current_conns.difference(&pending_conns).copied().collect();
+
         // test the new config and return the request if it would be accepted by the driver.
         let prop_mapping = self.prop_mapping.read().unwrap();
         // the blob of the HDR metadata has to live until the commit below is done
@@ -132,6 +146,13 @@ impl AtomicDrmSurface {
                 &pending_conns,
                 pending.hdr.as_ref(),
                 current.hdr.as_ref(),
+            )?;
+            self.add_max_bpc(
+                &mut req,
+                &pending_conns,
+                &removed_conns,
+                pending.max_bpc,
+                current.max_bpc,
             )?;
 
             if let Err(err) = self.fd.atomic_commit(
@@ -183,6 +204,8 @@ impl AtomicDrmSurface {
                 }
             }
             *current = pending.clone();
+            // the connectors that left got their value back with this commit
+            self.forget_max_bpc_except(&pending_conns);
             for plane in planes.iter() {
                 if plane.config.is_some() {
                     used_planes.insert(plane.handle);

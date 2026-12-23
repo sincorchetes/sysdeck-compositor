@@ -162,6 +162,31 @@ impl DrmSurface {
         }
     }
 
+    /// The number of bits per component that the next commit forces on the connectors, `None` when it does not
+    pub fn max_bpc(&self) -> Option<u8> {
+        match &*self.internal {
+            DrmSurfaceInternal::Atomic(surf) => surf.max_bpc(),
+        }
+    }
+
+    /// Tries to force a number of bits per component on the connectors (`max bpc`), or to leave them as
+    /// they were with `None`, for the next commit
+    ///
+    /// A display that takes 10 bits may be sent 8 plus dithering unless they are asked for, which shows as
+    /// bands in HDR. The change needs a modeset, so [`DrmSurface::commit_pending`] returns `true` afterwards.
+    ///
+    /// The request is tested first: if the kernel refuses it, or a connector does not accept the value (each
+    /// connector has its own range), nothing changes and the error says why. A connector of a cloned output
+    /// that has no `max bpc` is left as it is; if none has it, the request is refused.
+    ///
+    /// The first time a connector is forced its value is kept; `None`, or the connector leaving the surface,
+    /// gives it back, brought into what the property accepts then.
+    pub fn use_max_bpc(&self, bpc: Option<u8>) -> Result<(), Error> {
+        match &*self.internal {
+            DrmSurfaceInternal::Atomic(surf) => surf.use_max_bpc(bpc),
+        }
+    }
+
     /// Asks for the following page flips to be asynchronous (`DRM_MODE_PAGE_FLIP_ASYNC`), which
     /// lets the picture tear but gives the least latency, or not any more.
     ///
