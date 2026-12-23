@@ -5,6 +5,14 @@
 //! The application handler that receives the winit events
 
 use super::*;
+use winit::dpi::{PhysicalPosition, PhysicalSize};
+
+#[cfg(test)]
+mod gesture_tests;
+#[cfg(test)]
+mod key_tests;
+#[cfg(test)]
+mod tests;
 
 pub(super) struct WinitEventLoopApp<'a, F: FnMut(WinitEvent)> {
     pub(super) inner: &'a mut WinitEventLoopInner,
@@ -36,7 +44,27 @@ impl<F: FnMut(WinitEvent)> ApplicationHandler for WinitEventLoopApp<'_, F> {
         let Some(window) = self.inner.window.as_ref() else {
             return;
         };
+        let surface_size = window.surface_size();
 
+        self.handle_window_event(surface_size, event);
+    }
+}
+
+/// The position of a point of a surface as a fraction of the size of the surface
+///
+/// A surface with no width or height counts as one pixel there, so the answer is never infinite.
+pub(super) fn relative_position(
+    position: PhysicalPosition<f64>,
+    surface_size: PhysicalSize<u32>,
+) -> RelativePosition {
+    RelativePosition::new(
+        position.x / surface_size.width.max(1) as f64,
+        position.y / surface_size.height.max(1) as f64,
+    )
+}
+
+impl<F: FnMut(WinitEvent)> WinitEventLoopApp<'_, F> {
+    pub(super) fn handle_window_event(&mut self, surface_size: PhysicalSize<u32>, event: WindowEvent) {
         match event {
             WindowEvent::SurfaceResized(size) => {
                 trace!("Resizing window to {size:?}");
@@ -53,7 +81,7 @@ impl<F: FnMut(WinitEvent)> ApplicationHandler for WinitEventLoopApp<'_, F> {
             } => {
                 trace!("Scale factor changed to {new_scale_factor}");
                 self.inner.scale_factor = new_scale_factor;
-                let (w, h): (i32, i32) = window.surface_size().into();
+                let (w, h): (i32, i32) = surface_size.into();
                 (self.callback)(WinitEvent::Resized {
                     size: (w, h).into(),
                     scale_factor: self.inner.scale_factor,
@@ -90,10 +118,7 @@ impl<F: FnMut(WinitEvent)> ApplicationHandler for WinitEventLoopApp<'_, F> {
                 (self.callback)(WinitEvent::Input(event));
             }
             WindowEvent::PointerMoved { position, source, .. } => {
-                let size = window.surface_size();
-                let x = position.x / size.width as f64;
-                let y = position.y / size.height as f64;
-                let relative_position = RelativePosition::new(x, y);
+                let relative_position = relative_position(position, surface_size);
 
                 match source {
                     PointerSource::Mouse => {
@@ -151,14 +176,11 @@ impl<F: FnMut(WinitEvent)> ApplicationHandler for WinitEventLoopApp<'_, F> {
                     }
                     ButtonSource::Touch { finger_id, force: _ } => match state {
                         ElementState::Pressed => {
-                            let size = window.surface_size();
-                            let x = position.x / size.width as f64;
-                            let y = position.y / size.width as f64;
                             let event = InputEvent::TouchDown {
                                 event: WinitTouchStartedEvent {
                                     time: self.timestamp(),
                                     global_position: position,
-                                    position: RelativePosition::new(x, y),
+                                    position: relative_position(position, surface_size),
                                     id: finger_id.into_raw() as u64,
                                 },
                             };
@@ -166,13 +188,10 @@ impl<F: FnMut(WinitEvent)> ApplicationHandler for WinitEventLoopApp<'_, F> {
                             (self.callback)(WinitEvent::Input(event));
                         }
                         ElementState::Released => {
-                            let size = window.surface_size();
-                            let x = position.x / size.width as f64;
-                            let y = position.y / size.width as f64;
                             let event = InputEvent::TouchMotion {
                                 event: WinitTouchMovedEvent {
                                     time: self.timestamp(),
-                                    position: RelativePosition::new(x, y),
+                                    position: relative_position(position, surface_size),
                                     global_position: position,
                                     id: finger_id.into_raw() as u64,
                                 },
