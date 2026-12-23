@@ -11,6 +11,7 @@ use crate::wayland::{
 
 mod events;
 mod grab;
+mod internal;
 
 const GET_TOUCH: u16 = 2;
 
