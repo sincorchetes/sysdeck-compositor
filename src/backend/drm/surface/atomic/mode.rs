@@ -26,40 +26,16 @@ impl AtomicDrmSurface {
             })
         })?;
 
-        let test_buffer = self.create_test_buffer(mode.size(), self.plane)?;
-
-        let prop_mapping = self.prop_mapping.read().unwrap();
-        let plane_state = PlaneState {
-            handle: self.plane,
-            config: Some(PlaneConfig {
-                src: Rectangle::from_size(mode.size().into()).to_f64(),
-                dst: Rectangle::from_size((mode.size().0 as i32, mode.size().1 as i32).into()),
-                transform: Transform::Normal,
-                alpha: 1.0,
-                damage_clips: None,
-                fb: test_buffer.fb,
-                fence: None,
-            }),
-        };
-        let req = AtomicRequest::build_request(
-            &prop_mapping,
-            self.crtc,
-            Some(new_blob),
-            pending.vrr,
-            pending.connectors.iter(),
-            [],
-            [&plane_state],
-        )?;
-        if let Err(err) = self
-            .fd
-            .atomic_commit(
-                AtomicCommitFlags::ALLOW_MODESET | AtomicCommitFlags::TEST_ONLY,
-                req.build()?,
-            )
-            .map_err(|_| Error::TestFailed(self.crtc))
-        {
+        // The mode is tested with everything else that is pending (HDR, bits per component), the same
+        // way the commit that follows will ask for it: a mode that the display cannot take in HDR is
+        // refused here, and not by the commit.
+        let mut wanted = pending.clone();
+        wanted.mode = mode;
+        wanted.blob = new_blob;
+        if let Err(err) = self.test_wanted(&current, &wanted) {
+            debug!(?err, "The new mode was refused when tested with what is pending");
             let _ = self.fd.destroy_property_blob(new_blob.into());
-            return Err(err);
+            return Err(Error::TestFailed(self.crtc));
         }
 
         // seems to be, lets change the mode
