@@ -101,3 +101,44 @@ fn the_colorspace_is_named_as_the_property_of_the_kernel_names_it() {
     assert_eq!(ColorspaceMode::Default.property_value_name(), "Default");
     assert_eq!(ColorspaceMode::Bt2020Rgb.property_value_name(), "BT2020_RGB");
 }
+
+#[test]
+fn unknown_light_zeroes_the_four_luminance_words_and_nothing_else() {
+    let known = HdrOutput::hdr10(1000.0, 0.005).to_blob();
+    let unknown = HdrOutput::hdr10_unknown_light().to_blob();
+    for at in [22, 24, 26, 28] {
+        assert_eq!(word(&unknown, at), 0, "the word at byte {at}");
+        assert_ne!(word(&known, at), 0, "the word at byte {at} of the known one");
+    }
+    // The type, the EOTF, the primaries, the white point and the padding do not change.
+    assert_eq!(&unknown[..22], &known[..22]);
+    assert_eq!(&unknown[30..], &known[30..]);
+}
+
+#[test]
+fn unknown_light_is_hdr10_with_the_light_taken_out() {
+    let unknown = HdrOutput::hdr10_unknown_light();
+    let known = HdrOutput::hdr10(1000.0, 0.005);
+    assert_eq!(unknown.eotf, Eotf::Pq);
+    assert_eq!(unknown.primaries, known.primaries);
+    assert_eq!(unknown.white_point, known.white_point);
+    assert_eq!(unknown.colorspace(), ColorspaceMode::Bt2020Rgb);
+    assert_eq!(
+        [
+            unknown.max_luminance,
+            unknown.min_luminance,
+            unknown.max_content_light_level,
+            unknown.max_frame_average_light_level,
+        ],
+        [0.0; 4]
+    );
+}
+
+#[test]
+fn hdr10_keeps_the_peak_in_the_content_levels() {
+    let output = HdrOutput::hdr10(750.0, 0.02);
+    assert_eq!(output.max_luminance, 750.0);
+    assert_eq!(output.min_luminance, 0.02);
+    assert_eq!(output.max_content_light_level, 750.0);
+    assert_eq!(output.max_frame_average_light_level, 750.0);
+}
