@@ -31,6 +31,8 @@ pub mod element;
 mod element_fallback_tests;
 #[cfg(test)]
 mod element_tests;
+#[cfg(test)]
+mod element_tint_tests;
 mod error;
 pub mod format;
 mod shaders;
