@@ -14,6 +14,7 @@ mod elements;
 mod outputs;
 mod queries;
 mod render;
+mod render_output;
 mod traits;
 
 #[derive(Debug)]
