@@ -233,6 +233,8 @@ pub struct GlesFrame<'frame, 'buffer> {
     span: EnteredSpan,
 }
 
+#[cfg(test)]
+mod api_tests;
 mod bind;
 mod buffer;
 mod cleanup;
@@ -251,6 +253,8 @@ mod draw_texture_from_to;
 #[cfg(test)]
 mod draw_texture_tests;
 mod export_mem;
+#[cfg(test)]
+mod format_tests;
 mod frame_core;
 mod frame_guard;
 mod frame_trait;
