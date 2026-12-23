@@ -16,6 +16,10 @@ fn run(seed: u64, steps: usize) -> (usize, usize) {
         client.keep_buffers();
         client.map_layers();
     }
+    // `FUZZ_HDR=1` runs against a compositor that offers HDR10
+    if std::env::var_os("FUZZ_HDR").is_some() {
+        client.offer_hdr();
+    }
     for _ in 0..steps {
         client.step(&mut rng);
     }
