@@ -112,8 +112,12 @@ pub(super) fn apply_output_transform(transform: Transform, output_transform: Tra
 }
 
 pub(super) fn nvidia_drm_version() -> Option<(u32, u32, u32)> {
-    let ver = std::fs::read_to_string("/sys/module/nvidia_drm/version").ok()?;
-    let mut components = ver.trim().split('.');
+    parse_version(&std::fs::read_to_string("/sys/module/nvidia_drm/version").ok()?)
+}
+
+/// The three numbers of a version such as `550.54.14`, with what follows the third left out
+pub(super) fn parse_version(version: &str) -> Option<(u32, u32, u32)> {
+    let mut components = version.trim().split('.');
     let major = u32::from_str(components.next()?).ok()?;
     let minor = u32::from_str(components.next()?).ok()?;
     let patch = u32::from_str(components.next()?).ok()?;
