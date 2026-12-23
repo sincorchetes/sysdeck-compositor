@@ -6,6 +6,9 @@
 
 use super::*;
 
+#[cfg(test)]
+mod tests;
+
 #[derive(Debug)]
 pub(super) struct WinitEventLoopInner {
     pub(super) window_attributes: WindowAttributes,

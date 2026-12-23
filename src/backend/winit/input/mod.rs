@@ -56,6 +56,8 @@ impl Device for WinitVirtualDevice {
 mod convert;
 mod gesture;
 mod keyboard_mouse;
+#[cfg(test)]
+mod tests;
 mod touch;
 
 pub(crate) use convert::*;
