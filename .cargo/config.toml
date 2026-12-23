@@ -1,0 +1,4 @@
+# The tests of the libseat session open a real seat; the noop backend of libseat gives them one that
+# needs no seatd, no logind and no privileges. A value already in the environment wins.
+[env]
+LIBSEAT_BACKEND = "noop"

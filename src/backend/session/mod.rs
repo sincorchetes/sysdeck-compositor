@@ -155,6 +155,9 @@ impl AsErrno for () {
     }
 }
 
+#[cfg(test)]
+mod tests;
+
 #[cfg(feature = "backend_session_libseat")]
 pub mod libseat;
 #[cfg(feature = "backend_session_libseat")]
