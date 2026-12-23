@@ -6,6 +6,9 @@
 
 use super::*;
 
+#[cfg(test)]
+mod tests;
+
 #[derive(Debug)]
 pub(super) struct PlaneClaimInner {
     pub(super) plane: drm::control::plane::Handle,

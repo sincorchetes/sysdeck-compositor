@@ -6,6 +6,9 @@
 
 use super::*;
 
+#[cfg(test)]
+mod tests;
+
 pub(super) type CompositorFrameState<A, F> =
     FrameState<<A as Allocator>::Buffer, <F as ExportFramebuffer<<A as Allocator>::Buffer>>::Framebuffer>;
 

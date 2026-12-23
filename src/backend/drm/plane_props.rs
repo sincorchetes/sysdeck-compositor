@@ -6,6 +6,9 @@
 
 use super::*;
 
+#[cfg(test)]
+mod tests;
+
 pub(super) fn plane_zpos(
     dev: &(impl ControlDevice + DevPath),
     plane: plane::Handle,

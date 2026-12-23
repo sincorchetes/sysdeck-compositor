@@ -188,14 +188,20 @@ mod assign;
 mod assign_cursor;
 mod assign_overlay;
 mod assign_plane;
+#[cfg(test)]
+mod cache_tests;
 mod construct;
 mod cursor_copy;
 mod element_cache;
 mod element_config;
+#[cfg(test)]
+mod element_tests;
 mod errors;
 mod formats;
 mod frame_state;
 mod frames;
+#[cfg(test)]
+mod helper_tests;
 mod helpers;
 mod plane_state;
 mod queue;

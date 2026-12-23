@@ -85,6 +85,8 @@ mod control;
 mod events;
 mod plane_claim;
 mod queries;
+#[cfg(test)]
+mod real_tests;
 
 pub use events::*;
 pub use plane_claim::*;
