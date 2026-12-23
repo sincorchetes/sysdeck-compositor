@@ -37,6 +37,8 @@ mod error;
 mod notifier;
 mod session_impl;
 mod session_trait;
+#[cfg(test)]
+mod tests;
 
 pub use error::*;
 pub use session_impl::*;
