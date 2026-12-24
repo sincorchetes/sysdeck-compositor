@@ -221,3 +221,45 @@ fn the_presentation_can_be_destroyed() {
 
     assert_eq!(presenting.client.protocol_error(), None);
 }
+
+// The cap of `cached.rs`, written again so that a change of it is seen.
+const CAP: usize = 1024;
+
+#[test]
+fn feedbacks_past_the_cap_discard_the_oldest_and_keep_the_newest() {
+    let mut presenting = Presenting::new();
+    let callbacks: Vec<u32> = (0..CAP + 3)
+        .map(|_| {
+            presenting
+                .client
+                .make(presenting.presentation, FEEDBACK, &[presenting.surface], &[])
+        })
+        .collect();
+
+    assert_eq!(presenting.client.feedback_counts(presenting.surface), (CAP, 0));
+    let messages = presenting.client.messages();
+    assert_eq!(presenting.client.protocol_error(), None);
+    for kept in &callbacks[3..] {
+        assert!(events_in(&messages, *kept).is_empty(), "feedback {kept}");
+    }
+    for discarded in &callbacks[..3] {
+        assert_eq!(
+            events_in(&messages, *discarded),
+            vec![(DISCARDED, vec![])],
+            "feedback {discarded}"
+        );
+    }
+}
+
+#[test]
+fn feedbacks_up_to_the_cap_are_all_kept() {
+    let mut presenting = Presenting::new();
+    for _ in 0..CAP {
+        presenting
+            .client
+            .make(presenting.presentation, FEEDBACK, &[presenting.surface], &[]);
+    }
+
+    assert_eq!(presenting.client.feedback_counts(presenting.surface), (CAP, 0));
+    assert_eq!(presenting.client.protocol_error(), None);
+}

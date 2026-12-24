@@ -14,6 +14,13 @@ pub struct PresentationFeedbackCachedState {
     pub callbacks: Vec<PresentationFeedbackCallback>,
 }
 
+/// How many feedbacks a surface keeps before the commit. A client asks for one for each frame it
+/// wants to know about; past it the oldest are told they were discarded and let go, or their
+/// objects would stay for as long as the client lives. The oldest and not the new one, because
+/// `discarded` ends the object, and a new object cannot be ended while the request that made it
+/// is still being handled.
+pub(super) const MAX_PENDING_FEEDBACKS: usize = 1024;
+
 impl PresentationFeedbackCachedState {
     pub(super) fn add_callback(
         &mut self,
@@ -21,6 +28,9 @@ impl PresentationFeedbackCachedState {
         clk_id: u32,
         callback: wp_presentation_feedback::WpPresentationFeedback,
     ) {
+        if self.callbacks.len() >= MAX_PENDING_FEEDBACKS {
+            self.callbacks.remove(0).discarded();
+        }
         self.callbacks.push(PresentationFeedbackCallback {
             surface: surface.downgrade(),
             clk_id,

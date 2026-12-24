@@ -46,6 +46,7 @@ pub struct SurfaceUserData {
 mod compositor_global;
 mod dispatch_subsurface;
 mod dispatch_surface;
+mod pending_cap;
 mod region;
 mod subcompositor;
 mod subsurface;

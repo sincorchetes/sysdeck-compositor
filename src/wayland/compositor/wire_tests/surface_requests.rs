@@ -4,6 +4,7 @@
 //! The requests of `wl_surface`: what each one leaves in the pending state, and what a commit does
 
 use super::*;
+use crate::wayland::wire::events_in;
 use crate::{
     utils::{Logical, Rectangle},
     wayland::compositor::{BufferAssignment, Damage},
@@ -279,4 +280,65 @@ fn the_compositor_is_told_of_new_and_destroyed_surfaces() {
 
     assert_eq!(wire.client.surfaces_destroyed(), destroyed_before + 1);
     assert!(!wire.client.has_object::<WlSurface>(surface));
+}
+
+// The cap of `handlers/pending_cap.rs`, written again so that a change of it is seen.
+const CAP: usize = 1024;
+
+#[test]
+fn damage_past_the_cap_becomes_the_whole_surface_and_stays_bounded() {
+    for request in [DAMAGE, DAMAGE_BUFFER] {
+        let mut wire = Wire::new();
+        let surface = wire.surface();
+        for x in 0..(CAP as i32 + 50) {
+            wire.send(surface, request, &[x, 0, 1, 1]);
+        }
+
+        let (kept, covers) = wire.attributes(surface, |attributes| {
+            let first = attributes.damage.first();
+            (
+                attributes.damage.len(),
+                matches!(first, Some(Damage::Surface(r)) if r.size.w > 100_000 && r.size.h > 100_000),
+            )
+        });
+        assert!(kept <= CAP, "{kept} rectangles kept");
+        // The rectangle that stands for the surface is the first of those after the cap.
+        assert!(covers, "the whole surface covers what was lost");
+    }
+}
+
+#[test]
+fn damage_up_to_the_cap_is_kept_one_by_one() {
+    let mut wire = Wire::new();
+    let surface = wire.surface();
+    for x in 0..CAP as i32 {
+        wire.send(surface, DAMAGE, &[x, 0, 1, 1]);
+    }
+
+    assert_eq!(wire.attributes(surface, |a| a.damage.len()), CAP);
+}
+
+#[test]
+fn frame_callbacks_past_the_cap_answer_the_oldest_and_keep_the_newest() {
+    let mut wire = Wire::new();
+    let surface = wire.surface();
+    let callbacks: Vec<u32> = (0..CAP + 3)
+        .map(|_| wire.client.make(surface, FRAME, &[], &[]))
+        .collect();
+
+    // Taken first: reading the attributes takes the messages too.
+    let messages = wire.client.messages();
+    assert_eq!(wire.attributes(surface, |a| a.frame_callbacks.len()), CAP);
+    const DONE: u16 = 0;
+    assert_eq!(wire.client.protocol_error(), None);
+    for kept in &callbacks[3..] {
+        assert!(events_in(&messages, *kept).is_empty(), "callback {kept}");
+    }
+    for answered in &callbacks[..3] {
+        assert_eq!(
+            events_in(&messages, *answered),
+            vec![(DONE, vec![0])],
+            "callback {answered}"
+        );
+    }
 }
