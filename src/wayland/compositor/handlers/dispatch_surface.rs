@@ -4,6 +4,7 @@
 
 //! The requests of wl_surface
 
+use super::pending_cap::{keep_frame_callback, push_damage};
 use super::*;
 
 impl<D> Dispatch2<WlSurface, D> for SurfaceUserData
@@ -66,29 +67,26 @@ where
 
                 let client_scale = state.client_compositor_state(client).client_scale();
                 PrivateSurfaceData::with_states(surface, |states| {
-                    states
-                        .cached_state
-                        .get::<SurfaceAttributes>()
-                        .pending()
-                        .damage
-                        .push(Damage::Surface(
+                    let mut attributes = states.cached_state.get::<SurfaceAttributes>();
+                    let pending = attributes.pending();
+                    push_damage(
+                        &mut pending.damage,
+                        Damage::Surface(
                             Rectangle::<i32, Client>::new((x, y).into(), (width, height).into())
                                 .to_f64()
                                 .to_logical(client_scale)
                                 .to_i32_round(),
-                        ));
+                        ),
+                    );
                 });
             }
             wl_surface::Request::Frame { callback } => {
                 let callback = data_init.init(callback, GlobalData);
 
                 PrivateSurfaceData::with_states(surface, |states| {
-                    states
-                        .cached_state
-                        .get::<SurfaceAttributes>()
-                        .pending()
-                        .frame_callbacks
-                        .push(callback.clone());
+                    let mut attributes = states.cached_state.get::<SurfaceAttributes>();
+                    let pending = attributes.pending();
+                    keep_frame_callback(&mut pending.frame_callbacks, callback);
                 });
             }
             wl_surface::Request::SetOpaqueRegion { region } => {
@@ -161,15 +159,12 @@ where
                 }
 
                 PrivateSurfaceData::with_states(surface, |states| {
-                    states
-                        .cached_state
-                        .get::<SurfaceAttributes>()
-                        .pending()
-                        .damage
-                        .push(Damage::Buffer(Rectangle::new(
-                            (x, y).into(),
-                            (width, height).into(),
-                        )))
+                    let mut attributes = states.cached_state.get::<SurfaceAttributes>();
+                    let pending = attributes.pending();
+                    push_damage(
+                        &mut pending.damage,
+                        Damage::Buffer(Rectangle::new((x, y).into(), (width, height).into())),
+                    );
                 });
             }
             wl_surface::Request::Offset { x, y } => {
