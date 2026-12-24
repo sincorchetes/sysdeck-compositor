@@ -62,7 +62,7 @@ impl AtomicDrmSurface {
         Ok(Some(blob))
     }
 
-    fn reset_hdr(&self, req: &mut AtomicRequest<'_>, connectors: &HashSet<connector::Handle>) {
+    pub(super) fn reset_hdr(&self, req: &mut AtomicRequest<'_>, connectors: &HashSet<connector::Handle>) {
         for conn in connectors {
             let default = self
                 .colorspace_value(req.mapping, *conn, ColorspaceMode::Default)

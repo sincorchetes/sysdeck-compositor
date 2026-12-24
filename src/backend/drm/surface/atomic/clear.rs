@@ -59,6 +59,12 @@ impl AtomicDrmSurface {
             req.reset_connector(*conn)?;
         }
 
+        // The colorspace and the HDR metadata stay on the connector when the CRTC goes off, and
+        // the console that comes next would send them to a display that is not given HDR.
+        if current.hdr.is_some() {
+            self.reset_hdr(&mut req, &current.connectors);
+        }
+
         // disable crtc
         req.reset_crtc(self.crtc)?;
         std::mem::drop(current);
