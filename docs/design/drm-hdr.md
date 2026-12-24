@@ -42,7 +42,11 @@ What happens in the cases that are not the plain one:
 - **A display that was changed** (hotplug of another monitor on the same connector): the value kept is
   brought into the range that the property accepts *at that moment*, so that the commit is not refused for a
   value that the new display cannot take.
-- **`clear()` and a reset of the device** do not revert the connector properties, so they keep the value kept.
+- **`clear()` and a reset of the device** do not revert `max bpc`, so it keeps the value kept.
+- **`clear()` (and so the drop of the surface) does revert the HDR output**, when the surface had one: the
+  same commit that turns the CRTC off puts `Colorspace` back to `Default` and `HDR_OUTPUT_METADATA` to no
+  blob. Seen on an Intel Arc (xe) with a Samsung TV on 2026-12-24: without it, the console that came after
+  the session was sent the HDR infoframe (PQ, BT.2020) at 1920×1080. A reset of the device does not do it.
 
 ## What is not verified
 
