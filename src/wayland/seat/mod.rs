@@ -12,11 +12,11 @@
 //! ### Initialization
 //!
 //! ```
-//! use smithay::input::{Seat, SeatState, SeatHandler, pointer::CursorImageStatus};
-//! use smithay::reexports::wayland_server::{Display, protocol::wl_surface::WlSurface};
-//! # use smithay::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
-//! # use smithay::wayland::pointer_constraints::PointerConstraintsHandler;
-//! # use smithay::reexports::wayland_server::Client;
+//! use sysdeck_compositor::input::{Seat, SeatState, SeatHandler, pointer::CursorImageStatus};
+//! use sysdeck_compositor::reexports::wayland_server::{Display, protocol::wl_surface::WlSurface};
+//! # use sysdeck_compositor::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
+//! # use sysdeck_compositor::wayland::pointer_constraints::PointerConstraintsHandler;
+//! # use sysdeck_compositor::reexports::wayland_server::Client;
 //!
 //! # struct State { seat_state: SeatState<Self> };
 //! # let mut display = Display::<State>::new().unwrap();
@@ -49,7 +49,7 @@
 //! }
 //! # impl PointerConstraintsHandler for State {}
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! # impl CompositorHandler for State {
 //! #     fn compositor_state(&mut self) -> &mut CompositorState { unimplemented!() }

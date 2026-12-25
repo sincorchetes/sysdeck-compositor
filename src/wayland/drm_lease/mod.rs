@@ -22,8 +22,8 @@
 //! allows you to add additional needed DRM resources to the lease and accept or decline the request.
 //!
 //! ```no_run
-//! # use smithay::wayland::drm_lease::*;
-//! # use smithay::backend::drm::{DrmDevice, DrmNode};
+//! # use sysdeck_compositor::wayland::drm_lease::*;
+//! # use sysdeck_compositor::backend::drm::{DrmDevice, DrmNode};
 //!
 //! pub struct State {
 //!     drm_lease_state: DrmLeaseState,
@@ -53,7 +53,7 @@
 //!   fn lease_destroyed(&mut self, node: DrmNode, lease_id: u32) { self.active_leases.retain(|l| l.id() != lease_id); }
 //! }
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();
 //! # let display_handle = display.handle();

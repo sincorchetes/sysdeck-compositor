@@ -26,8 +26,8 @@
 //! ### Output Capture Only
 //!
 //! ```no_run
-//! use smithay::output::Output;
-//! use smithay::wayland::image_capture_source::{
+//! use sysdeck_compositor::output::Output;
+//! use sysdeck_compositor::wayland::image_capture_source::{
 //!     ImageCaptureSourceState, ImageCaptureSourceHandler, ImageCaptureSource,
 //!     OutputCaptureSourceState, OutputCaptureSourceHandler,
 //! };
@@ -59,19 +59,19 @@
 //! let image_capture_source = ImageCaptureSourceState::new();
 //! let output_capture_source = OutputCaptureSourceState::new::<State>(&display_handle);
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //! ```
 //!
 //! ### With Toplevel Capture
 //!
 //! ```no_run
-//! use smithay::output::Output;
-//! use smithay::wayland::image_capture_source::{
+//! use sysdeck_compositor::output::Output;
+//! use sysdeck_compositor::wayland::image_capture_source::{
 //!     ImageCaptureSourceState, ImageCaptureSourceHandler, ImageCaptureSource,
 //!     OutputCaptureSourceState, OutputCaptureSourceHandler,
 //!     ToplevelCaptureSourceState, ToplevelCaptureSourceHandler,
 //! };
-//! use smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle;
+//! use sysdeck_compositor::wayland::foreign_toplevel_list::ForeignToplevelHandle;
 //!
 //! pub struct State {
 //!     image_capture_source: ImageCaptureSourceState,
@@ -112,7 +112,7 @@
 //! let output_capture_source = OutputCaptureSourceState::new::<State>(&display_handle);
 //! let toplevel_capture_source = ToplevelCaptureSourceState::new::<State>(&display_handle);
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //! ```
 //!
 //! ### Custom Capture Sources

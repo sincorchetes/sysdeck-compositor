@@ -30,13 +30,13 @@
 //!
 //! ```
 //! # extern crate wayland_server;
-//! # #[macro_use] extern crate smithay;
-//! # use smithay::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
-//! use smithay::wayland::selection::SelectionHandler;
-//! use smithay::wayland::selection::data_device::{WaylandDndGrabHandler, DataDeviceState, DataDeviceHandler};
-//! # use smithay::input::{Seat, SeatState, SeatHandler, pointer::CursorImageStatus};
-//! # use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-//! # use smithay::wayland::pointer_constraints::PointerConstraintsHandler;
+//! # #[macro_use] extern crate sysdeck_compositor;
+//! # use sysdeck_compositor::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
+//! use sysdeck_compositor::wayland::selection::SelectionHandler;
+//! use sysdeck_compositor::wayland::selection::data_device::{WaylandDndGrabHandler, DataDeviceState, DataDeviceHandler};
+//! # use sysdeck_compositor::input::{Seat, SeatState, SeatHandler, pointer::CursorImageStatus};
+//! # use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+//! # use sysdeck_compositor::wayland::pointer_constraints::PointerConstraintsHandler;
 //!
 //! # struct State { data_device_state: DataDeviceState }
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();
@@ -74,7 +74,7 @@
 //!     // ... override default implementations here to customize handling ...
 //! }
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! // You're now ready to go!
 //! ```

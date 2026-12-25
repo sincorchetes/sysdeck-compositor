@@ -29,9 +29,9 @@
 //! ```no_run
 //! # extern crate wayland_server;
 //! #
-//! use smithay::reexports::wayland_server::protocol::{wl_seat, wl_surface};
-//! use smithay::wayland::shell::xdg::{XdgShellState, XdgShellHandler, ToplevelSurface, PopupSurface, PositionerState};
-//! use smithay::utils::Serial;
+//! use sysdeck_compositor::reexports::wayland_server::protocol::{wl_seat, wl_surface};
+//! use sysdeck_compositor::wayland::shell::xdg::{XdgShellState, XdgShellHandler, ToplevelSurface, PopupSurface, PositionerState};
+//! use sysdeck_compositor::utils::Serial;
 //!
 //! # struct State { xdg_shell_state: XdgShellState, seat_state: SeatState<Self> }
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();
@@ -78,9 +78,9 @@
 //!     }
 //! }
 //!
-//! # use smithay::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
-//! use smithay::input::{Seat, SeatState, SeatHandler, pointer::CursorImageStatus};
-//! # use smithay::wayland::pointer_constraints::PointerConstraintsHandler;
+//! # use sysdeck_compositor::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
+//! use sysdeck_compositor::input::{Seat, SeatState, SeatHandler, pointer::CursorImageStatus};
+//! # use sysdeck_compositor::wayland::pointer_constraints::PointerConstraintsHandler;
 //!
 //! # impl CompositorHandler for State {
 //! #     fn compositor_state(&mut self) -> &mut CompositorState { unimplemented!() }
@@ -106,7 +106,7 @@
 //! }
 //! # impl PointerConstraintsHandler for State {}
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! // You're now ready to go!
 //! ```

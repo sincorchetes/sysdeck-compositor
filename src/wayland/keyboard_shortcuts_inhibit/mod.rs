@@ -184,12 +184,12 @@ pub trait KeyboardShortcutsInhibitorSeat {
     ///
     /// Can be used to check if certain surface has inhibitor on it
     /// ```no_run
-    /// use smithay::input::Seat;
-    /// # use smithay::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
-    /// use smithay::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitorSeat;
-    /// # use smithay::input::{SeatHandler, SeatState, pointer::CursorImageStatus};
-    /// # use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-    /// # use smithay::wayland::pointer_constraints::PointerConstraintsHandler;
+    /// use sysdeck_compositor::input::Seat;
+    /// # use sysdeck_compositor::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
+    /// use sysdeck_compositor::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitorSeat;
+    /// # use sysdeck_compositor::input::{SeatHandler, SeatState, pointer::CursorImageStatus};
+    /// # use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+    /// # use sysdeck_compositor::wayland::pointer_constraints::PointerConstraintsHandler;
     /// # struct State;
     /// # impl CompositorHandler for State {
     /// #     fn compositor_state(&mut self) -> &mut CompositorState { unimplemented!() }

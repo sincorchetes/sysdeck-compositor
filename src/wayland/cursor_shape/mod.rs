@@ -10,13 +10,13 @@
 //! ## Initialization
 //!
 //! ```
-//! extern crate smithay;
+//! extern crate sysdeck_compositor;
 //! extern crate wayland_server;
 //!
-//! use smithay::wayland::cursor_shape::CursorShapeManagerState;
+//! use sysdeck_compositor::wayland::cursor_shape::CursorShapeManagerState;
 //!
-//! # use smithay::backend::input::{InputTime, KeyState, TabletToolDescriptor};
-//! # use smithay::input::{
+//! # use sysdeck_compositor::backend::input::{InputTime, KeyState, TabletToolDescriptor};
+//! # use sysdeck_compositor::input::{
 //! #   pointer::{PointerTarget, AxisFrame, MotionEvent, ButtonEvent, RelativeMotionEvent,
 //! #             GestureSwipeBeginEvent, GestureSwipeUpdateEvent, GestureSwipeEndEvent,
 //! #             GesturePinchBeginEvent, GesturePinchUpdateEvent, GesturePinchEndEvent,
@@ -26,8 +26,8 @@
 //! #   tablet::{Tablet, TabletSeatHandler, tool::{self, TabletToolTarget}},
 //! #   Seat, SeatHandler, SeatState,
 //! # };
-//! # use smithay::utils::{IsAlive, Serial};
-//! # use smithay::wayland::seat::WaylandFocus;
+//! # use sysdeck_compositor::utils::{IsAlive, Serial};
+//! # use sysdeck_compositor::wayland::seat::WaylandFocus;
 //! # use wayland_server::protocol::wl_surface;
 //!
 //! # #[derive(Debug, Clone, PartialEq)]
@@ -111,7 +111,7 @@
 //!
 //! let state = CursorShapeManagerState::new::<State>(&display.handle());
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //! ```
 
 use wayland_protocols::wp::cursor_shape::v1::server::wp_cursor_shape_device_v1;

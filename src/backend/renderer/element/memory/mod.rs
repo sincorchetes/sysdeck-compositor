@@ -26,13 +26,13 @@
 //! shown in the example.
 //!
 //! ```no_run
-//! # use smithay::{
+//! # use sysdeck_compositor::{
 //! #     backend::renderer::{Color32F, DebugFlags, Frame, ImportMem, Renderer, Texture, TextureFilter, sync::SyncPoint, test::{DummyRenderer, DummyFramebuffer}},
 //! #     utils::{Buffer, Physical},
 //! # };
 //! use std::time::{Duration, Instant};
 //!
-//! use smithay::{
+//! use sysdeck_compositor::{
 //!     backend::{
 //!         allocator::Fourcc,
 //!         renderer::{

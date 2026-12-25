@@ -35,7 +35,7 @@ impl EGLPlatform<'_> {
     /// # Examples
     ///
     /// ```ignore
-    /// use smithay::backend::egl::{ffi, native::EGLPlatform};
+    /// use sysdeck_compositor::backend::egl::{ffi, native::EGLPlatform};
     ///
     /// EGLPlatform::new(ffi::egl::PLATFORM_GBM_KHR, "PLATFORM_GBM_KHR", native_display as *mut _, vec![ffi::egl::NONE as ffi::EGLint], &["EGL_KHR_platform_gbm"]);
     /// ```

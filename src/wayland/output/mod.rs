@@ -24,12 +24,12 @@
 //!
 //! ```
 //! # extern crate wayland_server;
-//! # extern crate smithay;
-//! use smithay::output::{Output, PhysicalProperties, Scale, Mode, Subpixel};
-//! use smithay::utils::Transform;
-//! use smithay::wayland::output::OutputHandler;
-//! # use smithay::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
-//! # use smithay::reexports::wayland_server::{Client, protocol::wl_surface::WlSurface};
+//! # extern crate sysdeck_compositor;
+//! use sysdeck_compositor::output::{Output, PhysicalProperties, Scale, Mode, Subpixel};
+//! use sysdeck_compositor::utils::Transform;
+//! use sysdeck_compositor::wayland::output::OutputHandler;
+//! # use sysdeck_compositor::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
+//! # use sysdeck_compositor::reexports::wayland_server::{Client, protocol::wl_surface::WlSurface};
 //!
 //! # struct State;
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();
@@ -69,7 +69,7 @@
 //! #     fn commit(&mut self, surface: &WlSurface) {}
 //! # }
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //! ```
 
 mod handlers;

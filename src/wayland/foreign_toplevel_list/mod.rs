@@ -7,13 +7,13 @@
 //! The purpose of this protocol is to provide protocol object handles for toplevels.
 //!
 //! ```no_run
-//! use smithay::wayland::foreign_toplevel_list::{ForeignToplevelListState, ForeignToplevelListHandler};
+//! use sysdeck_compositor::wayland::foreign_toplevel_list::{ForeignToplevelListState, ForeignToplevelListHandler};
 //!
 //! pub struct State {
 //!     foreign_toplevel_list: ForeignToplevelListState,
 //! }
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! impl ForeignToplevelListHandler for State {
 //!     fn foreign_toplevel_list_state(&mut self) -> &mut ForeignToplevelListState {

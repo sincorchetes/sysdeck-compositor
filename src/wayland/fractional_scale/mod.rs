@@ -12,9 +12,9 @@
 //! and implement the [`FractionalScaleHandler`], as shown in this example:
 //!
 //! ```
-//! use smithay::wayland::compositor;
-//! use smithay::reexports::wayland_server::protocol::wl_surface;
-//! use smithay::wayland::fractional_scale::{
+//! use sysdeck_compositor::wayland::compositor;
+//! use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface;
+//! use sysdeck_compositor::wayland::fractional_scale::{
 //!     self,
 //!     FractionalScaleManagerState,
 //!     FractionalScaleHandler,
@@ -38,7 +38,7 @@
 //!    }
 //! }
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! // You're now ready to go!
 //! ```
@@ -50,8 +50,8 @@
 //!
 //! ```no_run
 //! # use wayland_server::{backend::ObjectId, protocol::wl_surface, Resource};
-//! use smithay::wayland::compositor;
-//! use smithay::wayland::fractional_scale;
+//! use sysdeck_compositor::wayland::compositor;
+//! use sysdeck_compositor::wayland::fractional_scale;
 //! # struct State;
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();
 //! # let dh = display.handle();

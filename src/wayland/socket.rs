@@ -14,7 +14,7 @@
 //!
 //! ```no_run
 //! # use std::sync::Arc;
-//! use smithay::wayland::socket::ListeningSocketSource;
+//! use sysdeck_compositor::wayland::socket::ListeningSocketSource;
 //!
 //! // data passed into calloop
 //! struct Example {

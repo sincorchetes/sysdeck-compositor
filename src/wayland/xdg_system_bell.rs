@@ -9,7 +9,7 @@
 //! In order to advertise system bell global call [`XdgSystemBellState::new`].
 //!
 //! ```
-//! use smithay::wayland::xdg_system_bell::{XdgSystemBellState, XdgSystemBellHandler};
+//! use sysdeck_compositor::wayland::xdg_system_bell::{XdgSystemBellState, XdgSystemBellHandler};
 //! use wayland_server::protocol::wl_surface::WlSurface;
 //!
 //! # struct State;
@@ -26,7 +26,7 @@
 //!     }
 //! }
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //! ```
 
 use wayland_protocols::xdg::system_bell::v1::server::xdg_system_bell_v1::{self, XdgSystemBellV1};

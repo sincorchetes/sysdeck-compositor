@@ -33,8 +33,8 @@
 //!
 //! ```
 //! # extern crate wayland_server;
-//! # #[macro_use] extern crate smithay;
-//! use smithay::wayland::compositor::{CompositorState, CompositorClientState, CompositorHandler};
+//! # #[macro_use] extern crate sysdeck_compositor;
+//! use sysdeck_compositor::wayland::compositor::{CompositorState, CompositorClientState, CompositorHandler};
 //!
 //! # struct State { compositor_state: CompositorState }
 //! # struct ClientState { compositor_state: CompositorClientState }
@@ -64,7 +64,7 @@
 //!    }
 //! }
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! // You're now ready to go!
 //! ```

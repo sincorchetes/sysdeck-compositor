@@ -43,8 +43,8 @@ use gbm::{AsRaw, Device as GbmDevice};
 /// # Examples
 ///
 /// ```ignore
-/// use smithay::backend::egl::{ffi, native::EGLPlatform};
-/// use smithay::egl_platform;
+/// use sysdeck_compositor::backend::egl::{ffi, native::EGLPlatform};
+/// use sysdeck_compositor::egl_platform;
 ///
 /// // see: https://www.khronos.org/registry/EGL/extensions/KHR/EGL_KHR_platform_gbm.txt
 /// egl_platform!(PLATFORM_GBM_KHR, native_display, &["EGL_KHR_platform_gbm"]);

@@ -10,16 +10,16 @@
 //! Text input focus is automatically set to the same surface that has keyboard focus.
 //!
 //! ```
-//! use smithay::input::{Seat, SeatState, SeatHandler, pointer::CursorImageStatus};
-//! # use smithay::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
-//! use smithay::wayland::text_input::{TextInputActivation, TextInputManagerState};
-//! use smithay::reexports::wayland_server::{Display, protocol::wl_surface::WlSurface};
-//! # use smithay::wayland::pointer_constraints::PointerConstraintsHandler;
-//! # use smithay::reexports::wayland_server::Client;
+//! use sysdeck_compositor::input::{Seat, SeatState, SeatHandler, pointer::CursorImageStatus};
+//! # use sysdeck_compositor::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
+//! use sysdeck_compositor::wayland::text_input::{TextInputActivation, TextInputManagerState};
+//! use sysdeck_compositor::reexports::wayland_server::{Display, protocol::wl_surface::WlSurface};
+//! # use sysdeck_compositor::wayland::pointer_constraints::PointerConstraintsHandler;
+//! # use sysdeck_compositor::reexports::wayland_server::Client;
 //!
 //! # struct State { seat_state: SeatState<Self> };
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! # let mut display = Display::<State>::new().unwrap();
 //! # let display_handle = display.handle();

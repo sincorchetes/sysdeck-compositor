@@ -10,7 +10,7 @@
 //! # extern crate wayland_server;
 //! #
 //! use wayland_server::{protocol::wl_surface::WlSurface, DisplayHandle};
-//! use smithay::{
+//! use sysdeck_compositor::{
 //!     wayland::compositor::{self, CompositorState, CompositorClientState, CompositorHandler},
 //!     wayland::content_type::{ContentTypeSurfaceCachedState, ContentTypeState},
 //! };
@@ -21,7 +21,7 @@
 //! struct ClientState { compositor_state: CompositorClientState }
 //! impl wayland_server::backend::ClientData for ClientState {}
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! impl CompositorHandler for State {
 //!    fn compositor_state(&mut self) -> &mut CompositorState {
@@ -73,8 +73,8 @@ mod dispatch;
 /// Represents the client pending state
 ///
 /// ```no_run
-/// use smithay::wayland::compositor;
-/// use smithay::wayland::content_type::ContentTypeSurfaceCachedState;
+/// use sysdeck_compositor::wayland::compositor;
+/// use sysdeck_compositor::wayland::content_type::ContentTypeSurfaceCachedState;
 ///
 /// # let wl_surface = todo!();
 /// compositor::with_states(&wl_surface, |states| {

@@ -26,7 +26,7 @@ use crate::wayland::{Dispatch2, compositor, compositor::Cacheable};
 /// Read it from the `commit` handler of the compositor:
 ///
 /// ```no_run
-/// use smithay::wayland::{compositor, color_management::ColorSurfaceCachedState};
+/// use sysdeck_compositor::wayland::{compositor, color_management::ColorSurfaceCachedState};
 ///
 /// # let wl_surface: wayland_server::protocol::wl_surface::WlSurface = todo!();
 /// compositor::with_states(&wl_surface, |states| {

@@ -21,10 +21,10 @@
 //!
 //! ```
 //! extern crate wayland_server;
-//! extern crate smithay;
+//! extern crate sysdeck_compositor;
 //!
-//! use smithay::wayland::buffer::BufferHandler;
-//! use smithay::wayland::shm::{ShmState, ShmHandler};
+//! use sysdeck_compositor::wayland::buffer::BufferHandler;
+//! use sysdeck_compositor::wayland::shm::{ShmState, ShmHandler};
 //! use wayland_server::protocol::wl_shm::Format;
 //!
 //! # struct State { shm_state: ShmState };
@@ -53,7 +53,7 @@
 //!     }
 //! }
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //! ```
 //!
 //! Then, when you have a [`WlBuffer`](wayland_server::protocol::wl_buffer::WlBuffer)
@@ -62,9 +62,9 @@
 //!
 //! ```
 //! # extern crate wayland_server;
-//! # extern crate smithay;
+//! # extern crate sysdeck_compositor;
 //! # fn wrap(buffer: &wayland_server::protocol::wl_buffer::WlBuffer) {
-//! use smithay::wayland::shm::{with_buffer_contents, BufferData, BufferAccessError};
+//! use sysdeck_compositor::wayland::shm::{with_buffer_contents, BufferData, BufferAccessError};
 //!
 //! let content = with_buffer_contents(&buffer,
 //!     |ptr: *const u8, len: usize, buffer_metadata: BufferData| {

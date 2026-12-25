@@ -23,9 +23,9 @@ impl<D: SeatHandler + 'static> Seat<D> {
     /// # Examples
     ///
     /// ```no_run
-    /// # use smithay::input::{Seat, SeatState, SeatHandler, keyboard::XkbConfig, pointer::CursorImageStatus};
-    /// # use smithay::backend::input::{InputTime, KeyState};
-    /// # use smithay::input::{
+    /// # use sysdeck_compositor::input::{Seat, SeatState, SeatHandler, keyboard::XkbConfig, pointer::CursorImageStatus};
+    /// # use sysdeck_compositor::backend::input::{InputTime, KeyState};
+    /// # use sysdeck_compositor::input::{
     /// #   pointer::{PointerTarget, AxisFrame, MotionEvent, ButtonEvent, RelativeMotionEvent,
     /// #             GestureSwipeBeginEvent, GestureSwipeUpdateEvent, GestureSwipeEndEvent,
     /// #             GesturePinchBeginEvent, GesturePinchUpdateEvent, GesturePinchEndEvent,
@@ -33,7 +33,7 @@ impl<D: SeatHandler + 'static> Seat<D> {
     /// #   keyboard::{KeyboardTarget, KeysymHandle, ModifiersState},
     /// #   touch::{DownEvent, UpEvent, MotionEvent as TouchMotionEvent, ShapeEvent, OrientationEvent, TouchTarget, FrameMarker},
     /// # };
-    /// # use smithay::utils::{IsAlive, Serial};
+    /// # use sysdeck_compositor::utils::{IsAlive, Serial};
     /// #
     /// # #[derive(Debug, Clone, PartialEq)]
     /// # struct Target;

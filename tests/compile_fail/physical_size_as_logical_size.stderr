@@ -6,5 +6,5 @@ error[E0308]: mismatched types
   |                   |
   |                   expected due to this
   |
-  = note: expected struct `Size<i32, smithay::utils::Logical>`
-             found struct `Size<i32, smithay::utils::Physical>`
+  = note: expected struct `Size<i32, sysdeck_compositor::utils::Logical>`
+             found struct `Size<i32, sysdeck_compositor::utils::Physical>`

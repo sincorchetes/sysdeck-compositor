@@ -10,7 +10,7 @@
 //! # extern crate wayland_server;
 //! #
 //! use wayland_server::{protocol::wl_surface::WlSurface, DisplayHandle};
-//! use smithay::{
+//! use sysdeck_compositor::{
 //!     wayland::xdg_activation::{XdgActivationHandler, XdgActivationState, XdgActivationToken, XdgActivationTokenData}
 //! };
 //!
@@ -36,7 +36,7 @@
 //! }
 //!
 //! // Delegate xdg activation handling for State to XdgActivationState.
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();
 //! # let display_handle = display.handle();

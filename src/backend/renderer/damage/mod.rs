@@ -30,11 +30,11 @@
 //! # How to use it
 //!
 //! ```no_run
-//! # use smithay::{
+//! # use sysdeck_compositor::{
 //! #     backend::renderer::{Color32F, DebugFlags, Frame, ImportMem, Renderer, Texture, TextureFilter, sync::SyncPoint, test::{DummyRenderer, DummyFramebuffer}},
 //! #     utils::{Buffer, Physical, Rectangle, Size},
 //! # };
-//! use smithay::{
+//! use sysdeck_compositor::{
 //!     backend::{
 //!         allocator::Fourcc,
 //!         renderer::{

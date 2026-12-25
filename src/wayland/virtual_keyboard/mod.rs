@@ -44,15 +44,15 @@
 //! [`VirtualKeyboardSpecialEvent`]).
 //!
 //! ```
-//! use smithay::backend::input::InputEvent;
-//! use smithay::wayland::virtual_keyboard::{
+//! use sysdeck_compositor::backend::input::InputEvent;
+//! use sysdeck_compositor::wayland::virtual_keyboard::{
 //!     VirtualKeyboardManagerState, VirtualKeyboardBackend, VirtualKeyboardHandler,
 //! };
-//! # use smithay::reexports::wayland_server::Display;
+//! # use sysdeck_compositor::reexports::wayland_server::Display;
 //!
 //! # struct State;
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! # let mut display = Display::<State>::new().unwrap();
 //! # let display_handle = display.handle();

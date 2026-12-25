@@ -24,8 +24,8 @@
 //! defines for a feature that is not supported.
 //!
 //! ```no_run
-//! use smithay::output::Output;
-//! use smithay::wayland::color_management::{
+//! use sysdeck_compositor::output::Output;
+//! use sysdeck_compositor::wayland::color_management::{
 //!     ColorManagementHandler, ColorManagementState, ImageDescription, Supported,
 //! };
 //! use wayland_server::protocol::wl_surface::WlSurface;
@@ -44,7 +44,7 @@
 //!     }
 //! }
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! let display = wayland_server::Display::<State>::new().unwrap();
 //! let state = State {

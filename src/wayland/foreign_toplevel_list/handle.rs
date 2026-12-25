@@ -65,7 +65,7 @@ impl ForeignToplevelWeakHandle {
 ///
 /// eg.
 /// ```no_run
-/// use smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle;
+/// use sysdeck_compositor::wayland::foreign_toplevel_list::ForeignToplevelHandle;
 /// let handle: ForeignToplevelHandle = todo!();
 ///
 /// // Handle can be used to update title and app_id

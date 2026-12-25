@@ -12,7 +12,7 @@
 //! implement the required traits, as shown in this example:
 //!
 //! ```
-//! use smithay::wayland::presentation::PresentationState;
+//! use sysdeck_compositor::wayland::presentation::PresentationState;
 //!
 //! # struct State;
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();
@@ -22,7 +22,7 @@
 //!     1 // the id of the clock
 //! );
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! // You're now ready to go!
 //! ```
@@ -37,10 +37,10 @@
 //! can be accessed by using the [`with_states`] function
 //!
 //! ```no_run
-//! # use smithay::{output::{Output, PhysicalProperties, Subpixel}, wayland::compositor::with_states};
+//! # use sysdeck_compositor::{output::{Output, PhysicalProperties, Subpixel}, wayland::compositor::with_states};
 //! # use wayland_server::{backend::ObjectId, protocol::wl_surface::WlSurface, Resource};
 //! # use std::time::Duration;
-//! use smithay::wayland::presentation::{PresentationFeedbackCachedState, Refresh};
+//! use sysdeck_compositor::wayland::presentation::{PresentationFeedbackCachedState, Refresh};
 //! use wayland_protocols::wp::presentation_time::server::wp_presentation_feedback;
 //!
 //! # struct State;

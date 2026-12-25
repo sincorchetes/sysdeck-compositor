@@ -68,8 +68,8 @@ xdg_role!(
 /// Data associated with XDG popup surface
 ///
 /// ```no_run
-/// use smithay::wayland::compositor;
-/// use smithay::wayland::shell::xdg::XdgPopupSurfaceData;
+/// use sysdeck_compositor::wayland::compositor;
+/// use sysdeck_compositor::wayland::shell::xdg::XdgPopupSurfaceData;
 ///
 /// # let wl_surface = todo!();
 /// compositor::with_states(&wl_surface, |states| {

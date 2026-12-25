@@ -18,7 +18,7 @@
 //! [`Buffer`][crate::backend::renderer::utils::Buffer] are dropped.
 //!
 //! ```no_run
-//! # use smithay::wayland::drm_syncobj::*;
+//! # use sysdeck_compositor::wayland::drm_syncobj::*;
 //!
 //! pub struct State {
 //!     syncobj_state: Option<DrmSyncobjState>,
@@ -39,7 +39,7 @@
 //!     None
 //! };
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //! ```
 
 use std::{

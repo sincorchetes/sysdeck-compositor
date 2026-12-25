@@ -12,8 +12,8 @@
 //! implement the [`IdleInhibitHandler`], as shown in this example:
 //!
 //! ```
-//! use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-//! use smithay::wayland::idle_inhibit::{IdleInhibitManagerState, IdleInhibitHandler};
+//! use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+//! use sysdeck_compositor::wayland::idle_inhibit::{IdleInhibitManagerState, IdleInhibitHandler};
 //!
 //! # struct State;
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();
@@ -31,7 +31,7 @@
 //!    }
 //! }
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! // You're now ready to go!
 //! ```
