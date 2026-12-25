@@ -11,8 +11,8 @@
 //! To initialize this implementation create the [`CommitTimingManagerState`] and store it inside your `State` struct.
 //!
 //! ```
-//! use smithay::wayland::compositor;
-//! use smithay::wayland::commit_timing::CommitTimingManagerState;
+//! use sysdeck_compositor::wayland::compositor;
+//! use sysdeck_compositor::wayland::commit_timing::CommitTimingManagerState;
 //!
 //! # struct State { commit_timing_manager_state: CommitTimingManagerState }
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();
@@ -24,7 +24,7 @@
 //! // insert the CommitTimingManagerState into your state
 //! // ..
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! // You're now ready to go!
 //! ```
@@ -40,9 +40,9 @@
 //!
 //! ```no_run
 //! # use wayland_server::{backend::ObjectId, protocol::wl_surface, Resource};
-//! use smithay::wayland::compositor;
-//! use smithay::wayland::commit_timing::CommitTimerBarrierStateUserData;
-//! # use smithay::wayland::commit_timing::Timestamp;
+//! use sysdeck_compositor::wayland::compositor;
+//! use sysdeck_compositor::wayland::commit_timing::CommitTimerBarrierStateUserData;
+//! # use sysdeck_compositor::wayland::commit_timing::Timestamp;
 //! # struct State;
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();
 //! # let dh = display.handle();
@@ -72,8 +72,8 @@
 //!
 //! ```no_run
 //! # let surface: wayland_server::protocol::wl_surface::WlSurface = todo!();
-//! use smithay::wayland::compositor;
-//! use smithay::wayland::commit_timing::CommitTimerStateUserData;
+//! use sysdeck_compositor::wayland::compositor;
+//! use sysdeck_compositor::wayland::commit_timing::CommitTimerStateUserData;
 //!
 //! let timestamp = compositor::with_states(&surface, |states| {
 //!     states

@@ -7,7 +7,7 @@ Building blocks for the Wayland compositor of [sysdeck](https://github.com/sinco
 - Wayland only. X11 applications run through `xwayland-satellite`, a separate process, so there is no XWM and no X11 backend here.
 - The backends and renderers `sysdeck-wm` uses: DRM/KMS with GBM and EGL, libinput, udev, libseat, winit (nested, on Wayland), GLES, multi-GPU.
 - The Wayland protocols `sysdeck-wm` offers, and the ones written here for it (color management, asynchronous page flips, client counts, DRM lease by descriptor).
-- The package is `sysdeck-compositor`; the library is still named `smithay`, so the code says `use smithay::…`.
+- The package is `sysdeck-compositor` and the library is `sysdeck_compositor`, so the code says `use sysdeck_compositor::…` (version 0.2.0: until then the library was still named `smithay`).
 
 The rules of work (language, license, workflow, what goes in and what stays in `sysdeck-wm`) are in [`AGENTS.md`](AGENTS.md).
 

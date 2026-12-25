@@ -12,7 +12,7 @@
 //! implement the required traits, as shown in this example:
 //!
 //! ```
-//! use smithay::wayland::{
+//! use sysdeck_compositor::wayland::{
 //!     buffer::BufferHandler,
 //!     single_pixel_buffer::SinglePixelBufferState
 //! };
@@ -34,7 +34,7 @@
 //!     }
 //! }
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! // You're now ready to go!
 //! ```
@@ -44,8 +44,8 @@
 //! The buffer data stores the color as RGBA values which can be retrieved by calling [`get_single_pixel_buffer`].
 //!
 //! ```no_run
-//! use smithay::wayland::single_pixel_buffer;
-//! # let buffer: smithay::reexports::wayland_server::protocol::wl_buffer::WlBuffer = { todo!() };
+//! use sysdeck_compositor::wayland::single_pixel_buffer;
+//! # let buffer: sysdeck_compositor::reexports::wayland_server::protocol::wl_buffer::WlBuffer = { todo!() };
 //! let single_pixel_buffer_data = single_pixel_buffer::get_single_pixel_buffer(&buffer).unwrap();
 //! ```
 

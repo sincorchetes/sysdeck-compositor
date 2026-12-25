@@ -4,7 +4,7 @@
 
 - **sysdeck-compositor** is our fork of [Smithay](https://github.com/Smithay/smithay), a library to build Wayland compositors in Rust. It is **based on Smithay** (MIT) and keeps its whole git history.
 - It exists for **one consumer: `sysdeck-wm`**, the window manager of [sysdeck](https://github.com/sincorchetes/sysdeck). It is not a general library for other window managers, and nothing is sent back to Smithay.
-- The package is named `sysdeck-compositor`; the library is still named `smithay` (`[lib] name`), so the code says `use smithay::…`. Renaming the library is a separate, mechanical change.
+- The package is named `sysdeck-compositor` and so is the library (`[lib] name = "sysdeck_compositor"`), so the code says `use sysdeck_compositor::…`. Until version 0.2.0 the library was still named `smithay`; the name of the project it comes from is kept in `NOTICE`, in the license headers and in the history, and nowhere else is needed.
 - What `sysdeck-wm` does not use is removed, and stays in the git history. Gone on 2026-12-15: `anvil`, the WLCS plugin, `smithay-drm-extras`, `smallvil`, `test_clients`; then the XWM (`xwayland`; `sysdeck` uses `xwayland-satellite`), the X11, Vulkan and libei backends, the pixman and glow renderers (and the pixman path of the cursor plane), `xdg_toplevel_icon` and `xdg_toplevel_tag`. A feature that is not in `Cargo.toml` is not to be put back without a reason from `sysdeck-wm`.
 
 ## Language

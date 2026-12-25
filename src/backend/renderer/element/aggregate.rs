@@ -7,7 +7,7 @@
 /// Aggregate multiple types implementing [`RenderElement`] into a single enum type
 ///
 /// ```
-/// # use smithay::{
+/// # use sysdeck_compositor::{
 /// #     backend::{
 /// #         allocator::Fourcc,
 /// #         renderer::{
@@ -88,7 +88,7 @@
 /// #         unimplemented!()
 /// #     }
 /// # }
-/// use smithay::backend::renderer::element::render_elements;
+/// use sysdeck_compositor::backend::renderer::element::render_elements;
 ///
 /// render_elements! {
 ///     MyRenderElements;
@@ -104,7 +104,7 @@
 /// the [`Renderer`] to implement the [`ImportMem`](crate::backend::renderer::ImportMem) trait.
 ///
 /// ```
-/// use smithay::backend::renderer::{
+/// use sysdeck_compositor::backend::renderer::{
 ///     element::{memory::MemoryRenderBufferRenderElement, render_elements},
 ///     ImportMem,
 /// };
@@ -119,7 +119,7 @@
 /// additionally takes a lifetime on the defined enum.
 ///
 /// ```
-/// use smithay::backend::renderer::{
+/// use sysdeck_compositor::backend::renderer::{
 ///     element::{memory::MemoryRenderBufferRenderElement, render_elements},
 ///     ImportMem,
 /// };
@@ -133,7 +133,7 @@
 /// Additionally the macro can be used to define generic enums
 ///
 /// ```
-/// use smithay::backend::renderer::{
+/// use sysdeck_compositor::backend::renderer::{
 ///     element::{memory::MemoryRenderBufferRenderElement, render_elements},
 ///     ImportMem,
 /// };
@@ -150,14 +150,14 @@
 /// generic over it you can specify the type like in the following example.
 ///
 /// ```
-/// # use smithay::{
+/// # use sysdeck_compositor::{
 /// #     backend::{
 /// #         allocator::Fourcc,
 /// #         renderer::{Color32F, DebugFlags, Frame, Renderer, Texture, TextureFilter, sync::SyncPoint, gles::{GlesRenderer, GlesTexture}},
 /// #     },
 /// #     utils::{Buffer, Physical, Rectangle, Size, Transform},
 /// # };
-/// use smithay::backend::renderer::element::{render_elements, texture::TextureRenderElement};
+/// use sysdeck_compositor::backend::renderer::element::{render_elements, texture::TextureRenderElement};
 ///
 /// render_elements! {
 ///     MyRenderElements<=GlesRenderer>;

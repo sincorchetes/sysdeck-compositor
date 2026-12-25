@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT AND GPL-3.0-or-later
+// Copyright (c) 2017 Victor Berger, Victoria Brekenfeld and the Smithay contributors (MIT)
+// Copyright (C) 2026 Álvaro Castillo, for the changes made since the fork (GPL-3.0-or-later)
+
 //! Automatic handling of the `wlr_data_control` protocol
 //!
 //! ## Initialization
@@ -7,13 +11,13 @@
 //!
 //! ```
 //! # extern crate wayland_server;
-//! # #[macro_use] extern crate smithay;
-//! # use smithay::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
-//! use smithay::wayland::selection::SelectionHandler;
-//! use smithay::wayland::selection::wlr_data_control::{DataControlState, DataControlHandler};
-//! # use smithay::input::{Seat, SeatHandler, SeatState, pointer::CursorImageStatus};
-//! # use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-//! # use smithay::wayland::pointer_constraints::PointerConstraintsHandler;
+//! # #[macro_use] extern crate sysdeck_compositor;
+//! # use sysdeck_compositor::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
+//! use sysdeck_compositor::wayland::selection::SelectionHandler;
+//! use sysdeck_compositor::wayland::selection::wlr_data_control::{DataControlState, DataControlHandler};
+//! # use sysdeck_compositor::input::{Seat, SeatHandler, SeatState, pointer::CursorImageStatus};
+//! # use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+//! # use sysdeck_compositor::wayland::pointer_constraints::PointerConstraintsHandler;
 //!
 //! # struct State { data_control_state: DataControlState }
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();
@@ -48,7 +52,7 @@
 //!     // ... override default implementations here to customize handling ...
 //! }
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! // You're now ready to go!
 //! ```

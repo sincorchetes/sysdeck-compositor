@@ -20,7 +20,7 @@
 //! [`ImportDma::dmabuf_formats`](crate::backend::renderer::ImportDma::dmabuf_formats).
 //!
 //! ```no_run
-//! use smithay::{
+//! use sysdeck_compositor::{
 //!     backend::allocator::dmabuf::{Dmabuf},
 //!     reexports::{
 //!         wayland_server::protocol::{
@@ -76,7 +76,7 @@
 //!     }
 //! }
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();
 //! # let display_handle = display.handle();
@@ -141,7 +141,7 @@
 //!
 //! ```no_run
 //! # extern crate wayland_server;
-//! # use smithay::{
+//! # use sysdeck_compositor::{
 //! #     backend::allocator::dmabuf::Dmabuf,
 //! #     reexports::{wayland_server::protocol::wl_buffer::WlBuffer},
 //! #     wayland::{
@@ -182,7 +182,7 @@
 //!     dmabuf_global,
 //! };
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! // Rest of the compositor goes here...
 //! ```

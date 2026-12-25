@@ -1,6 +1,6 @@
 [package]
 name = "sysdeck-compositor"
-version = "0.1.0"
+version = "0.2.0"
 authors = ["Victor Berger <victor.berger@m4x.org>", "Drakulix (Victoria Brekenfeld)", "Álvaro Castillo"]
 license = "MIT AND GPL-3.0-or-later"
 description = "Building blocks for Wayland compositors in Rust, based on Smithay."
@@ -13,7 +13,7 @@ categories = ["gui"]
 rust-version = "1.88"
 
 [lib]
-name = "smithay"
+name = "sysdeck_compositor"
 
 [package.metadata.docs.rs]
 features = ["test_all_features", "libseat/docs_rs"]

@@ -12,8 +12,8 @@
 //! implement the [`SessionLockHandler`], as shown in this example:
 //!
 //! ```
-//! use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
-//! use smithay::wayland::session_lock::{
+//! use sysdeck_compositor::reexports::wayland_server::protocol::wl_output::WlOutput;
+//! use sysdeck_compositor::wayland::session_lock::{
 //!     LockSurface, SessionLockManagerState, SessionLockHandler, SessionLocker,
 //! };
 //!
@@ -47,7 +47,7 @@
 //!     }
 //! }
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! // You're now ready to go!
 //! ```

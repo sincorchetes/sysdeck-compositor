@@ -12,9 +12,9 @@
 //! implement the required traits, as shown in this example:
 //!
 //! ```
-//! use smithay::wayland::viewporter::ViewporterState;
-//! # use smithay::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
-//! # use smithay::reexports::wayland_server::{Client, protocol::wl_surface::WlSurface};
+//! use sysdeck_compositor::wayland::viewporter::ViewporterState;
+//! # use sysdeck_compositor::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
+//! # use sysdeck_compositor::reexports::wayland_server::{Client, protocol::wl_surface::WlSurface};
 //!
 //! # struct State;
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();
@@ -24,7 +24,7 @@
 //!     &display.handle(), // the display
 //! );
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! # impl CompositorHandler for State {
 //! #     fn compositor_state(&mut self) -> &mut CompositorState { unimplemented!() }

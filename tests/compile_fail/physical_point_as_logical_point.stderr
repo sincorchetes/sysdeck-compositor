@@ -6,8 +6,8 @@ error[E0308]: mismatched types
    |     |
    |     arguments to this function are incorrect
    |
-   = note: expected struct `Point<i32, smithay::utils::Logical>`
-              found struct `Point<i32, smithay::utils::Physical>`
+   = note: expected struct `Point<i32, sysdeck_compositor::utils::Logical>`
+              found struct `Point<i32, sysdeck_compositor::utils::Physical>`
 note: function defined here
   --> tests/compile_fail/physical_point_as_logical_point.rs:6:4
    |

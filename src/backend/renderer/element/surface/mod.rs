@@ -15,7 +15,7 @@
 //! To retrieve [`WaylandSurfaceRenderElement`]s for a whole surface tree you can use [`render_elements_from_surface_tree`].
 //!
 //! ```no_run
-//! # use smithay::{
+//! # use sysdeck_compositor::{
 //! #     backend::allocator::{Fourcc, dmabuf::Dmabuf},
 //! #     backend::renderer::{
 //! #         Color32F, DebugFlags, Frame, ImportDma, ImportDmaWl, ImportMem, ImportMemWl, Renderer, Texture,
@@ -24,7 +24,7 @@
 //! #     utils::{Buffer, Physical},
 //! #     wayland::compositor::SurfaceData,
 //! # };
-//! use smithay::{
+//! use sysdeck_compositor::{
 //!     backend::renderer::{
 //!         damage::OutputDamageTracker,
 //!         element::{

@@ -29,13 +29,13 @@
 //!
 //! ```
 //! # extern crate wayland_server;
-//! # #[macro_use] extern crate smithay;
-//! # use smithay::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
-//! use smithay::wayland::selection::SelectionHandler;
-//! use smithay::wayland::selection::primary_selection::{PrimarySelectionState, PrimarySelectionHandler};
-//! # use smithay::input::{Seat, SeatHandler, SeatState, pointer::CursorImageStatus};
-//! # use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-//! # use smithay::wayland::pointer_constraints::PointerConstraintsHandler;
+//! # #[macro_use] extern crate sysdeck_compositor;
+//! # use sysdeck_compositor::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
+//! use sysdeck_compositor::wayland::selection::SelectionHandler;
+//! use sysdeck_compositor::wayland::selection::primary_selection::{PrimarySelectionState, PrimarySelectionHandler};
+//! # use sysdeck_compositor::input::{Seat, SeatHandler, SeatState, pointer::CursorImageStatus};
+//! # use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+//! # use sysdeck_compositor::wayland::pointer_constraints::PointerConstraintsHandler;
 //!
 //! # struct State { primary_selection_state: PrimarySelectionState }
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();

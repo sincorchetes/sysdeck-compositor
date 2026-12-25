@@ -9,11 +9,11 @@
 //!
 //! ```
 //! extern crate wayland_server;
-//! extern crate smithay;
+//! extern crate sysdeck_compositor;
 //!
-//! use smithay::wayland::relative_pointer::RelativePointerManagerState;
-//! # use smithay::backend::input::{InputTime, KeyState};
-//! # use smithay::input::{
+//! use sysdeck_compositor::wayland::relative_pointer::RelativePointerManagerState;
+//! # use sysdeck_compositor::backend::input::{InputTime, KeyState};
+//! # use sysdeck_compositor::input::{
 //! #   pointer::{PointerTarget, AxisFrame, MotionEvent, ButtonEvent, RelativeMotionEvent,
 //! #             GestureSwipeBeginEvent, GestureSwipeUpdateEvent, GestureSwipeEndEvent,
 //! #             GesturePinchBeginEvent, GesturePinchUpdateEvent, GesturePinchEndEvent,
@@ -22,7 +22,7 @@
 //! #   touch::{DownEvent, UpEvent, MotionEvent as TouchMotionEvent, ShapeEvent, OrientationEvent, TouchTarget, FrameMarker},
 //! #   Seat, SeatHandler, SeatState,
 //! # };
-//! # use smithay::utils::{IsAlive, Serial};
+//! # use sysdeck_compositor::utils::{IsAlive, Serial};
 //!
 //! # #[derive(Debug, Clone, PartialEq)]
 //! # struct Target;
@@ -85,7 +85,7 @@
 //! # }
 //! let state = RelativePointerManagerState::new::<State>(&display.handle());
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //! ```
 
 use std::sync::{Arc, Mutex, Weak, atomic::Ordering};

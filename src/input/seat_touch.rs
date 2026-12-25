@@ -24,10 +24,10 @@ impl<D: SeatHandler + 'static> Seat<D> {
     /// # Examples
     ///
     /// ```no_run
-    /// # use smithay::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
-    /// # use smithay::wayland::pointer_constraints::PointerConstraintsHandler;
-    /// # use smithay::input::{Seat, SeatState, SeatHandler, pointer::CursorImageStatus};
-    /// # use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+    /// # use sysdeck_compositor::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
+    /// # use sysdeck_compositor::wayland::pointer_constraints::PointerConstraintsHandler;
+    /// # use sysdeck_compositor::input::{Seat, SeatState, SeatHandler, pointer::CursorImageStatus};
+    /// # use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
     /// #
     /// # struct State;
     /// # impl CompositorHandler for State {

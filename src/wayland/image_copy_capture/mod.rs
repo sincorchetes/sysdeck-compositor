@@ -20,15 +20,15 @@
 //! ## How to use it
 //!
 //! ```no_run
-//! use smithay::wayland::image_copy_capture::{
+//! use sysdeck_compositor::wayland::image_copy_capture::{
 //!     ImageCopyCaptureState, ImageCopyCaptureHandler, BufferConstraints,
 //!     Session, SessionRef, Frame,
 //! };
-//! use smithay::wayland::image_capture_source::{
+//! use sysdeck_compositor::wayland::image_capture_source::{
 //!     ImageCaptureSourceState, ImageCaptureSourceHandler, ImageCaptureSource,
 //!     OutputCaptureSourceState, OutputCaptureSourceHandler,
 //! };
-//! use smithay::output::Output;
+//! use sysdeck_compositor::output::Output;
 //!
 //! pub struct State {
 //!     image_capture_source: ImageCaptureSourceState,
@@ -71,7 +71,7 @@
 //! # let display_handle = display.handle();
 //! let state = ImageCopyCaptureState::new::<State>(&display_handle);
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //! ```
 //!
 //! ## Session Lifecycle

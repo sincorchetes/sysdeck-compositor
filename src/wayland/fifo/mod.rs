@@ -11,8 +11,8 @@
 //! To initialize this implementation create the [`FifoManagerState`] and store it inside your `State` struct.
 //!
 //! ```
-//! use smithay::wayland::compositor;
-//! use smithay::wayland::fifo::FifoManagerState;
+//! use sysdeck_compositor::wayland::compositor;
+//! use sysdeck_compositor::wayland::fifo::FifoManagerState;
 //!
 //! # struct State { fifo_manager_state: FifoManagerState }
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();
@@ -24,7 +24,7 @@
 //! // insert the FifoManagerState into your state
 //! // ..
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! // You're now ready to go!
 //! ```
@@ -43,8 +43,8 @@
 //!
 //! ```no_run
 //! # use wayland_server::{backend::ObjectId, protocol::wl_surface, Resource};
-//! use smithay::wayland::compositor;
-//! use smithay::wayland::fifo::FifoBarrierCachedState;
+//! use sysdeck_compositor::wayland::compositor;
+//! use sysdeck_compositor::wayland::fifo::FifoBarrierCachedState;
 //! # struct State;
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();
 //! # let dh = display.handle();
@@ -75,8 +75,8 @@
 //!
 //! ```no_run
 //! # let surface: wayland_server::protocol::wl_surface::WlSurface = todo!();
-//! use smithay::wayland::compositor;
-//! use smithay::wayland::fifo::FifoCachedState;
+//! use sysdeck_compositor::wayland::compositor;
+//! use sysdeck_compositor::wayland::fifo::FifoCachedState;
 //!
 //! let fifo_state = compositor::with_states(&surface, |states| {
 //!     *states.cached_state.get::<FifoCachedState>().pending()

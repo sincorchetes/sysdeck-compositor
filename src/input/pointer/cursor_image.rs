@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT AND GPL-3.0-or-later
+// Copyright (c) 2017 Victor Berger, Victoria Brekenfeld and the Smithay contributors (MIT)
+// Copyright (C) 2026 Álvaro Castillo, for the changes made since the fork (GPL-3.0-or-later)
+
 #[cfg(feature = "wayland_frontend")]
 use wayland_server::protocol::wl_surface::WlSurface;
 
@@ -17,8 +21,8 @@ pub struct CursorImageAttributes {
 ///
 /// ```no_run
 /// # #[cfg(feature = "wayland_frontend")]
-/// use smithay::wayland::compositor;
-/// use smithay::input::pointer::CursorImageSurfaceData;
+/// use sysdeck_compositor::wayland::compositor;
+/// use sysdeck_compositor::input::pointer::CursorImageSurfaceData;
 ///
 /// # let wl_surface = todo!();
 /// # #[cfg(feature = "wayland_frontend")]

@@ -25,9 +25,9 @@
 //! You can attach additional properties to your `Output`s by using [`Output::user_data`].
 //!
 //! ```
-//! # extern crate smithay;
-//! use smithay::output::{Output, PhysicalProperties, Scale, Mode, Subpixel};
-//! use smithay::utils::Transform;
+//! # extern crate sysdeck_compositor;
+//! use sysdeck_compositor::output::{Output, PhysicalProperties, Scale, Mode, Subpixel};
+//! use sysdeck_compositor::utils::Transform;
 //!
 //! // Create the Output with given name and physical properties.
 //! let output = Output::new(

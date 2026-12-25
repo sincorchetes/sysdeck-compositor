@@ -9,11 +9,11 @@
 //! ```no_run
 //! # extern crate wayland_server;
 //! #
-//! use smithay::wayland::shell::xdg::{ToplevelSurface, XdgShellHandler};
-//! # use smithay::utils::Serial;
-//! # use smithay::wayland::shell::xdg::{XdgShellState, PopupSurface, PositionerState};
-//! # use smithay::reexports::wayland_server::protocol::{wl_seat, wl_surface};
-//! use smithay::wayland::shell::xdg::dialog::{ToplevelDialogHint, XdgDialogState, XdgDialogHandler};
+//! use sysdeck_compositor::wayland::shell::xdg::{ToplevelSurface, XdgShellHandler};
+//! # use sysdeck_compositor::utils::Serial;
+//! # use sysdeck_compositor::wayland::shell::xdg::{XdgShellState, PopupSurface, PositionerState};
+//! # use sysdeck_compositor::reexports::wayland_server::protocol::{wl_seat, wl_surface};
+//! use sysdeck_compositor::wayland::shell::xdg::dialog::{ToplevelDialogHint, XdgDialogState, XdgDialogHandler};
 //!
 //! # struct State { dialog_state: XdgDialogState, seat_state: SeatState<Self> }
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();
@@ -53,9 +53,9 @@
 //!     fn dialog_hint_changed(&mut self, toplevel: ToplevelSurface, hint: ToplevelDialogHint) { /* ... */ }
 //! }
 //!
-//! # use smithay::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
-//! use smithay::input::{Seat, SeatState, SeatHandler, pointer::CursorImageStatus};
-//! # use smithay::wayland::pointer_constraints::PointerConstraintsHandler;
+//! # use sysdeck_compositor::wayland::compositor::{CompositorHandler, CompositorState, CompositorClientState};
+//! use sysdeck_compositor::input::{Seat, SeatState, SeatHandler, pointer::CursorImageStatus};
+//! # use sysdeck_compositor::wayland::pointer_constraints::PointerConstraintsHandler;
 //!
 //! # impl CompositorHandler for State {
 //! #     fn compositor_state(&mut self) -> &mut CompositorState { unimplemented!() }
@@ -81,7 +81,7 @@
 //! }
 //! # impl PointerConstraintsHandler for State {}
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! // You are ready to go!
 

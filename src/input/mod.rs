@@ -9,7 +9,7 @@
 //! It is however not directly tied to wayland and can be used to multiplex various input operations
 //! between different handlers.
 //!
-//! If the `wayland_frontend`-feature is enabled the `smithay::wayland::seat`-module provides additional
+//! If the `wayland_frontend`-feature is enabled the `sysdeck_compositor::wayland::seat`-module provides additional
 //! functionality for the provided types of this module to map them to advertised wayland globals and objects.
 //!
 //! ## How to use it
@@ -20,9 +20,9 @@
 //! ### Initialization
 //!
 //! ```
-//! use smithay::input::{Seat, SeatState, SeatHandler, pointer::CursorImageStatus};
-//! # use smithay::backend::input::{InputTime, KeyState};
-//! # use smithay::input::{
+//! use sysdeck_compositor::input::{Seat, SeatState, SeatHandler, pointer::CursorImageStatus};
+//! # use sysdeck_compositor::backend::input::{InputTime, KeyState};
+//! # use sysdeck_compositor::input::{
 //! #   pointer::{PointerTarget, AxisFrame, MotionEvent, ButtonEvent, RelativeMotionEvent,
 //! #             GestureSwipeBeginEvent, GestureSwipeUpdateEvent, GestureSwipeEndEvent,
 //! #             GesturePinchBeginEvent, GesturePinchUpdateEvent, GesturePinchEndEvent,
@@ -30,7 +30,7 @@
 //! #   keyboard::{KeyboardTarget, KeysymHandle, ModifiersState},
 //! #   touch::{DownEvent, UpEvent, MotionEvent as TouchMotionEvent, ShapeEvent, OrientationEvent, TouchTarget, FrameMarker},
 //! # };
-//! # use smithay::utils::{IsAlive, Serial};
+//! # use sysdeck_compositor::utils::{IsAlive, Serial};
 //!
 //! struct State {
 //!     seat_state: SeatState<Self>,

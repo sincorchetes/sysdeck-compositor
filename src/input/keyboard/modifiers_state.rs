@@ -76,7 +76,7 @@ impl ModifiersState {
     /// serialized state after using this function, like so:
     ///
     /// ```no_run
-    /// use smithay::input::keyboard::ModifiersState;
+    /// use sysdeck_compositor::input::keyboard::ModifiersState;
     ///
     /// let mut mods_state: ModifiersState;
     /// # mods_state = todo!();

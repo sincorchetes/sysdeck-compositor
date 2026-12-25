@@ -47,7 +47,7 @@
 //! # How to use it
 //!
 //! ```no_run
-//! # use smithay::backend::{
+//! # use sysdeck_compositor::backend::{
 //! #     allocator::gbm::{GbmAllocator, GbmDevice},
 //! #     drm::{DrmDevice, DrmDeviceFd},
 //! #     renderer::{
@@ -58,7 +58,7 @@
 //! # use drm_fourcc::{DrmFormat, DrmFourcc, DrmModifier};
 //! # use std::{collections::HashSet, mem::MaybeUninit};
 //! #
-//! use smithay::{
+//! use sysdeck_compositor::{
 //!     backend::drm::{
 //!         compositor::{DrmCompositor, FrameFlags},
 //!         exporter::gbm::GbmFramebufferExporter,

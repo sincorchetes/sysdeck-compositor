@@ -12,7 +12,7 @@
 //! call its `device_list` method.
 //!
 //! ```no_run
-//! use smithay::backend::udev::{UdevBackend, UdevEvent};
+//! use sysdeck_compositor::backend::udev::{UdevBackend, UdevEvent};
 //!
 //! let udev = UdevBackend::new("seat0").expect("Failed to monitor udev.");
 //!
@@ -20,7 +20,7 @@
 //!     // process the initial list of devices
 //! }
 //!
-//! # let event_loop = smithay::reexports::calloop::EventLoop::<()>::try_new().unwrap();
+//! # let event_loop = sysdeck_compositor::reexports::calloop::EventLoop::<()>::try_new().unwrap();
 //! # let loop_handle = event_loop.handle();
 //! // setup the event source for long-term monitoring
 //! loop_handle.insert_source(udev, |event, _, _dispatch_data| match event {

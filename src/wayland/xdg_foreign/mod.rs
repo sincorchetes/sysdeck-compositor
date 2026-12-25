@@ -8,7 +8,7 @@
 //! # extern crate wayland_server;
 //! #
 //! use wayland_server::{protocol::wl_surface::WlSurface, DisplayHandle};
-//! use smithay::{
+//! use sysdeck_compositor::{
 //!     delegate_xdg_foreign,
 //!     wayland::xdg_foreign::{XdgForeignHandler, XdgForeignState}
 //! };

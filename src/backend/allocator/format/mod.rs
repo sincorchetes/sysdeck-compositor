@@ -9,16 +9,16 @@
 //! [`get_opaque`] returns the opaque alternative of a DRM format with an alpha channel.
 //!
 //! ```
-//! # use smithay::backend::allocator::Fourcc;
-//! # use smithay::backend::allocator::format::get_opaque;
+//! # use sysdeck_compositor::backend::allocator::Fourcc;
+//! # use sysdeck_compositor::backend::allocator::format::get_opaque;
 //! assert_eq!(Some(Fourcc::Xrgb8888), get_opaque(Fourcc::Argb8888));
 //! ```
 //!
 //! [`has_alpha`] returns true if the format has an alpha channel.
 //!
 //! ```
-//! # use smithay::backend::allocator::Fourcc;
-//! # use smithay::backend::allocator::format::has_alpha;
+//! # use sysdeck_compositor::backend::allocator::Fourcc;
+//! # use sysdeck_compositor::backend::allocator::format::has_alpha;
 //! assert!(has_alpha(Fourcc::Argb8888));
 //! assert!(!has_alpha(Fourcc::Xrgb8888));
 //! ```
@@ -26,8 +26,8 @@
 //! [`get_bpp`] returns the number of bits per pixel of a format.
 //!
 //! ```
-//! # use smithay::backend::allocator::Fourcc;
-//! # use smithay::backend::allocator::format::get_bpp;
+//! # use sysdeck_compositor::backend::allocator::Fourcc;
+//! # use sysdeck_compositor::backend::allocator::format::get_bpp;
 //! assert_eq!(get_bpp(Fourcc::Argb8888), Some(32));
 //! ```
 //!
@@ -35,8 +35,8 @@
 //! (excluding padding or non-alpha "X" parts of the format).
 //!
 //! ```
-//! # use smithay::backend::allocator::Fourcc;
-//! # use smithay::backend::allocator::format::get_depth;
+//! # use sysdeck_compositor::backend::allocator::Fourcc;
+//! # use sysdeck_compositor::backend::allocator::format::get_depth;
 //! assert_eq!(get_depth(Fourcc::Argb8888), Some(32));
 //! assert_eq!(get_depth(Fourcc::Xrgb8888), Some(24));
 //! ```

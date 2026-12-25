@@ -15,8 +15,8 @@
 //! ```no_run
 //! # extern crate wayland_server;
 //! #
-//! use smithay::wayland::shell::wlr_layer::{WlrLayerShellState, WlrLayerShellHandler, LayerSurface, Layer};
-//! use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
+//! use sysdeck_compositor::wayland::shell::wlr_layer::{WlrLayerShellState, WlrLayerShellHandler, LayerSurface, Layer};
+//! use sysdeck_compositor::reexports::wayland_server::protocol::wl_output::WlOutput;
 //!
 //! # struct State { layer_shell_state: WlrLayerShellState }
 //! # let mut display = wayland_server::Display::<State>::new().unwrap();
@@ -43,7 +43,7 @@
 //!     }
 //! }
 //!
-//! smithay::delegate_dispatch2!(State);
+//! sysdeck_compositor::delegate_dispatch2!(State);
 //!
 //! // You're now ready to go!
 //! ```
@@ -80,8 +80,8 @@ pub const LAYER_SURFACE_ROLE: &str = "zwlr_layer_surface_v1";
 /// Data associated with layer surface
 ///
 /// ```no_run
-/// use smithay::wayland::compositor;
-/// use smithay::wayland::shell::wlr_layer::LayerSurfaceData;
+/// use sysdeck_compositor::wayland::compositor;
+/// use sysdeck_compositor::wayland::shell::wlr_layer::LayerSurfaceData;
 ///
 /// # let wl_surface = todo!();
 /// compositor::with_states(&wl_surface, |states| {

@@ -9,8 +9,8 @@ use super::*;
 /// Data associated with session lock surface
 ///
 /// ```no_run
-/// use smithay::wayland::compositor;
-/// use smithay::wayland::session_lock::LockSurfaceData;
+/// use sysdeck_compositor::wayland::compositor;
+/// use sysdeck_compositor::wayland::session_lock::LockSurfaceData;
 ///
 /// # let wl_surface = todo!();
 /// compositor::with_states(&wl_surface, |states| {
