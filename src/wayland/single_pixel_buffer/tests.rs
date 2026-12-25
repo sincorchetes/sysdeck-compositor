@@ -80,6 +80,30 @@ fn a_client_that_binds_the_manager_through_the_registry_can_ask_for_a_buffer_and
 }
 
 #[test]
+fn a_request_the_protocol_does_not_have_never_panics() {
+    const MANAGER: u32 = 3;
+    const NO_SUCH_REQUEST: u16 = 42;
+    let mut client = RawClient::new();
+    client.bind_interface("wp_single_pixel_buffer_manager_v1", 1, MANAGER);
+
+    // The backend refuses it before it reaches our handler; what is held is that nothing panics.
+    client.send(MANAGER, NO_SUCH_REQUEST, &[]);
+
+    assert_eq!(client.state().destroyed_buffers, 0);
+}
+
+#[test]
+fn a_request_a_buffer_does_not_have_neither_panics_nor_destroys_it() {
+    let (mut client, buffer) = client_with_buffer([5, 6, 7, 8]);
+
+    client.send(BUFFER, 42, &[]);
+
+    assert_eq!(client.state().destroyed_buffers, 0);
+    let data = get_single_pixel_buffer(&buffer).unwrap();
+    assert_eq!((data.r, data.g, data.b, data.a), (5, 6, 7, 8));
+}
+
+#[test]
 fn a_pixel_is_opaque_only_when_alpha_is_at_its_maximum() {
     assert!(!pixel(0, 0, 0, u32::MAX).has_alpha());
     assert!(pixel(0, 0, 0, u32::MAX - 1).has_alpha());
