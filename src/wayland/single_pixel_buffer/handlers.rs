@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT AND GPL-3.0-or-later
+// Copyright (c) 2017 Victor Berger, Victoria Brekenfeld and the Smithay contributors (MIT)
+// Copyright (C) 2026 Álvaro Castillo, for the changes made since the fork (GPL-3.0-or-later)
+
 use crate::wayland::{Dispatch2, GlobalData, GlobalDispatch2, buffer::BufferHandler};
 
 use super::SinglePixelBufferUserData;
@@ -40,18 +44,17 @@ where
         _dh: &DisplayHandle,
         data_init: &mut DataInit<'_, D>,
     ) {
-        match request {
-            wp_single_pixel_buffer_manager_v1::Request::CreateU32RgbaBuffer {
-                id: buffer,
-                r,
-                g,
-                b,
-                a,
-            } => {
-                data_init.init(buffer, SinglePixelBufferUserData { r, g, b, a });
-            }
-            wp_single_pixel_buffer_manager_v1::Request::Destroy => {}
-            _ => todo!(),
+        // `destroy` is a destructor: the backend ends the object, nothing is left to do. The enum
+        // may grow with the protocol; whatever else comes is ignored, never a panic.
+        if let wp_single_pixel_buffer_manager_v1::Request::CreateU32RgbaBuffer {
+            id: buffer,
+            r,
+            g,
+            b,
+            a,
+        } = request
+        {
+            data_init.init(buffer, SinglePixelBufferUserData { r, g, b, a });
         }
     }
 }
@@ -69,11 +72,9 @@ where
         _dh: &DisplayHandle,
         _data_init: &mut DataInit<'_, D>,
     ) {
-        match request {
-            wl_buffer::Request::Destroy => {
-                data.buffer_destroyed(buffer);
-            }
-            _ => unreachable!(),
+        // The enum may grow with the protocol; anything else is ignored, never a panic.
+        if let wl_buffer::Request::Destroy = request {
+            data.buffer_destroyed(buffer);
         }
     }
 }
