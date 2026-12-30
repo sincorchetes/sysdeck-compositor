@@ -127,7 +127,8 @@ where
                                 .and_then(|state| state.borrow_mut().timestamp.take())
                         });
 
-                        if let Some(timestamp) = timestamp {
+                        // The spec says the constraint must be ignored for synchronized subsurfaces
+                        if let Some(timestamp) = timestamp.filter(|_| !is_sync_subsurface(surface)) {
                             let barrier = with_states(surface, |states| {
                                 let barrier_state = states
                                     .data_map

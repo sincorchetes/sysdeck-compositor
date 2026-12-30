@@ -8,6 +8,8 @@ use rustix::fs::Timespec;
 use super::{CommitTimerBarrierStateUserData, CommitTimerStateUserData, Timestamp};
 use crate::wayland::{compositor::with_states, fuzz::client::FuzzClient};
 
+mod bounds;
+
 const MANAGER_DESTROY: u16 = 0;
 const GET_TIMER: u16 = 1;
 const SET_TIMESTAMP: u16 = 0;
