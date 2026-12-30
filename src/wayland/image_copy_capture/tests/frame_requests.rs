@@ -5,7 +5,7 @@
 
 use wayland_server::protocol::wl_buffer::WlBuffer;
 
-use super::*;
+use super::{super::frame::MAX_FRAME_DAMAGE, *};
 use crate::{
     utils::{Buffer as BufferCoords, Rectangle},
     wayland::fuzz::{CaptureResult, SeenFrame},
@@ -98,6 +98,41 @@ fn damage_that_is_negative_or_empty_is_left_out() {
             "{x},{y} {width}x{height}"
         );
     }
+}
+
+/// Marks `count` rectangles of one pixel, each at its own place, and captures the frame
+fn captured_damage_after(count: usize) -> Vec<Rectangle<i32, BufferCoords>> {
+    let mut capture = holding();
+    let (frame, _) = capture.frame_with_buffer();
+    for x in 0..count as i32 {
+        capture.damage(frame, x, 0, 1, 1);
+    }
+    capture.capture(frame);
+    capture.client.captured()[0].damage.clone()
+}
+
+#[test]
+fn the_last_rectangle_the_damage_cap_allows_is_still_kept() {
+    let damage = captured_damage_after(MAX_FRAME_DAMAGE);
+
+    assert_eq!(damage.len(), MAX_FRAME_DAMAGE);
+    assert_eq!(damage.last(), Some(&rect(MAX_FRAME_DAMAGE as i32 - 1, 0, 1, 1)));
+}
+
+#[test]
+fn one_rectangle_more_than_the_damage_cap_makes_the_damage_the_whole_buffer() {
+    assert_eq!(
+        captured_damage_after(MAX_FRAME_DAMAGE + 1),
+        vec![rect(0, 0, 64, 64)]
+    );
+}
+
+#[test]
+fn damage_marked_once_the_whole_buffer_is_damaged_is_left_out() {
+    assert_eq!(
+        captured_damage_after(MAX_FRAME_DAMAGE * 4 + 7),
+        vec![rect(0, 0, 64, 64)]
+    );
 }
 
 #[test]

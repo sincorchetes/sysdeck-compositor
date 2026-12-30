@@ -37,10 +37,7 @@ where
                 if x < 0 || y < 0 || width <= 0 || height <= 0 {
                     return;
                 }
-                inner.damage.push(Rectangle {
-                    loc: (x, y).into(),
-                    size: (width, height).into(),
-                });
+                inner.add_damage(Rectangle::new((x, y).into(), (width, height).into()));
             }
             ext_image_copy_capture_frame_v1::Request::Capture => {
                 let frame_ref = FrameRef {

@@ -6,6 +6,13 @@
 
 use super::*;
 
+/// How many damage rectangles a frame keeps before its capture. Past it they become one that
+/// covers the whole buffer: the client loses nothing, only the detail of what changed.
+pub(super) const MAX_FRAME_DAMAGE: usize = 1024;
+
+/// The side of the rectangle that stands for all of a buffer whose size is not known.
+const WHOLE_BUFFER: i32 = 1 << 20;
+
 /// Inner state for a capture frame.
 #[derive(Debug)]
 pub(super) struct FrameInner {
@@ -35,6 +42,33 @@ impl FrameInner {
             failed: None,
             ready: false,
         }
+    }
+
+    /// Keeps a rectangle the client marked as damaged, under [`MAX_FRAME_DAMAGE`]. Past the cap the
+    /// list becomes the whole buffer, which already covers whatever comes after it.
+    pub(super) fn add_damage(&mut self, damage: Rectangle<i32, BufferCoords>) {
+        let whole = self.whole_buffer();
+        if self.damage.first() == Some(&whole) {
+            return;
+        }
+        if self.damage.len() < MAX_FRAME_DAMAGE {
+            self.damage.push(damage);
+            return;
+        }
+        self.damage.clear();
+        self.damage.push(whole);
+    }
+
+    /// The rectangle of the whole buffer: the size the session asks for, or one larger than any
+    /// buffer when the frame has no constraints (its capture fails then, whatever the damage).
+    fn whole_buffer(&self) -> Rectangle<i32, BufferCoords> {
+        let size = self
+            .constraints
+            .as_ref()
+            .map_or((WHOLE_BUFFER, WHOLE_BUFFER).into(), |constraints| {
+                constraints.size
+            });
+        Rectangle::from_size(size)
     }
 
     pub(super) fn fail(&mut self, frame: &ExtImageCopyCaptureFrameV1, reason: FailureReason) {
