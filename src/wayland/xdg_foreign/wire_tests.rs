@@ -11,21 +11,21 @@ use wayland_server::Resource;
 
 const EXPORT_TOPLEVEL: u16 = 1;
 const IMPORT_TOPLEVEL: u16 = 1;
-const SET_PARENT_OF: u16 = 1;
+pub(super) const SET_PARENT_OF: u16 = 1;
 const DESTROY: u16 = 0;
 const HANDLE: u16 = 0;
-const IMPORTED_DESTROYED: u16 = 0;
+pub(super) const IMPORTED_DESTROYED: u16 = 0;
 const INVALID_SURFACE: u32 = 0;
 
 /// A client with the exporter and the importer
-struct Foreign {
-    client: FuzzClient,
+pub(super) struct Foreign {
+    pub(super) client: FuzzClient,
     exporter: u32,
     importer: u32,
 }
 
 impl Foreign {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut client = FuzzClient::new();
         let exporter = client.objects_of("zxdg_exporter_v2")[0];
         let importer = client.objects_of("zxdg_importer_v2")[0];
@@ -38,18 +38,18 @@ impl Foreign {
     }
 
     /// Exports a surface; gives the exported object
-    fn export(&mut self, surface: u32) -> u32 {
+    pub(super) fn export(&mut self, surface: u32) -> u32 {
         self.client.make(self.exporter, EXPORT_TOPLEVEL, &[], &[surface])
     }
 
-    fn handle_of(&mut self, exported: u32) -> String {
+    pub(super) fn handle_of(&mut self, exported: u32) -> String {
         let events = events_in(&self.client.messages(), exported);
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].0, HANDLE);
         string_of(&events[0].1)
     }
 
-    fn import(&mut self, handle: &str) -> u32 {
+    pub(super) fn import(&mut self, handle: &str) -> u32 {
         let id = self.client.next_object_id();
         self.client.send(
             self.importer,
@@ -59,7 +59,7 @@ impl Foreign {
         id
     }
 
-    fn parent_of(&mut self, window: (u32, u32, u32)) -> Option<u32> {
+    pub(super) fn parent_of(&mut self, window: (u32, u32, u32)) -> Option<u32> {
         self.client.messages();
         let surface = self
             .client
