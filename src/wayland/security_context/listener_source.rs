@@ -18,12 +18,14 @@ use std::{
     },
 };
 
+use crate::wayland::accept_backoff::BackingOffListener;
+
 /// Security context listener event source.
 ///
 /// This implements [`EventSource`] and may be inserted into an event loop.
 #[derive(Debug)]
 pub struct SecurityContextListenerSource {
-    listen_fd: Generic<UnixListener>,
+    listen_fd: BackingOffListener<UnixListener>,
     close_fd: Generic<OwnedFd>,
 }
 
@@ -39,7 +41,7 @@ impl SecurityContextListenerSource {
             ));
         }
         listen_fd.set_nonblocking(true)?;
-        let listen_fd = Generic::new(listen_fd, Interest::READ, Mode::Level);
+        let listen_fd = BackingOffListener::new(listen_fd, "security context");
         // close_fd.set_nonblocking(true);
         // XXX POLLHUP
         let close_fd = Generic::new(close_fd, Interest::READ, Mode::Level);
@@ -59,27 +61,27 @@ impl EventSource for SecurityContextListenerSource {
         token: Token,
         mut callback: F,
     ) -> io::Result<PostAction> {
-        self.listen_fd.process_events(readiness, token, |_, socket| {
+        // A sandbox's listening socket failing to accept (out of descriptors, ...) must not take the event
+        // loop of the whole compositor with it: the error pauses the socket
+        let listening = self.listen_fd.process_events(readiness, token, |socket| {
             loop {
                 match socket.accept() {
                     Ok((stream, _)) => callback(stream, &mut ()),
-                    Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
-                        break;
-                    }
+                    Err(e) if e.kind() == io::ErrorKind::WouldBlock => return Ok(()),
                     Err(e) if crate::wayland::socket::accept_error_is_transient(&e) => continue,
-                    Err(e) => {
-                        // A sandbox's listening socket failing to accept (out of descriptors, ...) must
-                        // not take the event loop of the whole compositor with it
-                        tracing::warn!(error = ?e, "Failed to accept a client of a security context, will try again");
-                        break;
-                    }
+                    Err(e) => return Err(e),
                 }
             }
-            Ok(PostAction::Continue)
         })?;
 
-        self.close_fd
-            .process_events(readiness, token, |_, _fd| Ok(PostAction::Remove))
+        let closing = self
+            .close_fd
+            .process_events(readiness, token, |_, _fd| Ok(PostAction::Remove))?;
+        // The token is of one of the two, so the other one answers `Continue`
+        Ok(match closing {
+            PostAction::Continue => listening,
+            closing => closing,
+        })
     }
 
     fn register(&mut self, poll: &mut Poll, token_factory: &mut TokenFactory) -> calloop::Result<()> {
@@ -101,6 +103,7 @@ impl EventSource for SecurityContextListenerSource {
 #[cfg(test)]
 mod tests {
     use super::SecurityContextListenerSource;
+    use crate::wayland::accept_backoff::test_support;
     use calloop::EventLoop;
     use std::{
         os::unix::net::{UnixListener, UnixStream},
@@ -171,5 +174,32 @@ mod tests {
 
         // The source was removed, so the listening socket was closed with it.
         assert!(UnixStream::connect(&path.0).is_err());
+    }
+
+    #[test]
+    fn running_out_of_descriptors_pauses_the_listener_instead_of_spinning() {
+        test_support::run_in_child(
+            "wayland::security_context::listener_source::tests::child_with_its_descriptors_used_up",
+        );
+    }
+
+    #[test]
+    #[ignore = "run in a child process by running_out_of_descriptors_pauses_the_listener_instead_of_spinning"]
+    fn child_with_its_descriptors_used_up() {
+        if !test_support::is_child() {
+            return;
+        }
+        let (path, listener) = Listening::new("emfile");
+        let (close_fd, _keeps_open) = UnixStream::pair().unwrap();
+        let mut event_loop = EventLoop::<Vec<UnixStream>>::try_new().unwrap();
+        let source = SecurityContextListenerSource::new(listener, close_fd.into()).unwrap();
+        event_loop
+            .handle()
+            .insert_source(source, |stream, _, accepted| accepted.push(stream))
+            .unwrap();
+        let _client = UnixStream::connect(&path.0).unwrap();
+        let descriptors = test_support::use_up_descriptors();
+
+        test_support::assert_pauses_then_accepts(&mut event_loop, descriptors);
     }
 }

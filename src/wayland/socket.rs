@@ -50,11 +50,11 @@
 
 use std::{ffi::OsStr, io, os::unix::net::UnixStream};
 
-use calloop::{
-    EventSource, Interest, Mode, Poll, PostAction, Readiness, Token, TokenFactory, generic::Generic,
-};
-use tracing::{debug, info, warn};
+use calloop::{EventSource, Poll, PostAction, Readiness, Token, TokenFactory};
+use tracing::{debug, info};
 use wayland_server::{BindError, ListeningSocket};
+
+use super::accept_backoff::BackingOffListener;
 
 /// Whether an error of `accept` only concerns the one connection that was being accepted
 ///
@@ -72,7 +72,7 @@ pub(crate) fn accept_error_is_transient(err: &io::Error) -> bool {
 /// This implements [`EventSource`] and may be inserted into an event loop.
 #[derive(Debug)]
 pub struct ListeningSocketSource {
-    socket: Generic<ListeningSocket>,
+    socket: BackingOffListener<ListeningSocket>,
 }
 
 impl ListeningSocketSource {
@@ -86,9 +86,7 @@ impl ListeningSocketSource {
 
         info!(name = ?socket.socket_name(), "Created new socket");
 
-        Ok(ListeningSocketSource {
-            socket: Generic::new(socket, Interest::READ, Mode::Level),
-        })
+        Ok(ListeningSocketSource::from_socket(socket))
     }
 
     /// Creates a new listening socket with the specified name.
@@ -96,9 +94,13 @@ impl ListeningSocketSource {
         let socket = ListeningSocket::bind(name)?;
         info!(name = ?socket.socket_name(), "Created new socket");
 
-        Ok(ListeningSocketSource {
-            socket: Generic::new(socket, Interest::READ, Mode::Level),
-        })
+        Ok(ListeningSocketSource::from_socket(socket))
+    }
+
+    fn from_socket(socket: ListeningSocket) -> ListeningSocketSource {
+        ListeningSocketSource {
+            socket: BackingOffListener::new(socket, "wayland"),
+        }
     }
 
     /// Returns the name of the listening socket.
@@ -126,26 +128,20 @@ impl EventSource for ListeningSocketSource {
     where
         F: FnMut(Self::Event, &mut Self::Metadata) -> Self::Ret,
     {
-        self.socket.process_events(readiness, token, |_, socket| {
+        // Out of descriptors, out of memory...: no client can be taken now, but the compositor must go on
+        // serving the ones it has, so the error pauses the socket instead of ending the event loop.
+        self.socket.process_events(readiness, token, |socket| {
             loop {
                 match socket.accept() {
                     Ok(Some(client)) => {
                         debug!(socket = ?socket.socket_name(), client = ?client, "New client connected");
                         callback(client, &mut ());
                     }
-                    Ok(None) => break,
+                    Ok(None) => return Ok(()),
                     Err(err) if accept_error_is_transient(&err) => continue,
-                    Err(err) => {
-                        // Out of descriptors, out of memory...: no client can be taken now, but the
-                        // compositor must go on serving the ones it has. Returning the error would
-                        // take the whole event loop down with it.
-                        warn!(?err, "Failed to accept a client, will try again");
-                        break;
-                    }
+                    Err(err) => return Err(err),
                 }
             }
-
-            Ok(PostAction::Continue)
         })
     }
 
@@ -165,6 +161,31 @@ impl EventSource for ListeningSocketSource {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::wayland::accept_backoff::test_support;
+
+    #[test]
+    fn running_out_of_descriptors_pauses_the_socket_instead_of_spinning() {
+        test_support::run_in_child("wayland::socket::tests::child_with_its_descriptors_used_up");
+    }
+
+    #[test]
+    #[ignore = "run in a child process by running_out_of_descriptors_pauses_the_socket_instead_of_spinning"]
+    fn child_with_its_descriptors_used_up() {
+        if !test_support::is_child() {
+            return;
+        }
+        let name = format!("sysdeck-emfile-{}", std::process::id());
+        let source = ListeningSocketSource::with_name(&name).unwrap();
+        let mut event_loop = calloop::EventLoop::<Vec<UnixStream>>::try_new().unwrap();
+        event_loop
+            .handle()
+            .insert_source(source, |client, _, accepted| accepted.push(client))
+            .unwrap();
+        let _client = UnixStream::connect(std::env::temp_dir().join(&name)).unwrap();
+        let descriptors = test_support::use_up_descriptors();
+
+        test_support::assert_pauses_then_accepts(&mut event_loop, descriptors);
+    }
 
     #[test]
     fn a_connection_given_up_on_is_not_a_reason_to_stop() {
