@@ -48,6 +48,8 @@ impl Drop for AccessGuard {
 
 impl InnerPool {
     #[instrument(level = "trace", skip_all, name = "wayland_shm")]
+    /// Maps the client's file. The descriptor is closed as soon as the map exists: keeping one
+    /// per pool would let a client use up the compositor's descriptors.
     pub fn new(fd: OwnedFd, size: NonZeroUsize) -> Result<InnerPool, OwnedFd> {
         let memmap = match MemMap::new(fd.as_fd(), size) {
             Ok(memmap) => memmap,
@@ -58,7 +60,6 @@ impl InnerPool {
         trace!(fd = ?fd, size = ?size, "Creating new shm pool");
         Ok(InnerPool {
             map: RwLock::new(memmap),
-            fd,
         })
     }
 
@@ -70,9 +71,9 @@ impl InnerPool {
             return Err(ResizeError::InvalidSize);
         }
 
-        trace!(fd = ?self.fd, oldsize = oldsize, newsize = ?newsize, "Resizing shm pool");
-        guard.remap(self.fd.as_fd(), newsize).map_err(|()| {
-            debug!(fd = ?self.fd, oldsize = oldsize, newsize = ?newsize, "SHM pool resize failed");
+        trace!(map = ?guard.ptr, oldsize = oldsize, newsize = ?newsize, "Resizing shm pool");
+        guard.remap(newsize).map_err(|()| {
+            debug!(map = ?guard.ptr, oldsize = oldsize, newsize = ?newsize, "SHM pool resize failed");
             ResizeError::MremapFailed
         })
     }
@@ -90,7 +91,7 @@ impl InnerPool {
         let t = f(map.ptr, map.size);
 
         if access.sigbus_caught() {
-            debug!(fd = ?self.fd, "SIGBUS caught on access on shm pool");
+            debug!(map = ?map.ptr, "SIGBUS caught on access on shm pool");
             Err(())
         } else {
             Ok(t)
@@ -104,7 +105,7 @@ impl InnerPool {
 
         let pool_guard = self.map.read().unwrap();
 
-        trace!(fd = ?self.fd, "Buffer access on shm pool");
+        trace!(map = ?pool_guard.ptr, "Buffer access on shm pool");
         self.access(&pool_guard, |ptr, len| f(ptr as *const u8, len))
     }
 
@@ -117,7 +118,7 @@ impl InnerPool {
         #[allow(clippy::readonly_write_lock)]
         let pool_guard = self.map.write().unwrap();
 
-        trace!(fd = ?self.fd, "Mutable buffer access on shm pool");
+        trace!(map = ?pool_guard.ptr, "Mutable buffer access on shm pool");
         self.access(&pool_guard, f)
     }
 }
@@ -146,6 +147,17 @@ impl Pool {
 
 impl Drop for Pool {
     fn drop(&mut self) {
-        let _ = DROP_THIS.send(self.inner.take().unwrap());
+        hand_off(DROP_THIS.as_ref(), self.inner.take().unwrap());
+    }
+}
+
+/// Gives the pool to the dropping thread, or drops it here when there is no such thread or it
+/// is gone: a failed send hands the pool back, and it is dropped at the end of this call.
+pub(super) fn hand_off(sender: Option<&Sender<InnerPool>>, inner: InnerPool) {
+    match sender {
+        Some(sender) => {
+            let _ = sender.send(inner);
+        }
+        None => drop(inner),
     }
 }
