@@ -112,6 +112,12 @@ impl FuzzClient {
         self.state.capture.color.output_changed(&output);
     }
 
+    /// How many output watchers the color manager keeps, the dead ones included
+    #[cfg(test)]
+    pub(crate) fn color_output_watchers(&self) -> usize {
+        self.state.capture.color.output_watchers()
+    }
+
     /// The compositor says the description preferred for a surface changed
     #[cfg(test)]
     pub(crate) fn color_preferred_changed(

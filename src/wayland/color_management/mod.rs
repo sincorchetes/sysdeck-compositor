@@ -66,6 +66,7 @@ use wayland_server::{
 
 use super::GlobalData;
 use crate::output::Output;
+use watchers::Watchers;
 
 mod color_space;
 mod creator;
@@ -74,6 +75,7 @@ mod luminance;
 mod manager;
 mod output;
 mod surface;
+mod watchers;
 
 pub use creator::CreatorData;
 pub(crate) use description::transfer_for_version;
@@ -145,8 +147,8 @@ impl Default for Supported {
 pub struct ColorManagementState {
     global: GlobalId,
     supported: Supported,
-    outputs: Vec<Weak<WpColorManagementOutputV1>>,
-    feedbacks: Vec<Weak<WpColorManagementSurfaceFeedbackV1>>,
+    outputs: Watchers<Weak<WpColorManagementOutputV1>>,
+    feedbacks: Watchers<Weak<WpColorManagementSurfaceFeedbackV1>>,
     informations: Vec<(WpImageDescriptionInfoV1, ImageDescription, u32)>,
 }
 
@@ -159,8 +161,8 @@ impl ColorManagementState {
         Self {
             global: display.create_global::<D, WpColorManagerV1, _>(VERSION, GlobalData),
             supported,
-            outputs: Vec::new(),
-            feedbacks: Vec::new(),
+            outputs: Watchers::default(),
+            feedbacks: Watchers::default(),
             informations: Vec::new(),
         }
     }
@@ -219,7 +221,7 @@ impl ColorManagementState {
     /// Call it when the description [`ColorManagementHandler::output_image_description`]
     /// would answer is not the one it answered before.
     pub fn output_changed(&mut self, output: &Output) {
-        self.outputs.retain(|watcher| watcher.upgrade().is_ok());
+        self.outputs.prune();
         for watcher in self.outputs.iter().filter_map(|watcher| watcher.upgrade().ok()) {
             let watches_it = watcher
                 .data::<OutputData>()
@@ -234,7 +236,7 @@ impl ColorManagementState {
     /// Tells the clients that ask for the preferred description of `surface` that it
     /// changed to `preferred`
     pub fn preferred_changed(&mut self, surface: &WlSurface, preferred: &ImageDescription) {
-        self.feedbacks.retain(|watcher| watcher.upgrade().is_ok());
+        self.feedbacks.prune();
         for watcher in self.feedbacks.iter().filter_map(|watcher| watcher.upgrade().ok()) {
             let watches_it = watcher
                 .data::<FeedbackData>()
@@ -247,13 +249,17 @@ impl ColorManagementState {
     }
 
     pub(crate) fn watch_output(&mut self, watcher: &WpColorManagementOutputV1) {
-        self.outputs.retain(|watcher| watcher.upgrade().is_ok());
         self.outputs.push(watcher.downgrade());
     }
 
     pub(crate) fn watch_preferred(&mut self, watcher: &WpColorManagementSurfaceFeedbackV1) {
-        self.feedbacks.retain(|watcher| watcher.upgrade().is_ok());
         self.feedbacks.push(watcher.downgrade());
+    }
+
+    /// How many output watchers are kept, the dead ones since the last prune included
+    #[cfg(test)]
+    pub(crate) fn output_watchers(&self) -> usize {
+        self.outputs.len()
     }
 }
 
