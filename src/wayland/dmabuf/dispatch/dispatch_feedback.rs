@@ -11,27 +11,35 @@ impl<D> Dispatch2<zwp_linux_dmabuf_feedback_v1::ZwpLinuxDmabufFeedbackV1, D> for
         &self,
         _state: &mut D,
         _client: &Client,
-        resource: &zwp_linux_dmabuf_feedback_v1::ZwpLinuxDmabufFeedbackV1,
+        _resource: &zwp_linux_dmabuf_feedback_v1::ZwpLinuxDmabufFeedbackV1,
         request: <zwp_linux_dmabuf_feedback_v1::ZwpLinuxDmabufFeedbackV1 as Resource>::Request,
         _dhandle: &DisplayHandle,
         _data_init: &mut DataInit<'_, D>,
     ) {
         match request {
-            zwp_linux_dmabuf_feedback_v1::Request::Destroy => {
-                self.known_default_feedbacks
-                    .lock()
-                    .unwrap()
-                    .retain(|feedback| feedback != resource);
-
-                if let Some(surface) = self.surface.as_ref().and_then(|s| s.upgrade().ok()) {
-                    compositor::with_states(&surface, |states| {
-                        if let Some(surface_state) = states.data_map.get::<SurfaceDmabufFeedbackState>() {
-                            surface_state.remove_instance(resource);
-                        }
-                    })
-                }
-            }
+            // the object is forgotten in `destroyed`, which a client that disconnects goes through too
+            zwp_linux_dmabuf_feedback_v1::Request::Destroy => {}
             _ => unreachable!(),
+        }
+    }
+
+    fn destroyed(
+        &self,
+        _state: &mut D,
+        _client: ClientId,
+        resource: &zwp_linux_dmabuf_feedback_v1::ZwpLinuxDmabufFeedbackV1,
+    ) {
+        self.known_default_feedbacks
+            .lock()
+            .unwrap()
+            .retain(|feedback| feedback != resource);
+
+        if let Some(surface) = self.surface.as_ref().and_then(|s| s.upgrade().ok()) {
+            compositor::with_states(&surface, |states| {
+                if let Some(surface_state) = states.data_map.get::<SurfaceDmabufFeedbackState>() {
+                    surface_state.remove_instance(resource);
+                }
+            })
         }
     }
 }

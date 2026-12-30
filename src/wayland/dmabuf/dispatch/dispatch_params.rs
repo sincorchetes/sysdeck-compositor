@@ -13,7 +13,7 @@ where
     fn request(
         &self,
         state: &mut D,
-        _client: &Client,
+        client: &Client,
         params: &zwp_linux_buffer_params_v1::ZwpLinuxBufferParamsV1,
         request: zwp_linux_buffer_params_v1::Request,
         dh: &DisplayHandle,
@@ -51,6 +51,11 @@ where
                         zwp_linux_buffer_params_v1::Error::PlaneSet,
                         format!("Plane index {plane_idx} is already set."),
                     );
+                    return;
+                }
+
+                if !state.dmabuf_state().held_plane_fds.try_hold(client.id()) {
+                    refuse_more_fds(params);
                     return;
                 }
 
@@ -93,9 +98,7 @@ where
                 flags,
             } => {
                 // create_dmabuf performs an implicit ensure_unused function call.
-                if let Some(dmabuf) =
-                    self.create_dmabuf(params, width, height, format, flags, *self.node.lock().unwrap())
-                {
+                if let Some(dmabuf) = self.take_dmabuf(state, client, params, width, height, format, flags) {
                     if state.dmabuf_state().globals.contains_key(&self.id) {
                         let notifier = ImportNotifier::new(
                             params.clone(),
@@ -120,9 +123,7 @@ where
             } => {
                 // Client is killed if the if statement is not taken.
                 // create_dmabuf performs an implicit ensure_unused function call.
-                if let Some(dmabuf) =
-                    self.create_dmabuf(params, width, height, format, flags, *self.node.lock().unwrap())
-                {
+                if let Some(dmabuf) = self.take_dmabuf(state, client, params, width, height, format, flags) {
                     if state.dmabuf_state().globals.contains_key(&self.id) {
                         // The buffer isn't technically valid during data_init, but the client is not allowed to use the buffer until ready.
                         let buffer = data_init.init(buffer_id, dmabuf.clone());
@@ -147,4 +148,44 @@ where
             _ => unreachable!(),
         }
     }
+
+    fn destroyed(
+        &self,
+        state: &mut D,
+        client: ClientId,
+        _params: &zwp_linux_buffer_params_v1::ZwpLinuxBufferParamsV1,
+    ) {
+        let still_held = self.planes.lock().unwrap().len();
+        state.dmabuf_state().held_plane_fds.release(&client, still_held);
+    }
+}
+
+impl DmabufParamsData {
+    /// Builds the dmabuf, and forgets in the count of the client the planes it took out of the params
+    #[allow(clippy::too_many_arguments)]
+    fn take_dmabuf<D: DmabufHandler>(
+        &self,
+        state: &mut D,
+        client: &Client,
+        params: &zwp_linux_buffer_params_v1::ZwpLinuxBufferParamsV1,
+        width: i32,
+        height: i32,
+        format: u32,
+        flags: WEnum<zwp_linux_buffer_params_v1::Flags>,
+    ) -> Option<Dmabuf> {
+        let held = self.planes.lock().unwrap().len();
+        let dmabuf = self.create_dmabuf(params, width, height, format, flags, *self.node.lock().unwrap());
+        let taken = held - self.planes.lock().unwrap().len();
+        state.dmabuf_state().held_plane_fds.release(&client.id(), taken);
+        dmabuf
+    }
+}
+
+/// Disconnects a client that keeps too many descriptors in its params. The protocol has no error
+/// for it; `plane_idx` is the nearest, a plane that has no room, and the message says the rest.
+fn refuse_more_fds(params: &zwp_linux_buffer_params_v1::ZwpLinuxBufferParamsV1) {
+    params.post_error(
+        zwp_linux_buffer_params_v1::Error::PlaneIdx,
+        format!("more than {MAX_HELD_PLANE_FDS} dmabuf planes of this client are in params not used yet"),
+    );
 }

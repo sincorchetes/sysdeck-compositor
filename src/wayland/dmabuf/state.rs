@@ -22,6 +22,8 @@ pub(super) struct DmabufGlobalState {
 pub struct DmabufState {
     /// Globals managed by the dmabuf handler.
     pub(super) globals: HashMap<usize, DmabufGlobalState>,
+    /// The plane descriptors each client keeps in params it has not used yet.
+    pub(super) held_plane_fds: HeldPlaneFds,
 }
 
 impl DmabufState {
@@ -30,6 +32,7 @@ impl DmabufState {
     pub fn new() -> DmabufState {
         DmabufState {
             globals: HashMap::new(),
+            held_plane_fds: HeldPlaneFds::default(),
         }
     }
 
