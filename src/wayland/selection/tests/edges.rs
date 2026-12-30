@@ -3,10 +3,13 @@
 
 //! The corners of the selection protocols: who is told what, and what is not changed by a repeat
 
-use super::*;
+use super::{focused::offer_of, *};
 use crate::{
     input::dnd::DndAction,
-    wayland::selection::{SelectionTarget, data_device::default_action_chooser},
+    wayland::{
+        fuzz::selection::Call,
+        selection::{SelectionTarget, data_device::default_action_chooser, mime::MAX_MIME_TYPES},
+    },
 };
 use wayland_server::protocol::wl_data_device_manager::DndAction as WlDndAction;
 
@@ -54,6 +57,31 @@ macro_rules! edge_tests {
                 clip.client.send(first, SOURCE_DESTROY, &[]);
 
                 assert_eq!(clip.events(device), vec![]);
+            }
+
+            #[test]
+            fn a_source_keeps_each_mime_type_once_and_no_more_than_the_cap() {
+                let (mut clip, device) = with_device();
+                let distinct: Vec<String> = (0..MAX_MIME_TYPES + 50)
+                    .map(|n| format!("application/x-{n}"))
+                    .collect();
+                let mut offered: Vec<&str> = distinct.iter().map(String::as_str).collect();
+                offered.insert(1, &distinct[0]);
+                let source = clip.source(&P, &offered);
+
+                clip.set(&P, device, source);
+
+                let kept = distinct[..MAX_MIME_TYPES].to_vec();
+                assert_eq!(
+                    clip.client.selection_calls(),
+                    vec![Call::New {
+                        ty: TARGET,
+                        mime_types: Some(kept.clone())
+                    }]
+                );
+                let messages = clip.client.messages();
+                let offer = offer_of(&P, &events_in(&messages, device)).expect("an offer");
+                assert_eq!(mime_types(&events_in(&messages, offer)), kept);
             }
 
             #[test]
