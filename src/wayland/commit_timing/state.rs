@@ -35,6 +35,12 @@ pub struct CommitTimerState {
     pub timestamp: Option<Timestamp>,
 }
 
+/// How many timed commits of one surface wait before the earliest one is released
+///
+/// It is half the transaction queue of a client (256), so the transaction of the barrier that is
+/// released is still queued and is applied, instead of being dropped by the queue first.
+pub const MAX_COMMIT_TIMER_BARRIERS: usize = 128;
+
 /// Per surface barrier state stored in the surface user data
 pub type CommitTimerBarrierStateUserData = Mutex<CommitTimerBarrierState>;
 
@@ -81,7 +87,15 @@ impl CommitTimerBarrierState {
     }
 
     /// Register a new barrier with the provided timestamp
+    ///
+    /// At most [`MAX_COMMIT_TIMER_BARRIERS`] are kept: when the heap is full, the earliest one is
+    /// signaled and dropped first, so its commit goes through early instead of piling up.
     pub fn register(&mut self, timestamp: Timestamp) -> Barrier {
+        if self.barriers.len() >= MAX_COMMIT_TIMER_BARRIERS {
+            if let Some(earliest) = self.barriers.pop() {
+                earliest.barrier.signal();
+            }
+        }
         let barrier = Barrier::new(false);
         self.barriers.push(CommitTimerBarrier {
             timestamp,

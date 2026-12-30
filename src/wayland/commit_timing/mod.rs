@@ -102,7 +102,7 @@ use crate::{
     },
 };
 
-use super::compositor::{Barrier, with_states};
+use super::compositor::{Barrier, is_sync_subsurface, with_states};
 
 mod manager;
 mod state;
