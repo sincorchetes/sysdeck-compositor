@@ -63,12 +63,7 @@ where
     ) {
         match request {
             zxdg_imported_v2::Request::SetParentOf { surface: child } => {
-                if let Some((_, exported_state)) = state
-                    .xdg_foreign_state()
-                    .exported
-                    .iter_mut()
-                    .find(|(key, _)| key.as_str() == self.handle.as_str())
-                {
+                if let Some(exported_state) = state.xdg_foreign_state().exported.get_mut(&self.handle) {
                     let parent = &exported_state.exported_surface;
 
                     let changed = match assign_parent(&child, parent) {
@@ -109,12 +104,7 @@ where
     }
 
     fn destroyed(&self, state: &mut D, _client: ClientId, resource: &ZxdgImportedV2) {
-        if let Some((_, exported_state)) = state
-            .xdg_foreign_state()
-            .exported
-            .iter_mut()
-            .find(|(key, _)| key.as_str() == self.handle.as_str())
-        {
+        if let Some(exported_state) = state.xdg_foreign_state().exported.get_mut(&self.handle) {
             exported_state.imported_by.remove(resource);
         }
 

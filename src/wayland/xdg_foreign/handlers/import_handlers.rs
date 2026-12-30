@@ -41,21 +41,13 @@ where
     ) {
         match request {
             zxdg_importer_v2::Request::ImportToplevel { id, handle } => {
-                let exported = state
-                    .xdg_foreign_state()
-                    .exported
-                    .iter_mut()
-                    .find(|(key, _)| key.as_str() == handle.as_str());
+                let handle = XdgForeignHandle(handle);
+                let exported = state.xdg_foreign_state().exported.get_mut(&handle);
 
-                let imported = data_init.init(
-                    id,
-                    XdgImportedUserData {
-                        handle: XdgForeignHandle(handle),
-                    },
-                );
+                let imported = data_init.init(id, XdgImportedUserData { handle });
 
                 match exported {
-                    Some((_, state)) => {
+                    Some(state) => {
                         state.imported_by.insert(imported);
                     }
                     None => {

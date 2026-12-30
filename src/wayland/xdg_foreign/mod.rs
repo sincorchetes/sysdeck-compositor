@@ -185,4 +185,6 @@ impl XdgForeignState {
 }
 
 #[cfg(test)]
+mod lookup_tests;
+#[cfg(test)]
 mod wire_tests;

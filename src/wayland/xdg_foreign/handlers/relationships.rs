@@ -20,12 +20,7 @@ pub(in crate::wayland::xdg_foreign) fn invalidate_relationship_for<D>(
 ) where
     D: XdgForeignHandler + XdgShellHandler,
 {
-    let Some((_, exported_state)) = state
-        .xdg_foreign_state()
-        .exported
-        .iter_mut()
-        .find(|(key, _)| key.as_str() == handle.as_str())
-    else {
+    let Some(exported_state) = state.xdg_foreign_state().exported.get_mut(handle) else {
         return;
     };
 
