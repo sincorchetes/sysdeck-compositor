@@ -4,6 +4,7 @@
 
 //! The cached state and the user data of a surface
 
+use super::pending_cap::{merge_damage, merge_frame_callbacks};
 use super::*;
 
 /*
@@ -42,10 +43,10 @@ impl Cacheable for SurfaceAttributes {
         into.buffer_delta = self.buffer_delta;
         into.buffer_scale = self.buffer_scale;
         into.buffer_transform = self.buffer_transform;
-        into.damage.extend(self.damage);
+        merge_damage(&mut into.damage, self.damage);
         into.opaque_region = self.opaque_region;
         into.input_region = self.input_region;
-        into.frame_callbacks.extend(self.frame_callbacks);
+        merge_frame_callbacks(&mut into.frame_callbacks, self.frame_callbacks);
         into.client_scale = self.client_scale;
     }
 }
