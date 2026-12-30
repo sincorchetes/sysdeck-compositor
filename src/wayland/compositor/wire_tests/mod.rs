@@ -10,6 +10,7 @@ use crate::wayland::fuzz::client::FuzzClient;
 
 mod client_state;
 mod commits;
+mod committed_caps;
 mod hooks;
 mod regions;
 mod subsurfaces;

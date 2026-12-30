@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Álvaro Castillo
 
-//! Caps on what a client can pile up in a surface between two commits. Nothing is released
-//! before a commit, so a client that never commits could make the lists as long as it likes.
+//! Caps on what a client can pile up in a surface. Nothing is released before a commit, so a
+//! client that never commits could make the pending lists as long as it likes; and a commit adds
+//! its lists to those of the state it is merged into, which nothing may empty for a long time (a
+//! surface with no buffer, a synchronized child whose parent never commits), so the same caps hold
+//! there too.
 
 use super::*;
 
@@ -39,6 +42,26 @@ pub(super) fn keep_frame_callback(list: &mut Vec<WlCallback>, callback: WlCallba
         list.remove(0).done(0);
     }
     list.push(callback);
+}
+
+/// Adds the damage of a commit to the state it is merged into, under the same cap as
+/// [`push_damage`].
+pub(super) fn merge_damage(into: &mut Vec<Damage>, damage: Vec<Damage>) {
+    for damage in damage {
+        push_damage(into, damage);
+    }
+}
+
+/// Adds the frame callbacks of a commit to the state it is merged into. Past the cap the oldest are
+/// answered and let go, as [`keep_frame_callback`] does. Ending them here is sound: a merge runs in
+/// a commit, a `set_desync` or when a blocker lets go, and none of them makes a callback, so every
+/// one of these was made by an earlier `frame` request.
+pub(super) fn merge_frame_callbacks(into: &mut Vec<WlCallback>, callbacks: Vec<WlCallback>) {
+    into.extend(callbacks);
+    let excess = into.len().saturating_sub(MAX_PENDING_FRAME_CALLBACKS);
+    for oldest in into.drain(..excess) {
+        oldest.done(0);
+    }
 }
 
 #[cfg(test)]
@@ -104,6 +127,24 @@ mod tests {
             push_damage(&mut list, surface(x));
         }
         assert_eq!(list, vec![whole()]);
+    }
+
+    #[test]
+    fn merged_damage_below_the_cap_is_appended_in_order() {
+        let mut into = vec![surface(1)];
+        merge_damage(&mut into, vec![buffer(2), surface(3)]);
+        assert_eq!(into, vec![surface(1), buffer(2), surface(3)]);
+    }
+
+    #[test]
+    fn merged_damage_stays_within_the_cap_and_covers_the_whole_surface() {
+        let full = || (0..MAX_PENDING_DAMAGE as i32).map(surface).collect();
+        let mut into = full();
+        for _ in 0..3 {
+            merge_damage(&mut into, full());
+            assert!(into.len() <= MAX_PENDING_DAMAGE);
+            assert_eq!(into[0], whole());
+        }
     }
 
     #[test]

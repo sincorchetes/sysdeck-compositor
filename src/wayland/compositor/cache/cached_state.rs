@@ -66,4 +66,10 @@ impl<T> CachedState<T> {
     pub fn pending(&mut self) -> &mut T {
         &mut self.pending
     }
+
+    /// The states that were committed and wait to be applied, oldest first
+    #[cfg(test)]
+    pub(crate) fn queued(&self) -> impl Iterator<Item = &T> {
+        self.cache.iter().map(|(_, state)| state)
+    }
 }
