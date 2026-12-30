@@ -151,3 +151,67 @@ fn a_positioner_is_not_complete_when_any_one_of_its_four_sizes_is_zero() {
         assert!(!broken.is_complete(), "{broken:?}");
     }
 }
+
+const ANCHORS: [Anchor; 9] = [
+    Anchor::None,
+    Anchor::Top,
+    Anchor::Bottom,
+    Anchor::Left,
+    Anchor::Right,
+    Anchor::TopLeft,
+    Anchor::TopRight,
+    Anchor::BottomLeft,
+    Anchor::BottomRight,
+];
+
+const GRAVITIES: [Gravity; 9] = [
+    Gravity::None,
+    Gravity::Top,
+    Gravity::Bottom,
+    Gravity::Left,
+    Gravity::Right,
+    Gravity::TopLeft,
+    Gravity::TopRight,
+    Gravity::BottomLeft,
+    Gravity::BottomRight,
+];
+
+/// A positioner whose anchor rectangle, popup size and offset are all as far as a client can push them
+fn extreme(at: i32, anchor: Anchor, gravity: Gravity) -> PositionerState {
+    PositionerState {
+        anchor_rect: Rectangle::new((at, at).into(), (i32::MAX, i32::MAX).into()),
+        anchor_edges: anchor,
+        gravity,
+        rect_size: (i32::MAX, i32::MAX).into(),
+        offset: (at, at).into(),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn extreme_values_saturate_for_every_anchor_and_gravity() {
+    for at in [i32::MIN, i32::MAX] {
+        for anchor in ANCHORS {
+            for gravity in GRAVITIES {
+                let geometry = extreme(at, anchor, gravity).get_geometry();
+
+                assert_eq!(
+                    geometry.size,
+                    Size::from((i32::MAX, i32::MAX)),
+                    "{at} {anchor:?} {gravity:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_popup_pushed_past_the_bounds_stops_at_them() {
+    let far = extreme(i32::MAX, Anchor::BottomRight, Gravity::BottomRight);
+    assert_eq!(far.get_anchor_point(), Point::from((i32::MAX, i32::MAX)));
+    assert_eq!(far.get_geometry().loc, Point::from((i32::MAX, i32::MAX)));
+
+    let near = extreme(i32::MIN, Anchor::TopLeft, Gravity::TopLeft);
+    assert_eq!(near.get_anchor_point(), Point::from((i32::MIN, i32::MIN)));
+    assert_eq!(near.get_geometry().loc, Point::from((i32::MIN, i32::MIN)));
+}

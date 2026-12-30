@@ -75,9 +75,9 @@ impl PositionerState {
             // Prefer to show the top-left corner of the popup so that we can easily do a resize
             // adjustment next.
             if off_left > 0 {
-                geo.loc.x += off_left;
+                geo.loc.x = shift(geo.loc.x, off_left);
             } else if off_right > 0 {
-                geo.loc.x -= min(off_right, -off_left);
+                geo.loc.x = shift(geo.loc.x, -min(off_right, -off_left));
             }
 
             (off_left, off_right, _, _) = compute_offsets(target, geo);
@@ -91,9 +91,9 @@ impl PositionerState {
             // Prefer to show the top-left corner of the popup so that we can easily do a resize
             // adjustment next.
             if off_top > 0 {
-                geo.loc.y += off_top;
+                geo.loc.y = shift(geo.loc.y, off_top);
             } else if off_bottom > 0 {
-                geo.loc.y -= min(off_bottom, -off_top);
+                geo.loc.y = shift(geo.loc.y, -min(off_bottom, -off_top));
             }
 
             (_, _, off_top, off_bottom) = compute_offsets(target, geo);
@@ -106,12 +106,12 @@ impl PositionerState {
             // Skip if the offset is larger than the width, in which case the entirety of the popup
             // is outside the target rectangle and a clamp would result in a zero-sized geometry.
 
-            if off_left > 0 && off_left < geo.size.w {
-                geo.loc.x += off_left;
-                geo.size.w -= off_left;
+            if off_left > 0 && off_left < i64::from(geo.size.w) {
+                geo.loc.x = shift(geo.loc.x, off_left);
+                geo.size.w = shift(geo.size.w, -off_left);
             }
-            if off_right > 0 && off_right < geo.size.w {
-                geo.size.w -= off_right;
+            if off_right > 0 && off_right < i64::from(geo.size.w) {
+                geo.size.w = shift(geo.size.w, -off_right);
             }
         }
 
@@ -121,12 +121,12 @@ impl PositionerState {
             // Skip if the offset is larger than the height, in which case the entirety of the popup
             // is outside the target rectangle and a clamp would result in a zero-sized geometry.
 
-            if off_top > 0 && off_top < geo.size.h {
-                geo.loc.y += off_top;
-                geo.size.h -= off_top;
+            if off_top > 0 && off_top < i64::from(geo.size.h) {
+                geo.loc.y = shift(geo.loc.y, off_top);
+                geo.size.h = shift(geo.size.h, -off_top);
             }
-            if off_bottom > 0 && off_bottom < geo.size.h {
-                geo.size.h -= off_bottom;
+            if off_bottom > 0 && off_bottom < i64::from(geo.size.h) {
+                geo.size.h = shift(geo.size.h, -off_bottom);
             }
         }
 
@@ -134,12 +134,29 @@ impl PositionerState {
     }
 }
 
-fn compute_offsets(target: Rectangle<i32, Logical>, popup: Rectangle<i32, Logical>) -> (i32, i32, i32, i32) {
-    let off_left = target.loc.x - popup.loc.x;
-    let off_right = (popup.loc.x + popup.size.w) - (target.loc.x + target.size.w);
-    let off_top = target.loc.y - popup.loc.y;
-    let off_bottom = (popup.loc.y + popup.size.h) - (target.loc.y + target.size.h);
-    (off_left, off_right, off_top, off_bottom)
+/// How far each edge of the popup is out of the target: left, right, top and bottom, positive when it
+/// is outside. They are worked out in `i64`, where no difference between two edges can overflow.
+fn compute_offsets(target: Rectangle<i32, Logical>, popup: Rectangle<i32, Logical>) -> (i64, i64, i64, i64) {
+    let [target_left, target_top, target_right, target_bottom] = edges(target);
+    let [popup_left, popup_top, popup_right, popup_bottom] = edges(popup);
+    (
+        target_left - popup_left,
+        popup_right - target_right,
+        target_top - popup_top,
+        popup_bottom - target_bottom,
+    )
+}
+
+/// The left, top, right and bottom edges of a rectangle
+fn edges(rect: Rectangle<i32, Logical>) -> [i64; 4] {
+    let (x, y) = (i64::from(rect.loc.x), i64::from(rect.loc.y));
+    [x, y, x + i64::from(rect.size.w), y + i64::from(rect.size.h)]
+}
+
+/// Moves a coordinate or a length by `by`, saturating at the bounds of `i32`
+fn shift(value: i32, by: i64) -> i32 {
+    let moved = i64::from(value).saturating_add(by);
+    i32::try_from(moved).unwrap_or(if moved < 0 { i32::MIN } else { i32::MAX })
 }
 
 fn invert_anchor_x(anchor: Anchor) -> Anchor {
