@@ -67,7 +67,7 @@ where
 
         match request {
             wl_data_source::Request::Offer { mime_type } => {
-                data.mime_types.push(mime_type);
+                crate::wayland::selection::mime::offer_mime_type(&mut data.mime_types, mime_type);
             }
             wl_data_source::Request::SetActions { dnd_actions } => match dnd_actions {
                 wayland_server::WEnum::Value(dnd_actions) => {
