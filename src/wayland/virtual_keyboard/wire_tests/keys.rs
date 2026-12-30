@@ -3,8 +3,9 @@
 
 //! `zwp_virtual_keyboard_v1` through a fake client
 
-use super::{KEY, NO_KEYMAP_ERROR, Typist};
+use super::{KEY, NO_KEYMAP, NO_KEYMAP_ERROR, Typist};
 use crate::wayland::fuzz::KeyboardSeen;
+use crate::wayland::virtual_keyboard::MAX_HELD_KEYS;
 
 const MODIFIERS: u16 = 2;
 const DESTROY: u16 = 3;
@@ -56,13 +57,47 @@ fn any_state_but_released_is_a_press() {
 }
 
 #[test]
-fn the_largest_key_does_not_overflow() {
+fn keys_past_the_keymap_are_dropped_without_an_error() {
     let mut typist = Typist::new();
     let keyboard = typist.keyboard_with_keymap();
-    typist.key(keyboard, 0, u32::MAX, 1);
-    let expected = format!("key {} Pressed at 0 x1", u32::MAX);
-    assert_eq!(typist.log(), ["added", expected.as_str()]);
+    for key in [10_000, u32::MAX] {
+        typist.key(keyboard, 0, key, 1);
+        typist.key(keyboard, 1, key, 0);
+    }
+    typist.client.send(keyboard, DESTROY, &[]);
+    assert_eq!(typist.log(), ["added", "removed"]);
     assert!(typist.client.protocol_error().is_none());
+}
+
+#[test]
+fn keys_past_the_keys_of_evdev_are_dropped_with_the_keymap_of_the_seat() {
+    let mut typist = Typist::new();
+    let keyboard = typist.keyboard();
+    typist.keymap(keyboard, NO_KEYMAP, b"", 0);
+    typist.key(keyboard, 0, 0x300, 1);
+    typist.key(keyboard, 1, 0x2ff, 1);
+    assert_eq!(typist.log(), ["added", "key 775 Pressed at 1 x1"]);
+}
+
+#[test]
+fn a_keyboard_holds_no_more_than_the_most_keys_and_releases_only_those() {
+    let mut typist = Typist::new();
+    let keyboard = typist.keyboard();
+    typist.keymap(keyboard, NO_KEYMAP, b"", 0);
+    for key in 0..=MAX_HELD_KEYS as u32 {
+        typist.key(keyboard, 0, key, 1);
+    }
+    typist.client.send(keyboard, DESTROY, &[]);
+    let log = typist.log();
+
+    let presses = log
+        .iter()
+        .filter(|line| line.ends_with("Pressed at 0 x1"))
+        .count();
+    let releases = log.iter().filter(|line| line.contains("Released")).count();
+    assert_eq!((presses, releases), (MAX_HELD_KEYS, MAX_HELD_KEYS));
+    let last_held = format!("key {} Released at ", MAX_HELD_KEYS - 1 + 8);
+    assert!(log[MAX_HELD_KEYS + 1].starts_with(&last_held), "{log:?}");
 }
 
 #[test]

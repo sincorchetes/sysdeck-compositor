@@ -91,6 +91,7 @@ const MANAGER_VERSION: u32 = 1;
 /// The most bytes of keymap text taken from a client (a full xkb keymap is some 100 KiB)
 const MAX_KEYMAP_SIZE: usize = 1 << 20;
 
+mod held_keys;
 mod input;
 mod keyboard;
 mod keymap;
@@ -125,5 +126,6 @@ pub struct VirtualKeyboardManagerGlobalData {
     filter: Box<dyn for<'c> Fn(&'c Client) -> bool + Send + Sync>,
 }
 
+use held_keys::*;
 use keyboard::*;
 use keymap::*;
