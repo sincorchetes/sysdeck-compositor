@@ -33,6 +33,26 @@ fn a_default_feedback_is_sent_at_once_and_forgotten_when_the_client_destroys_it(
 }
 
 #[test]
+fn the_default_feedbacks_of_a_client_that_disconnects_are_forgotten() {
+    let (mut client, state, global) = bound_with_feedback();
+    for feedback in FEEDBACK..FEEDBACK + 3 {
+        client.send(DMABUF, GET_DEFAULT_FEEDBACK, &[feedback]);
+    }
+    let known = || {
+        state.globals[&global.id]
+            .known_default_feedbacks
+            .lock()
+            .unwrap()
+            .len()
+    };
+    assert_eq!(known(), 3);
+
+    client.disconnect();
+
+    assert_eq!(known(), 0);
+}
+
+#[test]
 fn a_surface_feedback_is_sent_at_once_and_forgotten_when_the_client_destroys_it() {
     let (mut client, _state, _global) = bound_with_feedback();
     let surface = client.surface();

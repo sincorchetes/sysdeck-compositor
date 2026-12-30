@@ -9,7 +9,7 @@ use wayland_protocols::wp::linux_dmabuf::zv1::server::{
     zwp_linux_buffer_params_v1, zwp_linux_dmabuf_feedback_v1, zwp_linux_dmabuf_v1,
 };
 use wayland_server::{
-    Client, DataInit, Dispatch, DisplayHandle, New, Resource, backend::ClientId, protocol::wl_buffer,
+    Client, DataInit, Dispatch, DisplayHandle, New, Resource, WEnum, backend::ClientId, protocol::wl_buffer,
 };
 
 use crate::{
@@ -22,7 +22,7 @@ use crate::{
 
 use super::{
     DmabufData, DmabufFeedbackData, DmabufGlobal, DmabufGlobalData, DmabufHandler, DmabufParamsData, Import,
-    ImportNotifier, Modifier, SurfaceDmabufFeedbackState,
+    ImportNotifier, MAX_HELD_PLANE_FDS, Modifier, SurfaceDmabufFeedbackState,
 };
 
 mod dispatch_buffer;

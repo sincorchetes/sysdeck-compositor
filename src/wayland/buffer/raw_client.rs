@@ -145,6 +145,21 @@ impl RawClient {
         }
     }
 
+    /// A second client of the same display, that never sends anything
+    pub(crate) fn another_client(&self) -> Client {
+        let (server_end, _peer) = UnixStream::pair().unwrap();
+        self.handle()
+            .insert_client(server_end, Arc::new(RawClientData::default()))
+            .unwrap()
+    }
+
+    /// Closes the socket of the client and lets the server clean up after it
+    pub(crate) fn disconnect(&mut self) {
+        self.peer.shutdown(std::net::Shutdown::Both).unwrap();
+        self.display.dispatch_clients(&mut self.state).unwrap();
+        self.display.flush_clients().unwrap();
+    }
+
     pub(crate) fn handle(&self) -> DisplayHandle {
         self.display.handle()
     }

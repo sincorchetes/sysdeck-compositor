@@ -215,3 +215,4 @@ fn a_client_can_destroy_the_dmabuf_object() {
 
 mod buffers;
 mod feedback;
+mod held_fds;
