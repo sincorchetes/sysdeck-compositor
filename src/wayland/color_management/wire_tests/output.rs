@@ -75,3 +75,17 @@ fn a_change_with_no_watcher_says_nothing() {
     colors.client.color_output_changed();
     assert!(colors.client.messages().is_empty());
 }
+
+#[test]
+fn destroyed_objects_do_not_pile_up_in_the_state() {
+    let mut colors = Colors::new();
+    for _ in 0..100 {
+        let object = watching(&mut colors);
+        colors.client.send(object, OUTPUT_DESTROY, &[]);
+        colors.client.messages();
+    }
+    // a prune happens once the list reaches 16 entries
+    assert!(colors.client.color_output_watchers() <= 16);
+    colors.client.color_output_changed();
+    assert_eq!(colors.client.color_output_watchers(), 0);
+}
