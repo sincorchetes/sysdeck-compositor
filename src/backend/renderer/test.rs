@@ -28,6 +28,10 @@ use std::sync::LazyLock;
 
 use super::{Color32F, ContextId};
 
+#[path = "test_export.rs"]
+mod export;
+pub use export::DummyMapping;
+
 /// All [`DummyRenderer`] instances share the same static [`ContextId`].
 static CONTEXT_ID: LazyLock<ContextId<DummyTexture>> = LazyLock::new(ContextId::new);
 
@@ -44,6 +48,9 @@ pub enum DummyError {
     /// Blocking for a synchronization primitive failed
     #[error("Blocking for a synchronization primitive got interrupted")]
     SyncInterrupted,
+    /// The memory given does not hold the whole texture, or the region lies outside it
+    #[error("The memory or the region does not match the texture")]
+    UnexpectedSize,
 }
 
 impl From<DummyError> for SwapBuffersError {
@@ -103,21 +110,30 @@ impl Renderer for DummyRenderer {
 impl ImportMem for DummyRenderer {
     fn import_memory(
         &mut self,
-        _data: &[u8],
+        data: &[u8],
         _format: Fourcc,
-        _size: Size<i32, Buffer>,
+        size: Size<i32, Buffer>,
         _flipped: bool,
     ) -> Result<Self::TextureId, Self::Error> {
-        unimplemented!()
+        export::require_whole_texture(data, size)?;
+        Ok(DummyTexture {
+            width: size.w as u32,
+            height: size.h as u32,
+        })
     }
 
+    /// Holds the caller to the contract of [`ImportMem::update_memory`] the way the GLES renderer
+    /// does: `data` holds the whole texture and `region` lies inside it.
     fn update_memory(
         &mut self,
-        _texture: &Self::TextureId,
-        _data: &[u8],
-        _region: Rectangle<i32, Buffer>,
+        texture: &Self::TextureId,
+        data: &[u8],
+        region: Rectangle<i32, Buffer>,
     ) -> Result<(), Self::Error> {
-        unimplemented!()
+        if !Rectangle::from_size(texture.size()).contains_rect(region) {
+            return Err(DummyError::UnexpectedSize);
+        }
+        export::require_whole_texture(data, texture.size())
     }
 
     fn mem_formats(&self) -> Box<dyn Iterator<Item = Fourcc>> {

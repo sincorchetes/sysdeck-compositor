@@ -16,6 +16,49 @@ pub(super) type MemTexture<S, T> = (
     Option<Box<<<<T as GraphicsApi>::Device as ApiDevice>::Renderer as RendererSuper>::TextureId>>,
 );
 
+/// Clips `damage` to `texture_rect` and merges the rectangles that overlap or touch.
+fn merge_damage(
+    damage: &[Rectangle<i32, BufferCoords>],
+    texture_rect: Rectangle<i32, BufferCoords>,
+) -> Vec<Rectangle<i32, BufferCoords>> {
+    damage
+        .iter()
+        .flat_map(|rect| rect.intersection(texture_rect))
+        .fold(Vec::new(), |damage, mut rect| {
+            // replace with drain_filter, when that becomes stable to reuse the original Vec's memory
+            let (overlapping, mut new_damage): (Vec<_>, Vec<_>) = damage
+                .into_iter()
+                .partition(|other| other.overlaps_or_touches(rect));
+
+            for overlap in overlapping {
+                rect = rect.merge(overlap);
+            }
+            new_damage.push(rect);
+            new_damage
+        })
+}
+
+/// The regions of the target texture to upload: the damage, or the whole texture without one.
+fn upload_regions(
+    damage: Option<&[Rectangle<i32, BufferCoords>]>,
+    texture_rect: Rectangle<i32, BufferCoords>,
+) -> Vec<Rectangle<i32, BufferCoords>> {
+    match damage {
+        Some(damage) => merge_damage(damage, texture_rect),
+        None => vec![texture_rect],
+    }
+}
+
+/// Whether a mapping holds the whole texture. `ImportMem::update_memory` reads its data with the row
+/// length of the texture, so a mapping of the damage alone cannot be uploaded.
+fn is_whole_texture(
+    region: Rectangle<i32, BufferCoords>,
+    mapping_size: Size<i32, BufferCoords>,
+    texture_rect: Rectangle<i32, BufferCoords>,
+) -> bool {
+    region == texture_rect && mapping_size == texture_rect.size
+}
+
 pub(super) fn mem_copy<S, T>(
     src_texture: &<<S::Device as ApiDevice>::Renderer as RendererSuper>::TextureId,
     damage: Option<&[Rectangle<i32, BufferCoords>]>,
@@ -38,113 +81,60 @@ where
         .unwrap_or(Fourcc::Abgr8888);
 
     let texture_rect = Rectangle::from_size((src_texture.width() as i32, src_texture.height() as i32).into());
-    let damage = damage.map(|damage| {
-        damage
-            .iter()
-            .flat_map(|rect| rect.intersection(texture_rect))
-            .fold(Vec::<Rectangle<i32, BufferCoords>>::new(), |damage, mut rect| {
-                // replace with drain_filter, when that becomes stable to reuse the original Vec's memory
-                let (overlapping, mut new_damage): (Vec<_>, Vec<_>) = damage
-                    .into_iter()
-                    .partition(|other| other.overlaps_or_touches(rect));
+    let regions = upload_regions(damage, texture_rect);
 
-                for overlap in overlapping {
-                    rect = rect.merge(overlap);
-                }
-                new_damage.push(rect);
-                new_damage
-            })
+    let (mappings, texture) = match slot.as_mut() {
+        Some((mappings, texture)) => (mappings.take().unwrap_or_default(), texture.as_mut()),
+        None => (Vec::new(), None),
+    };
+    if texture.is_some() && regions.is_empty() {
+        return Ok(());
+    }
+
+    let whole_mapping = mappings.into_iter().find(|(mapping, region)| {
+        TextureMapping::format(&**mapping) == format
+            && is_whole_texture(*region, <dyn TextureMapping>::size(&**mapping), texture_rect)
     });
-
-    if slot.is_some() {
-        let (mapping, texture) = slot.as_mut().unwrap();
-        let mappings = match mapping.take() {
-            Some(mut mappings) => {
-                mappings.retain(|(mapping, _)| TextureMapping::format(&**mapping) == format);
-
-                let damage_slice = [texture_rect];
-                let new_damage = damage
-                    .as_deref()
-                    .unwrap_or(&damage_slice)
-                    .iter()
-                    .filter(|rect| !mappings.iter().any(|(_, region)| region.contains_rect(**rect)))
-                    .copied()
-                    .collect::<Vec<_>>();
-
-                if texture.is_none()
-                    && (mappings.len() != 1
-                        || <dyn TextureMapping>::size(&*mappings[0].0) != texture_rect.size
-                        || !new_damage.is_empty())
-                {
-                    let mapping = src
-                        .renderer_mut()
-                        .copy_texture(src_texture, texture_rect, format)
-                        .map_err(Error::Render)?;
-                    trace!("Creating mapping for: {:?}", damage);
-                    mappings = vec![(Box::new(mapping), texture_rect)];
-                } else {
-                    mappings.extend(
-                        new_damage
-                            .into_iter()
-                            .map(|damage| {
-                                let mapping = src
-                                    .renderer_mut()
-                                    .copy_texture(src_texture, damage, format)
-                                    .map_err(Error::Render)?;
-                                trace!("Creating mapping for: {:?}", damage);
-                                Ok((Box::new(mapping), damage))
-                            })
-                            .collect::<Result<Vec<_>, Error<S, T>>>()?,
-                    );
-                }
-
-                mappings
-            }
-            None => {
-                let mapping = src
-                    .renderer_mut()
+    let mapping = match whole_mapping {
+        Some((mapping, _)) => mapping,
+        None => {
+            trace!("Creating mapping for: {:?}", texture_rect);
+            Box::new(
+                src.renderer_mut()
                     .copy_texture(src_texture, texture_rect, format)
-                    .map_err(Error::Render)?;
-                trace!("Creating mapping for: {:?}", damage);
-                vec![(Box::new(mapping), texture_rect)]
-            }
-        };
+                    .map_err(Error::Render)?,
+            )
+        }
+    };
+    let data = src.renderer_mut().map_texture(&mapping).map_err(Error::Render)?;
 
-        for (mapping, damage) in mappings {
-            let data = src.renderer_mut().map_texture(&mapping).map_err(Error::Render)?;
-            if let Some(texture) = texture.as_mut() {
+    match texture {
+        Some(texture) => {
+            for region in regions {
                 trace!(
                     "Updating texture {:?} with mapping at {:?}",
                     texture.size(),
-                    damage,
+                    region
                 );
                 target
                     .renderer_mut()
-                    .update_memory(texture, data, damage)
+                    .update_memory(texture, data, region)
                     .map_err(Error::Target)?;
-            } else {
-                trace!("Importing mapping as full buffer {:?}", mapping.size());
-                let target_texture = target
-                    .renderer_mut()
-                    .import_memory(data, format, texture_rect.size, false)
-                    .map_err(Error::Target)?;
-                *texture = Some(Box::new(target_texture));
             }
         }
-    } else {
-        let mapping = src
-            .renderer_mut()
-            .copy_texture(src_texture, texture_rect, format)
-            .map_err(Error::Render)?;
-        trace!("Importing mapping as full buffer {:?}", mapping.size());
-        let data = src.renderer_mut().map_texture(&mapping).map_err(Error::Render)?;
-
-        let target_texture = target
-            .renderer_mut()
-            .import_memory(data, format, texture_rect.size, false)
-            .map_err(Error::Target)?;
-        *slot = Some((None, Some(Box::new(target_texture))));
-    };
+        None => {
+            trace!("Importing mapping as full buffer {:?}", texture_rect.size);
+            let target_texture = target
+                .renderer_mut()
+                .import_memory(data, format, texture_rect.size, false)
+                .map_err(Error::Target)?;
+            *slot = Some((None, Some(Box::new(target_texture))));
+        }
+    }
 
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "mem_copy_tests.rs"]
+mod tests;
