@@ -25,3 +25,24 @@ fn the_target_does_not_have_to_be_at_the_origin() {
 
     assert_eq!(compute_offsets(target, popup), (10, -80, -10, -70));
 }
+
+#[test]
+fn the_offsets_of_rectangles_at_the_ends_of_the_range_do_not_overflow() {
+    let target = rect((i32::MIN, i32::MIN), (1, 1));
+    let popup = rect((i32::MAX - 1, i32::MAX - 1), (1, 1));
+    // the popup's left edge is at MAX - 1 and the target's at MIN; the popup's right edge is at MAX and
+    // the target's at MIN + 1
+    let left = i64::from(i32::MIN) - (i64::from(i32::MAX) - 1);
+    let right = i64::from(i32::MAX) - (i64::from(i32::MIN) + 1);
+
+    assert_eq!(compute_offsets(target, popup), (left, right, left, right));
+}
+
+#[test]
+fn a_shift_saturates_at_the_bounds_of_i32() {
+    assert_eq!(shift(5, -3), 2);
+    assert_eq!(shift(i32::MAX, 1), i32::MAX);
+    assert_eq!(shift(i32::MIN, -1), i32::MIN);
+    assert_eq!(shift(0, i64::MAX), i32::MAX);
+    assert_eq!(shift(0, i64::MIN), i32::MIN);
+}

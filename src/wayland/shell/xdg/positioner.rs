@@ -103,9 +103,7 @@ impl PositionerState {
     /// Defined by `xdg_positioner.set_anchor_rect` and
     /// `xdg_positioner.set_anchor`.
     pub fn get_anchor_point(&self) -> Point<i32, Logical> {
-        let mut point = self.anchor_rect.loc;
-
-        point.y += if self.anchor_has_edge(xdg_positioner::Anchor::Top) {
+        let y = if self.anchor_has_edge(xdg_positioner::Anchor::Top) {
             0
         } else if self.anchor_has_edge(xdg_positioner::Anchor::Bottom) {
             self.anchor_rect.size.h
@@ -113,7 +111,7 @@ impl PositionerState {
             self.anchor_rect.size.h / 2
         };
 
-        point.x += if self.anchor_has_edge(xdg_positioner::Anchor::Left) {
+        let x = if self.anchor_has_edge(xdg_positioner::Anchor::Left) {
             0
         } else if self.anchor_has_edge(xdg_positioner::Anchor::Right) {
             self.anchor_rect.size.w
@@ -121,7 +119,8 @@ impl PositionerState {
             self.anchor_rect.size.w / 2
         };
 
-        point
+        // Point addition saturates, so an anchor rectangle at the edge of the range cannot overflow
+        self.anchor_rect.loc + Point::from((x, y))
     }
 
     pub(crate) fn gravity_has_edge(&self, edge: xdg_positioner::Gravity) -> bool {
@@ -191,15 +190,15 @@ impl PositionerState {
         // surface will be centered over the anchor point on any axis that had no
         // gravity specified.
         if self.gravity_has_edge(xdg_positioner::Gravity::Top) {
-            geometry.loc.y -= geometry.size.h;
+            geometry.loc.y = geometry.loc.y.saturating_sub(geometry.size.h);
         } else if !self.gravity_has_edge(xdg_positioner::Gravity::Bottom) {
-            geometry.loc.y -= geometry.size.h / 2;
+            geometry.loc.y = geometry.loc.y.saturating_sub(geometry.size.h / 2);
         }
 
         if self.gravity_has_edge(xdg_positioner::Gravity::Left) {
-            geometry.loc.x -= geometry.size.w;
+            geometry.loc.x = geometry.loc.x.saturating_sub(geometry.size.w);
         } else if !self.gravity_has_edge(xdg_positioner::Gravity::Right) {
-            geometry.loc.x -= geometry.size.w / 2;
+            geometry.loc.x = geometry.loc.x.saturating_sub(geometry.size.w / 2);
         }
 
         geometry

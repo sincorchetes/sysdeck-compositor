@@ -30,6 +30,7 @@ fn rect(at: (i32, i32), size: (i32, i32)) -> Rectangle<i32, Logical> {
     Rectangle::new(at.into(), size.into())
 }
 
+mod extremes;
 mod flip;
 mod inversions;
 mod nothing_to_do;
