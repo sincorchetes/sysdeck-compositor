@@ -21,15 +21,17 @@ where
         resource: New<wp_drm_lease_device_v1::WpDrmLeaseDeviceV1>,
         data_init: &mut DataInit<'_, D>,
     ) {
-        let drm_lease_state = state.drm_lease_state(self.node);
         let wp_drm_lease_device = data_init.init(resource, DrmLeaseDeviceData { node: self.node });
 
         let Ok(fd) = get_non_master_fd(&self.path) else {
-            // nothing we can do
-            wp_drm_lease_device.released();
+            // `released` is a destructor event, and the backend panics when one is sent on the object the
+            // bind is still creating. The device is announced complete instead, with no fd and no connectors,
+            // and it is not tracked, so it never gets any.
+            wp_drm_lease_device.done();
             return;
         };
 
+        let drm_lease_state = state.drm_lease_state(self.node);
         wp_drm_lease_device.drm_fd(fd.as_fd());
         for connector in drm_lease_state.connectors.iter_mut().filter(|c| c.enabled) {
             if let Some(id) = connector.new_instance::<D>(dh, client) {
@@ -61,7 +63,7 @@ where
 {
     fn request(
         &self,
-        state: &mut D,
+        _state: &mut D,
         _client: &Client,
         resource: &wp_drm_lease_device_v1::WpDrmLeaseDeviceV1,
         request: <wp_drm_lease_device_v1::WpDrmLeaseDeviceV1 as Resource>::Request,
@@ -78,15 +80,22 @@ where
                     },
                 );
             }
-            wp_drm_lease_device_v1::Request::Release => {
-                let drm_lease_state = state.drm_lease_state(self.node);
-                drm_lease_state
-                    .known_lease_devices
-                    .retain(|device| device != resource);
-                resource.released();
-            }
+            // `destroyed` takes the device out of the known ones
+            wp_drm_lease_device_v1::Request::Release => resource.released(),
             _ => {}
         }
+    }
+
+    fn destroyed(
+        &self,
+        state: &mut D,
+        _client: wayland_server::backend::ClientId,
+        resource: &wp_drm_lease_device_v1::WpDrmLeaseDeviceV1,
+    ) {
+        state
+            .drm_lease_state(self.node)
+            .known_lease_devices
+            .retain(|device| device != resource);
     }
 }
 

@@ -129,6 +129,8 @@ mod lease;
 mod request;
 mod state;
 mod state_drop;
+#[cfg(test)]
+mod tests;
 
 pub use dispatch_device::*;
 pub use error::*;
