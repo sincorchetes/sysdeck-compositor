@@ -78,7 +78,7 @@ where
                             seat,
                             has_keymap: AtomicBool::new(false),
                             keymap: Mutex::new(None),
-                            pressed_keys: Mutex::new(Vec::new()),
+                            held_keys: Mutex::new(HeldKeys::new()),
                             source: KeyboardSource::new_auxiliary(),
                         }),
                     },

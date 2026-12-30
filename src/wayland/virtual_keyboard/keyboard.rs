@@ -19,7 +19,7 @@ pub(super) struct VirtualKeyboardData {
     /// no keymap if `no_keymap` was explicitly requested.
     pub(super) has_keymap: AtomicBool,
     pub(super) keymap: Mutex<Option<KeymapFile>>,
-    pub(super) pressed_keys: Mutex<Vec<u32>>,
+    pub(super) held_keys: Mutex<HeldKeys>,
     pub(super) source: KeyboardSource,
 }
 
@@ -51,13 +51,12 @@ where
                     // Use the current seat keymap to process keycodes.
                     None
                 } else if format == KeymapFormat::XkbV1 as u32 {
-                    match compile_keymap(fd, size as usize) {
-                        Some(keymap) => Some(KeymapFile::new(&keymap)),
-                        // Client will get a `no_keymap` error on the next `key`
-                        // request if no other keymap requests have succeeded
-                        // yet.
-                        None => return,
-                    }
+                    // Client will get a `no_keymap` error on the next `key`
+                    // request if no other keymap requests have succeeded yet.
+                    let Some(keymap) = compile_keymap(fd, size as usize) else {
+                        return;
+                    };
+                    Some(keymap)
                 } else {
                     // TODO: uncomment this once zwp_virtual_keyboard_v1 is updated
                     // virtual_keyboard.post_error(
@@ -68,7 +67,8 @@ where
                     return;
                 };
 
-                *self.data.keymap.lock().unwrap() = keymap;
+                self.data.held_keys.lock().unwrap().set_keymap(keymap.as_ref());
+                *self.data.keymap.lock().unwrap() = keymap.as_ref().map(KeymapFile::new);
                 let added = !self.data.has_keymap.swap(true, Ordering::Relaxed);
 
                 let device = self.device(virtual_keyboard);
@@ -105,16 +105,8 @@ where
                 };
 
                 // Tracked so `destroyed` can release held keys.
-                {
-                    let mut pressed = self.data.pressed_keys.lock().unwrap();
-                    match key_state {
-                        KeyState::Pressed => {
-                            if !pressed.contains(&key) {
-                                pressed.push(key);
-                            }
-                        }
-                        KeyState::Released => pressed.retain(|pressed| *pressed != key),
-                    }
+                if !self.data.held_keys.lock().unwrap().accept(key, key_state) {
+                    return;
                 }
 
                 state.process_virtual_keyboard_event(InputEvent::Keyboard {
@@ -167,7 +159,7 @@ where
 
         // A client may destroy the keyboard, or die, with keys still down.
         // Release them here like how libinput does with an unplugged keyboard.
-        let pressed = std::mem::take(&mut *self.data.pressed_keys.lock().unwrap());
+        let pressed = self.data.held_keys.lock().unwrap().take();
         let time = InputTime::now().millis();
         for key in pressed.into_iter().rev() {
             state.process_virtual_keyboard_event(InputEvent::Keyboard {
