@@ -23,30 +23,25 @@ impl MemMap {
         })
     }
 
-    pub(super) fn remap(&mut self, fd: BorrowedFd<'_>, newsize: NonZeroUsize) -> Result<(), ()> {
-        if self.ptr.is_null() {
-            return Err(());
+    /// Resizes the map in place or at a new address, without the file.
+    ///
+    /// On failure the old map is left exactly as it was.
+    pub(super) fn remap(&mut self, newsize: NonZeroUsize) -> Result<(), ()> {
+        // SAFETY: `ptr` and `size` describe the map that this value owns, and `&mut self` means
+        // that nobody is reading it: the pool takes the write lock to remap. `MAYMOVE` lets the
+        // kernel pick a new address, never one that another map uses.
+        let ptr = unsafe {
+            mm::mremap(
+                self.ptr.cast(),
+                self.size,
+                newsize.into(),
+                mm::MremapFlags::MAYMOVE,
+            )
         }
-        // memunmap cannot fail, as we are unmapping a pre-existing map
-        // SAFETY: `ptr` and `size` describe the map that this value owns, it is not null, and
-        // `&mut self` means that nobody is reading it: the pool takes the write lock to remap.
-        let _ = unsafe { unmap(self.ptr, self.size) };
-        // remap the fd with the new size
-        // SAFETY: same as in `new`.
-        match unsafe { map(fd, newsize) } {
-            Ok(ptr) => {
-                // update the parameters
-                self.ptr = ptr;
-                self.size = usize::from(newsize);
-                Ok(())
-            }
-            Err(()) => {
-                // set ourselves in an empty state
-                self.ptr = ptr::null_mut();
-                self.size = 0;
-                Err(())
-            }
-        }
+        .map_err(|_| ())?;
+        self.ptr = ptr.cast();
+        self.size = newsize.into();
+        Ok(())
     }
 
     pub(super) fn size(&self) -> usize {

@@ -22,6 +22,9 @@ use tracing::{debug, instrument, trace};
 // offender is closing the file descriptor, which I've seen take up to 6 ms. It's waiting on some
 // spinlock in the kernel.
 //
+// The pool no longer keeps the descriptor, so the file is let go when its last map is unmapped,
+// which is what the drop now pays for.
+//
 // Blocking the main thread for 6 ms is quite bad. In fact, 6 ms is almost the entire time budget
 // for a 165 Hz frame. To make matters worse, some clients will cause repeated creation and
 // dropping of shm pools, like Firefox during a focus-out animation. This results in dropped
@@ -29,7 +32,10 @@ use tracing::{debug, instrument, trace};
 //
 // To work around this problem, we spawn a separate thread whose sole purpose is dropping stuff we
 // send it through a channel. Conveniently, Pool is already Send, so there's no problem doing this.
-static DROP_THIS: LazyLock<Sender<InnerPool>> = LazyLock::new(|| {
+//
+// When the thread cannot be spawned (the kernel is out of threads or memory), there is no sender
+// and pools are dropped on the thread that lets them go.
+static DROP_THIS: LazyLock<Option<Sender<InnerPool>>> = LazyLock::new(|| {
     let (tx, rx) = channel();
     thread::Builder::new()
         .name("Shm dropping thread".to_owned())
@@ -39,8 +45,8 @@ static DROP_THIS: LazyLock<Sender<InnerPool>> = LazyLock::new(|| {
                 drop(x);
             }
         })
-        .unwrap();
-    tx
+        .ok()
+        .map(|_| tx)
 });
 
 thread_local!(static SIGBUS_GUARD: Cell<(*const MemMap, bool)> = const { Cell::new((ptr::null_mut(), false)) });
@@ -56,7 +62,6 @@ pub struct Pool {
 #[derive(Debug)]
 struct InnerPool {
     map: RwLock<MemMap>,
-    fd: OwnedFd,
 }
 
 // SAFETY: The memmap is owned by the pool and content is only accessible via a reference.
